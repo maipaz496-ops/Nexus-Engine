@@ -6,7 +6,7 @@ on:
   push:
     branches: ["ios-*"]
 permissions:
-  contents: write   # only to publish the IPA as a Release, and the test pictures on the branch `ipa-build`
+  contents: write   # only for the test pictures on the branch `ipa-build`
 jobs:
   ipa:
     runs-on: macos-26-intel
@@ -24,12 +24,6 @@ jobs:
       - run: tail -8 build.log; unzip -l "$RUNNER_TEMP/ipa/NexusPark.ipa" | grep -E "Payload/NexusPark.app/(Info.plist|NexusPark|nexus/models/park/ciudad2.glb|nexus/shaders/manifest.json)$"
       - uses: actions/upload-artifact@v4
         with: { name: NexusPark-ipa, path: "${{ runner.temp }}/ipa/NexusPark.ipa*", if-no-files-found: error }
-      - name: Publish the unsigned IPA as a Release
-        env: { GH_TOKEN: "${{ github.token }}", TAG: nexus-park-iphone-1.9 }
-        run: |
-          cp "$RUNNER_TEMP/ipa/NexusPark.ipa" Nexus-Park-1.9-iPhone.ipa
-          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "Nexus Park 1.9 para iPhone" --notes-file docs/RELEASE_IPHONE.md
-          gh release upload "$TAG" Nexus-Park-1.9-iPhone.ipa --clobber
       - name: Draw the game on this Mac through the same MoltenVK (do the shaders survive the translation, does it look right)
         continue-on-error: true
         timeout-minutes: 25
