@@ -9,6 +9,7 @@
 #include "render/Renderer.h"
 #include "world/World.h"
 #include "CarSim.h"
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -16,7 +17,7 @@ namespace nx::play {
 class City2 {
 public:
   void create(World& w,Renderer& r,Scene& s,const std::string& assets);
-  bool update(Vec3 at,Vec3 velocity,bool night);          // true when pieces were added or taken away
+  bool update(Vec3 at,Vec3 velocity,bool night,float dt=0.f);          // true when pieces were added or taken away
   bool inside()const{ return ok_&&at_.x>x0_-800.f+2.f; }
   bool away()const{ return first_.level!=0; }             // the first city is drawn as one mesh
   int cornerAt(float x,float z,float& u,float& v)const;    // which kind of corner lies there and where in it (metres from its north-west); -1: none
@@ -31,6 +32,10 @@ private:
   struct Lamp { float x,z,hx,hz,yaw,y; }; struct Tree { int kind; float x,z; }; struct Corner { std::vector<Tree> trees; std::vector<Lamp> lamps; };
   struct Piece { uint8_t level=0; std::vector<Entity> parts; };   // 0 nothing, 1 light, 2 whole
   using Kit=std::vector<Drawable>;
+  // elevated motorway and railway (tools/park_elevados.py): 100 m units, near and far; trains and distant cars run on two closed loops
+  struct Unit { std::string kind; Vec3 at; int turn=0, col=0; }; std::vector<Unit> units_; std::vector<Piece> up_; std::vector<CarSim::Box> feet_;
+  struct Loop { float x0=0,x1=0,z0=0,z1=0,r=30,y=0; float length()const{ return 2*(x1-x0+z1-z0)-8*r+2*kPi*r; } void at(float s,float side,Vec3& p,float& yaw)const; float nearest(Vec3 q)const; } road_, rail_;
+  struct Mover { Entity e; int kind=0; int64_t slot=INT64_MIN; }; std::vector<Mover> cars_, train_; std::vector<Vec3> stops_; double clock_=0; void traffic(float dt);
   bool collect(); void put(Piece& p,const Kit& k,Vec3 at,float yaw=0.f,float scale=1.f,bool light=false); void clear(Piece& p); void pools(bool night);
   void cell(int c,int level); void stretch(int k,int level); static float gap(Vec3 p,float x0,float x1,float z0,float z1);
   World* w_=nullptr; Renderer* r_=nullptr; Scene* s_=nullptr; bool ok_=false, ready_=false, night_=false; float x0_=0,z0_=0,size_=100; int ni_=0,nj_=0; Vec3 at_{}, pool_{0,-999.f,0};

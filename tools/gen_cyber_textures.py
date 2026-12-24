@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Facades, neon signs and screens of the second city (original names and artwork, no brands). usage: gen_cyber_textures.py <texture dir>
 fach_<k>.jpg + _e.jpg   four facades, 8 windows x 16 floors each (what the sun sees / what glows at night)
-zocalo.jpg + _e.jpg     street level: shutters, doors, glowing shop fronts, one 24 m stretch
+zocalo.jpg + _e.jpg     street level atlas: four shops, shutters, lobby, door, louvres, air conditioners, vending machines
+hormigon.jpg + _n.jpg   dark cast concrete with joints and its relief
 neon.jpg                1024 x 1024 atlas: 3 portrait screens, 2 vertical signs, 2 wide screens, 8 signs, 4 tubes with their halo"""
 import sys, subprocess, math, random
 import numpy as np, cv2
@@ -55,22 +56,6 @@ def cellx(a, e):
             if r.random() < .5: a[y + 44:y + 58, x + 40:x + 60] = (128, 130, 136); cv2.circle(a, (x + 50, y + 51), 5, (40, 42, 46), -1)                  # air conditioner
             if r.random() < .16: c = [(255, 60, 160), (40, 220, 255), (255, 170, 40)][r.integers(3)]; e[y + 8:y + 40, x + 3:x + 7] = c; a[y + 8:y + 40, x + 3:x + 7] = np.array(c) * .5
 facade('celda', (70, 71, 78), .42, lambda i, j: [(10, 38 if (i + j) % 3 else 54, 12, 40)], (26, 32, 42), cellx)
-# ---- street level, 1024 x 256 for 24 x 6 m
-a = np.zeros((256, 1024, 3)) + (30, 31, 37); e = np.zeros_like(a); x = 0
-kinds = ['luz', 'cortina', 'puerta', 'luz', 'maquina', 'luz', 'cortina', 'luz']
-for k, w in zip(kinds, (150, 120, 90, 150, 70, 170, 120, 154)):
-    a[60:250, x + 8:x + w - 8] = (18, 20, 25); c = np.array([(255, 90, 190), (70, 220, 255), (255, 190, 90), (150, 120, 255)][R.randrange(4)], float)
-    if k == 'luz':
-        e[66:246, x + 10:x + w - 10] = np.linspace(1., .35, 180)[:, None, None] * (c * .55 + 90)
-        for q in range(x + 16, x + w - 24, 20): h = R.randrange(20, 90); e[246 - h:246, q:q + R.randrange(8, 17)] *= .25
-        e[66:246, x + w // 2 - 2:x + w // 2 + 2] = 0; e[24:46, x + 14:x + w - 14] = c; e[30:40, x + 24:x + w - 24:9] = 10
-    elif k == 'cortina': [a.__setitem__((slice(y, y + 3), slice(x + 10, x + w - 10)), (74, 76, 84)) for y in range(66, 246, 9)]; b8 = a.astype(np.uint8); cv2.putText(b8, '404' if x < 300 else 'NOX', (x + 24, 180), cv2.FONT_HERSHEY_DUPLEX, 1.5, (170, 40, 110), 5); a[:] = b8
-    elif k == 'puerta': a[80:250, x + 20:x + w - 20] = (56, 60, 70); e[72:77, x + 16:x + w - 16] = c; e[72:250, x + 14:x + 18] = c * .8; e[72:250, x + w - 18:x + w - 14] = c * .8
-    else:
-        a[90:246, x + 10:x + w - 10] = (60, 20, 60); e[96:180, x + 16:x + w - 16] = c * .8
-        for q in range(4): e[104 + q * 18:114 + q * 18, x + 20:x + w - 20:8] = 255
-    x += w
-a[0:14] = (52, 55, 64); a[250:] = (14, 14, 17); e[14:17] = (30, 190, 230); e = e + .5 * blur(e, 7); save('zocalo', grain(a, 3)); save('zocalo_e', e)
 # ---- neon atlas (SVG)
 J = "font-family='Noto Sans CJK JP'"; F = "font-family='Poppins,Montserrat,DejaVu Sans'"; g = []
 def t(x, y, s, z, c='#fff', w=800, f=F, ls=0, a='middle'): return f"<text x='{x}' y='{y}' font-size='{z}' fill='{c}' text-anchor='{a}' font-weight='{w}' letter-spacing='{ls}' {f}>{s}</text>"
@@ -95,3 +80,48 @@ A = cv2.imread('/tmp/neon.png')[..., ::-1].astype(float)
 for k, c in enumerate(((30, 230, 255), (255, 40, 170), (255, 176, 40), (150, 90, 255))):      # tubes: a white-hot core and the light it throws on the wall
     v = np.abs((np.arange(16) + .5) / 16 - .5) * 2; core = np.clip(1.6 - v * 5, 0, 1); halo = np.exp(-v * 3.2) * np.clip((1 - v) * 3, 0, 1); A[960 + k * 16:976 + k * 16] = (np.array(c)[None] * halo[:, None] + 255 * core[:, None] * .5).clip(0, 255)[:, None]
 save('neon', A, 92)
+
+# ---- street level: one 1024 x 1024 atlas. Rows: four lit shops | two shutters, a tower lobby, a service door | louvres and panels (repeat sideways) | small things
+Z = []; tz = lambda x, y, s, z, c, f=F, ls=0: t(x, y, s, z, c, 700, f, ls)
+def zat(x, y, w, h, bg, e, sink=None): (Z if sink is None else sink).append(f"<svg x='{x}' y='{y}' width='{w}' height='{h}' viewBox='0 0 {w} {h}'><rect width='{w}' height='{h}' fill='{bg}'/>{e}</svg>")
+def shelf(y, c, n, r_, hh=26): return f"<rect x='0' y='{y}' width='256' height='5' fill='#0d0b12'/>" + ''.join(f"<rect x='{4 + k * 252 / n:.0f}' y='{y - h_}' width='{252 / n - 3:.0f}' height='{h_}' rx='2' fill='{r_.choice(c)}'/>" for k in range(n) for h_ in (r_.randint(hh // 2, hh),))
+q_ = random.Random(21)
+ramen = "<rect width='256' height='320' fill='#5a2a12'/><rect y='0' width='256' height='70' fill='#f2b35a'/><rect y='16' width='256' height='34' fill='#fff0c8'/>" + shelf(130, ['#d8452e', '#f3d9a0', '#7a3a1c', '#e8a33c'], 12, q_) + ''.join(f"<g transform='translate({40 + k * 88},84)'><path d='M0 -14V0' stroke='#200' stroke-width='3'/><ellipse cx='0' cy='16' rx='17' ry='20' fill='#ff4a2a'/><ellipse cx='0' cy='16' rx='8' ry='18' fill='#ffb27a'/></g>" for k in range(3)) + "<rect y='190' width='256' height='16' fill='#c98a4a'/><rect y='206' width='256' height='114' fill='#3a1a0c'/>" + ''.join(f"<rect x='{24 + k * 60}' y='232' width='34' height='9' rx='4' fill='#a33'/><rect x='{38 + k * 60}' y='241' width='6' height='79' fill='#777'/>" for k in range(4)) + "<path d='M150 190c0-34 8-46 22-46s22 12 22 46z' fill='#e9e4da'/><circle cx='172' cy='134' r='13' fill='#d9a27c'/><rect x='158' y='116' width='28' height='11' rx='5' fill='#fff'/>"
+arcade = "<rect width='256' height='320' fill='#1a0a3a'/><rect width='256' height='40' fill='#8a3bff'/><rect y='12' width='256' height='12' fill='#ffd6ff'/>" + ''.join(f"<g transform='translate({8 + k * 62},96)'><path d='M0 0H52V200H0Z' fill='{c}'/><rect x='6' y='6' width='40' height='16' fill='#fff' opacity='.9'/><rect x='6' y='34' width='40' height='44' fill='{d}'/><path d='M0 92H52L58 112H-4Z' fill='#0c0818'/><circle cx='14' cy='101' r='4' fill='#ff3b5c'/><circle cx='30' cy='101' r='4' fill='#38f0ff'/><circle cx='42' cy='101' r='4' fill='#ffe45e'/></g>" for k, (c, d) in enumerate((('#ff2fa8', '#28f0ff'), ('#2a6bff', '#ffe45e'), ('#00c2a8', '#ff5c8a'), ('#ff7a2e', '#7dff9a')))) + "<rect y='296' width='256' height='24' fill='#2a1160'/>"
+ropa = "<rect width='256' height='320' fill='#cfe9f2'/><rect width='256' height='26' fill='#fff'/><rect y='270' width='256' height='50' fill='#7f9aa6'/><rect x='10' y='76' width='110' height='4' fill='#334'/>" + ''.join(f"<path d='M{18 + k * 17} 82 l12 0 l4 {70 + k % 3 * 14} h-20z' fill='{c}'/>" for k, c in enumerate(('#ff2f7d', '#22252e', '#25b8d8', '#f4f4f4', '#7a4bff', '#22252e'))) + ''.join(f"<g transform='translate({x},0)'><circle cx='0' cy='106' r='13' fill='#2b2e38'/><path d='M-22 128 Q0 116 22 128 L18 196 H-18Z' fill='{c}'/><path d='M-17 196H17L14 276H2L0 214L-2 276H-14Z' fill='#1d1f28'/><rect x='-22' y='276' width='44' height='7' fill='#fff'/></g>" for x, c in ((160, '#ff2fa8'), (218, '#12b5d6')))
+farma = "<rect width='256' height='320' fill='#c9f5df'/><rect width='256' height='28' fill='#fff'/>" + ''.join(shelf(y, ['#ffffff', '#27c07a', '#8fe3ff', '#ffd6e4', '#2f8f6a'], 15, q_, 34) for y in (92, 146, 200)) + "<rect y='222' width='256' height='98' fill='#2b7d5d'/><rect y='222' width='256' height='9' fill='#fff'/><path d='M116 250h24v18h18v24h-18v18h-24v-18h-18v-24h18z' fill='#fff'/>"
+for k, e in enumerate((ramen, arcade, ropa, farma)): zat(k * 256, 0, 256, 320, '#000', e)
+def shutter(txt, c, c2): return "<rect width='256' height='320' fill='#30333d'/>" + ''.join(f"<rect y='{y}' width='256' height='6' fill='#4d515e'/><rect y='{y + 6}' width='256' height='3' fill='#191b22'/>" for y in range(0, 300, 12)) + "<rect y='300' width='256' height='20' fill='#555a68'/>" + f"<g transform='rotate(-6 128 170)'>{t(128, 205, txt, 112 if len(txt) < 4 else 80, c, 900, F, -4)}<text x='128' y='205' font-size='112' text-anchor='middle' font-weight='900' {F} letter-spacing='-4' fill='none' stroke='{c2}' stroke-width='5'>{txt}</text></g>" + ''.join(f"<path d='M{x} {y}v{h}' stroke='{c}' stroke-width='5' stroke-linecap='round'/>" for x, y, h in ((52, 214, 40), (120, 214, 58), (196, 208, 30)))
+zat(0, 320, 256, 320, '#30333d', shutter('NOX', '#ff2f9a', '#ffd1ec')); zat(256, 320, 256, 320, '#30333d', shutter('404', '#27d8f0', '#e2fbff'))
+lobby_ = "<rect width='256' height='320' fill='#11202c'/><rect x='14' y='14' width='228' height='306' fill='#8fd8ea'/><rect x='14' y='14' width='228' height='54' fill='#e9fbff'/><path d='M14 320 L70 236 H186 L242 320Z' fill='#d8f3fa'/><rect x='78' y='150' width='100' height='70' fill='#235066'/><rect x='72' y='206' width='112' height='34' fill='#0f2b3a'/><path d='M96 180 l32 -22 l32 22 l-32 22z' fill='#38f0ff'/>" + ''.join(f"<rect x='{x}' y='14' width='6' height='306' fill='#0a1118'/>" for x in (12, 70, 125, 180, 238)) + "<rect x='12' y='92' width='232' height='6' fill='#0a1118'/><rect x='112' y='190' width='5' height='50' fill='#eef'/><rect x='139' y='190' width='5' height='50' fill='#eef'/>"
+puerta_ = "<rect width='256' height='320' fill='#282a33'/>" + ''.join(f"<rect x='0' y='{y}' width='256' height='2' fill='#1a1b22'/>" for y in range(0, 320, 40)) + "<rect x='74' y='70' width='108' height='250' fill='#14151b'/><rect x='82' y='78' width='92' height='242' fill='#57414b'/><rect x='92' y='92' width='72' height='70' fill='#463139'/><rect x='92' y='214' width='72' height='80' fill='#463139'/><rect x='158' y='186' width='8' height='22' rx='3' fill='#c9c9d2'/><rect x='104' y='42' width='48' height='13' rx='4' fill='#ffe7b8'/><rect x='198' y='150' width='26' height='38' fill='#15161c'/><rect x='202' y='155' width='18' height='12' fill='#38f0ff'/><path d='M20 320V120q0-14 14-14h10' stroke='#474a57' stroke-width='9' fill='none'/>"
+zat(512, 320, 256, 320, '#000', lobby_); zat(768, 320, 256, 320, '#000', puerta_)
+zat(0, 640, 1024, 64, '#15171d', ''.join(f"<rect x='{k * 128 + 6}' y='{y}' width='116' height='4' fill='#3c404c'/>" for k in range(8) for y in range(6, 60, 9)) + ''.join(f"<rect x='{k * 128 + 122}' y='0' width='10' height='64' fill='#292c36'/>" for k in range(8)))
+zat(0, 704, 1024, 64, '#3b3e49', ''.join(f"<rect x='{k * 64}' y='0' width='2' height='64' fill='#20222a'/><rect x='{k * 64 + 2}' y='0' width='1' height='64' fill='#565a68'/>" for k in range(16)) + "<rect y='60' width='1024' height='4' fill='#1c1e25'/>")
+ac = "<rect width='128' height='96' fill='#b9bcc4'/><rect x='3' y='3' width='122' height='90' fill='#a4a8b2'/><circle cx='48' cy='48' r='38' fill='#2a2c34'/>" + ''.join(f"<circle cx='48' cy='48' r='{r_}' fill='none' stroke='#8d919c' stroke-width='1.6'/>" for r_ in range(6, 38, 5)) + "<path d='M48 48L48 12A36 36 0 0 1 80 32Z M48 48L79 66A36 36 0 0 1 48 84Z M48 48L17 66A36 36 0 0 1 17 30Z' fill='#4a4d58'/>" + ''.join(f"<rect x='94' y='{y}' width='26' height='3' fill='#6e727e'/>" for y in range(14, 84, 7))
+zat(0, 768, 128, 96, '#000', ac)
+for k, (c, d) in enumerate((('#d4175e', '#ffd6e6'), ('#0f7fb8', '#d6f6ff'))): zat(128 + k * 128, 768, 128, 256, c, f"<rect x='10' y='12' width='84' height='150' fill='{d}'/>" + ''.join(f"<rect x='{15 + i * 13}' y='{18 + j * 28}' width='9' height='19' rx='3' fill='{['#ff3b5c', '#22b8e0', '#ffb52e', '#37c26a', '#7a4bff'][(i * 2 + j + k) % 5]}'/>" for i in range(6) for j in range(5)) + "<rect x='101' y='40' width='19' height='34' fill='#0b0c12'/><rect x='104' y='44' width='13' height='9' fill='#7dff9a'/><rect x='18' y='196' width='68' height='30' fill='#0b0c12'/>" + t(52, 188, '自販機', 20, '#fff', 800, J))
+SW = {'piso': '#16151b', 'calido': '#8a5a34', 'frio': '#3f7f96', 'violeta': '#4d2a8a', 'verde': '#4f9a7c', 'negro': '#08090c', 'rojo': '#ff2010', 'blanco': '#ffffff'}
+for k, (n_, c) in enumerate(SW.items()): zat(384 + k % 4 * 64, 768 + k // 4 * 64, 64, 64, c, '')
+zat(640, 768, 384, 128, '#23262f', ''.join(f"<rect x='{x}' y='0' width='192' height='128' fill='{c}'/><path d='M{x} 0L{x + 192} 128' stroke='#0006'/>" for x, c in ((0, '#23262f'), (192, '#23262f'))) + t(96, 88, 'P-07', 64, '#e8d23a', 900) + t(288, 88, 'ZONA 3', 44, '#e8e8ee', 900))
+for k, c in enumerate(('#fff6e0', '#8f939e', '#6d1526', '#1d3f78')): zat(640 + k * 64, 896, 64, 64, c, '')
+# what glows: the shops whole, letters, lamps, screens
+E_ = []; dim = lambda x, y, w, h, o: E_.append(f"<rect x='{x}' y='{y}' width='{w}' height='{h}' fill='#000' opacity='{o}'/>")
+def render(items, extra, f): open('/tmp/z.svg', 'w').write(f"<svg xmlns='http://www.w3.org/2000/svg' width='1024' height='1024'>{D}<rect width='1024' height='1024' fill='#000'/>{''.join(items)}{''.join(extra)}</svg>"); subprocess.run(['rsvg-convert', '-w', '1024', '-o', f, '/tmp/z.svg'], check=True); return cv2.imread(f)[..., ::-1].astype(float)
+A = render(Z, [], '/tmp/z.png'); M = np.zeros((1024, 1024))
+M[0:320] = 1.; M[0:320] *= np.linspace(1.15, .62, 320)[:, None]; M[334:640, 526:754] = np.linspace(1., .6, 306)[:, None]; M[362:375, 872:920] = 1.3; M[475:487, 970:988] = 1.
+for k in (0, 256): lum = A[320:640, k:k + 256]; sat = lum.max(2) - lum.min(2); M[320:640, k:k + 256] = np.clip((sat - 90) / 100, 0, 1) * .30
+M[780:930, 138:222] = 1.; M[780:930, 266:350] = 1.; M[832:896, 512:576] = 1.; M[896:960, 640:704] = 1.
+for n_, k in (('calido', 1), ('frio', 2), ('violeta', 3), ('verde', 4)): M[768 + k // 4 * 64:832 + k // 4 * 64, 384 + k % 4 * 64:448 + k % 4 * 64] = .55
+M[832:896, 448:512] = 0; M[832:896, 384:448] = .55; M[640:704] = 0
+for k in range(3, 16, 5): M[646:652, k * 64 + 8:k * 64 + 50] = .5
+em_ = A * M[..., None] * .80; a = A.copy(); a[0:320] *= .42; g_ = blur(r.normal(0, 1, (1024, 1024)), 14); a *= (1 + .10 * g_ / np.abs(g_).max())[..., None]
+for y0, y1 in ((320, 640),): a[y0:y1] *= np.linspace(1.05, .68, y1 - y0)[:, None, None]          # dirt towards the pavement
+save('zocalo', grain(a, 3), 90); save('zocalo_e', em_ + .25 * blur(em_, 4), 90)
+# ---- dark cast concrete: panels, joints, stains and its relief, 512 px for 4 m
+S = 512; n1 = blur(r.normal(0, 1, (S, S)), 24); n1 /= np.abs(n1).max(); n2 = blur(r.normal(0, 1, (S, S)), 3); n2 /= np.abs(n2).max(); h_ = n1 * .8 + n2 * .5; a = np.zeros((S, S, 3)) + (96, 97, 106); a *= (1 + .16 * n1 + .10 * n2)[..., None]
+st = cv2.resize(blur(r.normal(0, 1, (8, S)), 1.6), (S, S)); st /= np.abs(st).max(); a *= (1 - .20 * np.clip(st, 0, 1))[..., None]; jo = np.zeros((S, S))
+for v in (0, 256): jo[v:v + 5] = 1; jo[:, v:v + 5] = 1
+for y in (64, 192, 320, 448):
+    for x in (64, 192, 320, 448): cv2.circle(jo, (x, y), 5, .8, -1)
+a *= (1 - .55 * jo)[..., None]; h_ -= blur(jo, 1.2) * 3.; gx, gy = cv2.Sobel(h_, 6, 1, 0) * .30, cv2.Sobel(h_, 6, 0, 1) * .30; L_ = np.sqrt(gx ** 2 + gy ** 2 + 1); save('hormigon', grain(a, 2.5), 88); save('hormigon_n', np.stack([-gx / L_, gy / L_, 1 / L_], 2) * 127.5 + 127.5, 90)
