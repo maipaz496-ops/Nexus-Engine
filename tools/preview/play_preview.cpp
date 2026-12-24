@@ -1,6 +1,6 @@
 // Headless preview of the phone build: runs PlayHost on the Vulkan backend (software device on CI) and writes PPM screenshots.
 // usage: play_preview <spv manifest> <assets dir> <work dir> <out prefix> [WxH] [low|medium]
-// Script on stdin, one command per line:  run <frames> | move x y | look dx dy | jump | camera | zoom f | hour h | tp x y z | shot name
+// Script on stdin, one command per line:  run <frames> | move x y | look dx dy | jump | camera | zoom f | hour h | tp x y z | shot name | wav name (raw 48 kHz stereo floats since the last one)
 #include "platform/play/PlayHost.h"
 #include "rhi/vulkan/VulkanDevice.h"
 #include <cstdio>
@@ -13,8 +13,9 @@ int main(int argc,char** argv){
   nx::rhi::VulkanDeviceDesc vd; vd.width=d.width; vd.height=d.height; vd.shaderManifest=argv[1]; vd.enableValidation=true; std::string e; auto dev=nx::rhi::createVulkanDevice(vd,&e);
   if(!dev){ std::printf("device: %s\n",e.c_str()); return 1; } d.assetsRoot=argv[2]; d.projectDir=argv[3];
   int rc=0; { nx::play::PlayHost host; if(!host.start(*dev,d,&e)){ std::printf("start: %s\n",e.c_str()); return 1; }
-    std::string line; while(std::getline(std::cin,line)){ std::istringstream in(line); std::string c; in>>c; float x=0,y=0,z=0; int n=0;
-      if(c=="run"){ in>>n; for(int k=0;k<n;k++) host.frame(1.f/30.f); }
+    std::vector<float> pcm; std::string line; while(std::getline(std::cin,line)){ std::istringstream in(line); std::string c; in>>c; float x=0,y=0,z=0; int n=0;
+      if(c=="run"){ in>>n; for(int k=0;k<n;k++){ host.frame(1.f/30.f); pcm.resize(pcm.size()+3200); host.renderAudio(&pcm[pcm.size()-3200],1600); } }
+      else if(c=="wav"){ std::string name; in>>name; std::ofstream o(std::string(argv[4])+name+".f32",std::ios::binary); o.write((const char*)pcm.data(),(std::streamsize)(pcm.size()*4)); std::printf("%s: %.1f s | %s\n",name.c_str(),(double)pcm.size()/96000.0,host.audioReport().c_str()); pcm.clear(); }
       else if(c=="move"){ in>>x>>y; host.move(x,y); } else if(c=="look"){ in>>x>>y; host.look(x,y); } else if(c=="jump") host.jump(); else if(c=="camera") host.cycleCamera(); else if(c=="zoom"){ in>>x; host.zoom(x); }
       else if(c=="hour"){ in>>x; host.setTimeOfDay(x); } else if(c=="tp"){ in>>x>>y>>z; host.teleport(x,y,z); }
       else if(c=="shot"){ std::string name; in>>name; std::vector<uint8_t> px; uint32_t w=0,h=0; if(!dev->readbackDrawable(px,w,h)){ std::printf("readback failed\n"); rc=1; continue; }

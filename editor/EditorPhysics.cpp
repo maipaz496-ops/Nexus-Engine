@@ -1,5 +1,6 @@
 // Editor physics (Stage 6): play / pause / step / stop on the real scene, physics authoring commands, collider gizmos and the "physics" panel.
 #include "Editor.h"
+#include "ParkAudio.h"
 #include "MaderoAmbient.h"
 #include <algorithm>
 #include <cmath>
@@ -96,6 +97,7 @@ void Editor::stop(){ hudRun_=false; maderoFrame(0.f,false); royaleFrame(0.f,fals
   if(rig_){ rig_->stop(); rig_.reset(); }
   if(scripts_&&scripts_->running()){ scripts_->stop(); scripts_->bindPhysics(nullptr); scripts_->bindAnimation(nullptr); scripts_->bindNavigation(nullptr); scripts_->bindAudio(nullptr); scripts_->bindParticles(nullptr); scripts_->bindTerrain(nullptr); scripts_->bindVegetation(nullptr); scripts_->bindWater(nullptr); scripts_->bindEnvironment(nullptr); }          // OnDestroy while every object still exists, before the snapshot is restored
   if(anim_){ anim_->bindPhysics(nullptr); anim_->reset(); }                                   // bind pose back before the scene snapshot is restored
+  if(parkAudio_) parkAudio_->shutdown();
   if(amb_) amb_->shutdown();                                                                  // Madero ambient: restore glow materials while the play objects still exist
   stopNavAudio(); if(particles_) particles_->stop();
   if(sway_){ sway_->end(); sway_.reset(); } vegPhys_.reset(); buoy_.reset(); sim_->stop(); sim_.reset(); playing_=false; paused_=false; if(env_) env_->reset();   // the clock / weather of the Play session is dropped: the editor shows the component's own values again
@@ -123,11 +125,13 @@ void Editor::runFrame(float dt){
   else if(rig_&&rig_->held()) rig_->setHold(false);
   advanceAnimation(dt); if(run) sim_->update(dt);
   if(run&&rig_) rig_->update(dt);
+  if(run) parkAudio().tick(dt);
   if(run) waterInteract(dt);
   if(run&&sway_){ const auto& vs=vegetationSystem().settings; sway_->update(dt,vs.windDirection,vs.windStrength); }
   if(run&&audio_) audio_->update(dt);
   if(particles_&&particles_->running()&&(run||(!playing_&&particlePreview_))){ Camera pc=viewCamera(); particles_->update(dt,&pc,(float)vw_/(float)vh_,true); }
   if(sc){ scripts_->endFrame(); input.beginFrame(); } }
+ParkAudio& Editor::parkAudio(){ if(!parkAudio_) parkAudio_=std::make_shared<ParkAudio>(*this); return *parkAudio_; }
 void Editor::simulate(float dt){ runFrame(dt); update(); }
 
 // ================================================================================================ panel

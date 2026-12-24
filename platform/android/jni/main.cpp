@@ -1,4 +1,5 @@
 // JNI layer of the Android app. One engine thread owns the device and the game; the UI thread only writes input and hands over the window.
+#include "AAudioBackend.h"
 #include "platform/play/PlayHost.h"
 #include "core/Log.h"
 #include "rhi/vulkan/VulkanDevice.h"
@@ -19,17 +20,18 @@ struct Engine {
   // window hand-over: `want` is what the UI thread has, `have` what the engine thread is drawing to
   ANativeWindow* want=nullptr; ANativeWindow* have=nullptr; uint32_t w=0,h=0; bool sizeChanged=false;
   std::string assets,data; uint64_t memory=0; std::string status="cargando", gpu;
-  float mx=0,my=0,lookX=0,lookY=0,zoom=1; bool jump=false,camera=false,night=false;
+  float mx=0,my=0,lookX=0,lookY=0,zoom=1; bool jump=false,camera=false,night=false,sound=true;
 } g;
 void setStatus(const std::string& s){ std::lock_guard<std::mutex> l(g.mu); g.status=s; }
 void run(){
-  std::unique_ptr<nx::rhi::IVulkanDevice> dev; std::unique_ptr<nx::play::PlayHost> host; std::string err; auto last=std::chrono::steady_clock::now(); bool isNight=false, dead=false; int frames=0; uint32_t w=0,h=0;
+  std::unique_ptr<nx::rhi::IVulkanDevice> dev; std::unique_ptr<nx::play::PlayHost> host; nx::audio::AndroidAudio* audio=nullptr; bool sound=true; std::string err; auto last=std::chrono::steady_clock::now(); bool isNight=false, dead=false; int frames=0; uint32_t w=0,h=0;
   for(;;){
     ANativeWindow* win; bool resized; float mx,my,lx,ly,zoom; bool jump,cam,night;
     { std::unique_lock<std::mutex> l(g.mu);
       if(g.have!=g.want){                                              // let go of the old window before the UI thread returns from surfaceDestroyed
         if(dev) dev->releaseSurface(); if(g.have) ANativeWindow_release(g.have); g.have=g.want; g.cv.notify_all(); }
-      g.cv.wait(l,[&]{ return g.have!=g.want||(g.want&&!g.paused&&!dead); }); if(g.have!=g.want) continue;
+      if(audio) audio->setPaused(!g.want||g.paused);   // silent in the background
+      g.cv.wait(l,[&]{ return g.have!=g.want||(g.want&&!g.paused&&!dead); }); if(g.have!=g.want) continue; if(audio) audio->setPaused(false); if(sound!=g.sound){ sound=g.sound; if(host) host->setVolume(sound?1.f:0.f); }
       win=g.have; resized=g.sizeChanged; g.sizeChanged=false; w=g.w; h=g.h; mx=g.mx; my=g.my; lx=g.lookX; ly=g.lookY; zoom=g.zoom; jump=g.jump; cam=g.camera; night=g.night; g.lookX=g.lookY=0; g.zoom=1; g.jump=g.camera=g.night=false; }
     if(!dev){
       nx::rhi::VulkanDeviceDesc d; d.width=w; d.height=h; d.framesInFlight=2; d.instanceExtensions={VK_KHR_SURFACE_EXTENSION_NAME,VK_KHR_ANDROID_SURFACE_EXTENSION_NAME}; d.shaderManifest=g.assets+"/shaders/manifest.json";
@@ -39,7 +41,9 @@ void run(){
       nx::play::HostDesc hd; hd.assetsRoot=g.assets; hd.projectDir=g.data; hd.width=w; hd.height=h; hd.deviceMemory=g.memory; hd.quality=nx::play::Quality::Low;
       host=std::make_unique<nx::play::PlayHost>(); bool ok=false; try{ ok=host->start(*dev,hd,&err); } catch(const std::exception& e){ err=e.what(); }
       if(!ok){ setStatus("error: "+err+" ["+dev->deviceName()+"]"); dead=true; continue; }
+      { auto a=nx::audio::makeAAudioBackend(); nx::audio::AndroidAudio* p=a.get(); if(host->attachAudio(std::move(a))) audio=p; }
       last=std::chrono::steady_clock::now(); continue; }
+    if(audio) audio->service();
     if(dev->headless()) continue;
     if(!dev->restoreSurface(w,h)){ std::this_thread::sleep_for(std::chrono::milliseconds(50)); continue; }
     if(resized) host->resize(w,h);
@@ -67,4 +71,5 @@ JNI(void,zoom)(JNIEnv*,jclass,jfloat f){ std::lock_guard<std::mutex> l(g.mu); g.
 JNI(void,jump)(JNIEnv*,jclass){ std::lock_guard<std::mutex> l(g.mu); g.jump=true; }
 JNI(void,camera)(JNIEnv*,jclass){ std::lock_guard<std::mutex> l(g.mu); g.camera=true; }
 JNI(void,night)(JNIEnv*,jclass){ std::lock_guard<std::mutex> l(g.mu); g.night=true; }
+JNI(void,sound)(JNIEnv*,jclass,jboolean on){ std::lock_guard<std::mutex> l(g.mu); g.sound=on; }
 JNI(jstring,status)(JNIEnv* e,jclass){ std::string s; { std::lock_guard<std::mutex> l(g.mu); s=g.status; } return e->NewStringUTF(s.c_str()); }

@@ -14,6 +14,7 @@ final class Native {
     static native void jump();
     static native void camera();
     static native void night();
+    static native void sound(boolean on);
     static native String status();                         // "cargando" | "error: ..." | "ok\n<datos>"
     private Native() {}
 }

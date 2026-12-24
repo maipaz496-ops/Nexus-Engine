@@ -10,11 +10,11 @@ import android.view.View;
 final class Controls extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float dp;
-    private final String[] label = {"Saltar", "Cámara", "Hora"};
+    private final String[] label = {"Saltar", "Cámara", "Hora", "Sonido"};
     private int stick = -1, look = -1, look2 = -1;
     private float sx, sy, kx, ky, lx, ly, spread;
     private String info = "";
-    private boolean showInfo = true;
+    private boolean showInfo = true, sound = true;
 
     Controls(Context c) { super(c); dp = getResources().getDisplayMetrics().density; paint.setTextAlign(Paint.Align.CENTER); }
 
@@ -25,7 +25,7 @@ final class Controls extends View {
     private float bx(int i) { return i == 0 ? getWidth() - 72 * dp : getWidth() - 44 * dp; }
     private float by(int i) { return i == 0 ? getHeight() - 96 * dp : 70 * dp + (i - 1) * 70 * dp; }
     private float br(int i) { return (i == 0 ? 42 : 28) * dp; }
-    private int button(float x, float y) { for (int i = 0; i < 3; i++) if (Math.hypot(x - bx(i), y - by(i)) < br(i) + 8 * dp) return i; return -1; }
+    private int button(float x, float y) { for (int i = 0; i < 4; i++) if (Math.hypot(x - bx(i), y - by(i)) < br(i) + 8 * dp) return i; return -1; }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         int i = e.getActionIndex(), id = e.getPointerId(i);
@@ -34,6 +34,7 @@ final class Controls extends View {
                 float x = e.getX(i), y = e.getY(i);
                 int b = button(x, y);
                 if (b == 0) Native.jump(); else if (b == 1) Native.camera(); else if (b == 2) Native.night();
+                else if (b == 3) { sound = !sound; Native.sound(sound); }
                 else if (x < 120 * dp && y < 60 * dp) showInfo = !showInfo;
                 else if (x < getWidth() * .45f && stick < 0) { stick = id; sx = kx = x; sy = ky = y; }
                 else if (look < 0) { look = id; lx = x; ly = y; }
@@ -69,10 +70,11 @@ final class Controls extends View {
         paint.setColor(0x33FFFFFF); c.drawCircle(cx, cy, 56 * dp, paint);
         paint.setColor(0x99FFFFFF); c.drawCircle(stick >= 0 ? kx : cx, stick >= 0 ? ky : cy, 24 * dp, paint);
         paint.setTextSize(13 * dp); paint.setTextAlign(Paint.Align.CENTER);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             paint.setColor(0x66000000); c.drawCircle(bx(i), by(i), br(i), paint);
             paint.setColor(0xFFFFFFFF); if (i > 0) paint.setTextSize(11 * dp);
-            c.drawText(label[i], bx(i), by(i) + 4 * dp, paint);
+            if (i == 3 && !sound) paint.setColor(0x66FFFFFF);
+            c.drawText(i == 3 && !sound ? "Mudo" : label[i], bx(i), by(i) + 4 * dp, paint);
         }
         if (showInfo && !info.isEmpty()) {
             paint.setTextAlign(Paint.Align.LEFT); paint.setTextSize(11 * dp); float y = 42 * dp;

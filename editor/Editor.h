@@ -47,6 +47,7 @@ struct Action {
 using PanelFn=std::function<Json()>;
 struct MaderoAmbient;                                          // editor/MaderoAmbient.h (Madero Express ambient life)
 
+class ParkAudio;
 class Editor {
 public:
   Editor(World& world);
@@ -206,6 +207,7 @@ public:
   nav::NavSystem& navigationSystem(); audio::AudioSystem& audioSystem();
   size_t bakeNavigation(const AABB& area,std::string* err=nullptr);    // offline bake into the NavMesh using a temporary simulation (stats / validation); play mode re-bakes lazily
   bool attachAudioBackend(std::unique_ptr<audio::IAudioBackend> b,std::string* err=nullptr);   // platform output (iOS: AppleAudioBackend); none = silent mixer
+  ParkAudio& parkAudio();                             // sounds of Nexus Park (ParkAudio.h): inert in other scenes
   MaderoAmbient& ambient(); void ambientTick(float dt,bool run);   // Madero ambient life: lazily created, Play-only, inert when the scene has no Madero markers (EditorMaderoAmbient.cpp)
   // ---------------------------------------------------------------- particles (Stage 9.2)
   // Emitters run in Play mode and, with particlePreview, in the editor (autoDestroy never deletes objects in preview). Frame order: ... physics -> particles -> render.
@@ -336,6 +338,7 @@ private:
   HudStats hud_; Json hudScreens_=Json::array(); bool hudLoaded_=false, hudRun_=false;
   std::unique_ptr<PlayerRig> rig_;                              // Play-mode character + camera (only while playing, only when a Player object exists)
   std::shared_ptr<MaderoAmbient> amb_;
+  std::shared_ptr<ParkAudio> parkAudio_;
   std::unique_ptr<phys::ScenePhysics> sim_; JobSystem* jobs_=nullptr; bool playing_=false, paused_=false, dirtyBeforePlay_=false;
   std::vector<ObjectState> playSnapshot_; SceneSettings playSettings_; ObjectId playCamera_=0; std::vector<Cmd> playUndo_, playRedo_;
   struct MaderoGame; std::shared_ptr<MaderoGame> madero_; void maderoFrame(float dt,bool run); void maderoMergeHud(Json& layout); void registerMaderoActions();   // Madero Express rules (EditorMaderoMissions.cpp)

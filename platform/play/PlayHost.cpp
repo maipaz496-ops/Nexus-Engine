@@ -4,6 +4,7 @@
 #include "core/JobSystem.h"
 #include "core/Log.h"
 #include "editor/Editor.h"
+#include "editor/ParkAudio.h"
 #include "render/PerformanceGovernor.h"
 #include "render/Renderer.h"
 #include "scene/Scene.h"
@@ -56,6 +57,11 @@ bool PlayHost::swimming()const{ return i_->ed&&i_->ed->rig()&&i_->ed->rig()->swi
 float PlayHost::feetX()const{ return i_->ed&&i_->ed->rig()?i_->ed->rig()->feet().x:0.f; }
 float PlayHost::feetY()const{ return i_->ed&&i_->ed->rig()?i_->ed->rig()->feet().y:0.f; }
 float PlayHost::feetZ()const{ return i_->ed&&i_->ed->rig()?i_->ed->rig()->feet().z:0.f; }
+bool PlayHost::attachAudio(std::unique_ptr<audio::IAudioBackend> b){ setVolume(1.f); return i_->ed&&i_->ed->attachAudioBackend(std::move(b)); }
+void PlayHost::setVolume(float v){ if(i_->ed) i_->ed->audioSystem().setMasterVolume(v*1.4f); }   // phone speakers are small; the mixer's limiter catches the peaks
+void PlayHost::renderAudio(float* s,int n){ if(i_->ed) i_->ed->audioSystem().mixer().render(s,n); }
+std::string PlayHost::audioReport()const{ if(!i_->ed) return ""; const auto& c=i_->ed->parkAudio().count; const auto m=i_->ed->audioSystem().mixer().stats(); char b[256];
+  std::snprintf(b,sizeof b,"steps %d water %d jumps %d landings %d splashes %d strokes %d birds %d gulls %d | voices %d peak %.2f limited %llu",c.steps,c.waterSteps,c.jumps,c.landings,c.splashes,c.strokes,c.birds,c.gulls,m.active,m.peak,(unsigned long long)m.limited); return b; }
 std::string PlayHost::stats()const{ const Impl& m=*i_; if(!m.renderer) return ""; char b[256];
   std::snprintf(b,sizeof b,"%.0f fps | GPU %.1f ms | %ux%u | draws %u | %.0f MB",m.fps,m.device->lastGpuFrameMs(),m.last.renderWidth,m.last.renderHeight,m.last.drawCalls,m.device->allocatedBytes()/1048576.0); return b; }
 }

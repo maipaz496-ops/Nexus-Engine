@@ -1,6 +1,7 @@
 #pragma once
 // Runs Nexus Park (Play mode, no editor UI) on any render device. Shared by the Android app (platform/android) and by the headless
 // preview tool (tools/preview), so what is checked on the host is the code that runs on the phone.
+#include "audio/AudioBackend.h"
 #include "rhi/RHI.h"
 #include <cstdint>
 #include <memory>
@@ -17,6 +18,9 @@ public:
   void move(float x,float y); void look(float dx,float dy); void zoom(float factor); void jump(); void cycleCamera();
   void setTimeOfDay(float hours); void teleport(float x,float y,float z);            // used by the preview tool
   bool swimming()const; float feetY()const; float feetX()const; float feetZ()const;
+  bool attachAudio(std::unique_ptr<audio::IAudioBackend> b); void setVolume(float v);
+  void renderAudio(float* stereo,int frames);      // manual pump for the preview tool (no backend attached)
+  std::string audioReport()const;
   std::string stats()const;
 private:
   struct Impl; std::unique_ptr<Impl> i_;

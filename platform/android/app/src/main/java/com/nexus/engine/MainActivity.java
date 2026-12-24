@@ -32,6 +32,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         FrameLayout root = new FrameLayout(this);
         SurfaceView view = new SurfaceView(this);
         view.getHolder().addCallback(this);
