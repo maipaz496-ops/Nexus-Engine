@@ -68,8 +68,9 @@ struct Builder {
     return box(name,{x,2.6f,z},{3.2f,3.2f,3.2f},"leaf",false,0.f,true); }
   ObjectId lamp(const std::string& name,float x,float z){
     box(name+" - poste",{x,2.2f,z},{.16f,4.4f,.16f},"pole"); box(name+" - foco",{x,4.5f,z},{.5f,.4f,.5f},"bulb",false,0.f,true); return lampLight(name,x,z); }
+  float lampY=4.1f, lampPower=70.f, lampRange=22.f;
   ObjectId lampLight(const std::string& name,float x,float z){
-    ObjectId l=ed.createLight(LightType::Point); if(l){ Transform t; t.position={x,4.1f,z}; w.setLocal(l,t); ed.rename(l,name); w.setProperty(l,"Light","intensity",Json(70.f)); w.setProperty(l,"Light","range",Json(22.f)); w.setProperty(l,"Light","castShadows",Json(false)); w.setProperty(l,"Light","color",v3(1.f,.82f,.55f)); objects++; }
+    ObjectId l=ed.createLight(LightType::Point); if(l){ Transform t; t.position={x,lampY,z}; w.setLocal(l,t); ed.rename(l,name); w.setProperty(l,"Light","intensity",Json(lampPower)); w.setProperty(l,"Light","range",Json(lampRange)); w.setProperty(l,"Light","castShadows",Json(false)); w.setProperty(l,"Light","color",v3(1.f,.82f,.55f)); objects++; }
     return l; }
 };
 }
@@ -84,11 +85,13 @@ bool Editor::buildNexusPark(std::string* err){
   // has its own area, because layers stacked 1-2 cm apart flicker from a distance. One invisible slab carries the player.
   B.blocker("Suelo (colision)",{kMapSize*.5f,-2.f,kMapSize*.5f},{kMapSize,4.f,kMapSize});
   const Vec3 green{.62f,.62f,.52f};
-  auto grass=[&](const char* n,float x0,float x1,float z0,float z1){
+  auto grass=[&](const char* n,float x0,float x1,float z0,float z1,float top=0.f){
     if(x1-x0>100.f&&z1-z0>100.f){ for(int i=0;i<25;i++){ const float s=(x1-x0)/5.f, r=(z1-z0)/5.f; B.ground(n,{x0+s*(.5f+i%5),-.5f,z0+r*(.5f+i/5)},{s,1.f,r},"grass",s/6.f,green,false); } return; }   // 37 m pieces: each one can be lit by the lamps next to it
-    B.ground(n,{(x0+x1)*.5f,-.5f,(z0+z1)*.5f},{x1-x0,1.f,z1-z0},"grass",6.f,green,false); };
-  grass("Pasto parque",0,kWalkA,0,kWalkA); grass("Pasto noreste",kWalkB,kMapSize,0,kWalkA); grass("Pasto sureste",kWalkB,kMapSize,kWalkB,kMapSize);
-  grass("Pasto plaza oeste",0,10,kWalkB,kMapSize); grass("Pasto plaza este",180,kWalkA,kWalkB,kMapSize); grass("Pasto plaza norte",10,180,kWalkB,225); grass("Pasto plaza sur",10,180,390,kMapSize);
+    B.ground(n,{(x0+x1)*.5f,top-.5f,(z0+z1)*.5f},{x1-x0,1.f,z1-z0},"grass",6.f,green,false); };
+  Json L; { std::ifstream in(bundledAssetsRoot+"/models/park/park_layout.json",std::ios::binary); const std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>()); std::string pe; if(!bundledAssetsRoot.empty()&&!text.empty()) Json::parse(text,L,&pe); }
+  const bool centre=L.isObject()&&L["grass"].isArray()&&L["storeys"].isObject();                     // city centre and neighbourhood (tools/park_centro.py) take the place of the plain park and plaza
+  if(centre) for(const Json& g:L["grass"].items()) grass("Pasto",g.at(0).asFloat(),g.at(1).asFloat(),g.at(2).asFloat(),g.at(3).asFloat(),g.items().size()>4?g.at(4).asFloat():0.f); else grass("Pasto parque",0,kWalkA,0,kWalkA); grass("Pasto noreste",kWalkB,kMapSize,0,kWalkA); grass("Pasto sureste",kWalkB,kMapSize,kWalkB,kMapSize);
+  if(!centre){ grass("Pasto plaza oeste",0,10,kWalkB,kMapSize); grass("Pasto plaza este",180,kWalkA,kWalkB,kMapSize); grass("Pasto plaza norte",10,180,kWalkB,225); grass("Pasto plaza sur",10,180,390,kMapSize); }
   // ---------------------------------------------------------------- beach on all four sides: a walkable slope into the sea (and back out of it)
   { const float run=16.f, drop=2.6f, a=std::atan2(drop,run), len=std::sqrt(run*run+drop*drop), m=kMapSize*.5f, th=1.f;
     struct Side{ const char* n; Vec3 out; }; const Side sd[4]={{"Playa oeste",{-1,0,0}},{"Playa este",{1,0,0}},{"Playa norte",{0,0,-1}},{"Playa sur",{0,0,1}}};
@@ -114,20 +117,28 @@ bool Editor::buildNexusPark(std::string* err){
   // ---------------------------------------------------------------- modern scenery: streets, buildings, trees and lamps come from two models built by tools/gen_park_models.py;
   // park_layout.json has their solid parts. The plain boxes below are the fallback for builds without those files.
   bool modern=false;
-  { const std::string dir=bundledAssetsRoot+"/models/park/"; std::ifstream in(dir+"park_layout.json",std::ios::binary); const std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>()); Json L; std::string pe;
-    if(!bundledAssetsRoot.empty()&&!text.empty()) Json::parse(text,L,&pe);
+  {
     if(L.isObject()&&L["solids"].isArray()&&L["trunks"].isArray()&&L["lamps"].isArray()&&B.scenery("Ciudad","park_city.glb",.8f,.05f)&&B.scenery("Arboleda y faroles","park_trees.glb",.42f,.17f)){ modern=true; const float hy=0.f, ht=.24f, lo=kRoadA*.5f, hi=(kRoadB+kMapSize)*.5f, ww=kRoadA-kWalkA;
-      for(float z:{(kWalkA+kRoadA)*.5f,(kRoadB+kWalkB)*.5f}){ B.blocker("Vereda",{lo,hy,z},{kRoadA,ht,ww}); B.blocker("Vereda",{hi,hy,z},{kRoadA,ht,ww}); }
-      for(float x:{(kWalkA+kRoadA)*.5f,(kRoadB+kWalkB)*.5f}){ B.blocker("Vereda",{x,hy,kWalkA*.5f},{ww,ht,kWalkA}); B.blocker("Vereda",{x,hy,(kWalkB+kMapSize)*.5f},{ww,ht,kWalkA}); }
+      if(L["walks"].isArray()) for(const Json& q:L["walks"].items()){ const float a=q.at(0).asFloat(), b=q.at(1).asFloat(), c=q.at(2).asFloat(), d=q.at(3).asFloat(); B.blocker("Vereda",{(a+b)*.5f,hy,(c+d)*.5f},{b-a,ht,d-c}); }
+      else for(float z:{(kWalkA+kRoadA)*.5f,(kRoadB+kWalkB)*.5f}){ B.blocker("Vereda",{lo,hy,z},{kRoadA,ht,ww}); B.blocker("Vereda",{hi,hy,z},{kRoadA,ht,ww}); }
+      if(!L["walks"].isArray()) for(float x:{(kWalkA+kRoadA)*.5f,(kRoadB+kWalkB)*.5f}){ B.blocker("Vereda",{x,hy,kWalkA*.5f},{ww,ht,kWalkA}); B.blocker("Vereda",{x,hy,(kWalkB+kMapSize)*.5f},{ww,ht,kWalkA}); }
       for(size_t i=0;i<L["solids"].size();i++){ const Json& s=L["solids"].items()[i]; float v[6]; for(int k=0;k<6;k++) v[k]=(float)s.items()[k].asNumber(); B.blocker("Edificio",{(v[0]+v[1])*.5f,(v[2]+v[3])*.5f,(v[4]+v[5])*.5f},{v[1]-v[0],v[3]-v[2],v[5]-v[4]}); }
       for(size_t i=0;i<L["trunks"].size();i++){ const Json& s=L["trunks"].items()[i]; const float q=(float)s.items()[2].asNumber()*1.6f; char nm[24]; std::snprintf(nm,sizeof nm,"Arbol %02d",(int)i+1); B.blocker(nm,{(float)s.items()[0].asNumber(),1.5f,(float)s.items()[1].asNumber()},{q,3.f,q}); }
       { ObjectId l=B.lampLight("Luz de local",0,0); if(l){ w.setProperty(l,"Light","intensity",Json(50.f)); w.setProperty(l,"Light","range",Json(17.f)); } }   // one light that PlayHost keeps at the shop window or room nearest to the player
-      for(size_t i=0;i<L["lamps"].size();i++){ const Json& s=L["lamps"].items()[i]; char nm[24]; std::snprintf(nm,sizeof nm,"Luz de calle %02d",(int)i+1); B.lampLight(nm,(float)s.items()[2].asNumber(),(float)s.items()[3].asNumber()); B.blocker("Poste",{(float)s.items()[0].asNumber(),1.5f,(float)s.items()[1].asNumber()},{.22f,3.f,.22f}); } } }
+      B.lampY=6.7f; B.lampPower=150.f; B.lampRange=27.f; for(size_t i=0;i<L["lamps"].size();i++){ const Json& s=L["lamps"].items()[i]; char nm[24]; std::snprintf(nm,sizeof nm,"Luz de calle %02d",(int)i+1); B.lampLight(nm,(float)s.items()[2].asNumber(),(float)s.items()[3].asNumber()); B.blocker("Poste",{(float)s.items()[0].asNumber(),1.5f,(float)s.items()[1].asNumber()},{.22f,3.f,.22f}); } } }
   // ---------------------------------------------------------------- Nube, the park's own electric coupe (assets/models/park/nube.glb: x forward, wheels as separate nodes), parked by the kerb
   // The game layer (platform/play/Car) places and drives the parts. The two boxes are what the player bumps into while the car is parked.
   if(modern){ const Vec3 at{207.9f,0.f,252.f}; for(const char* n:{"cuerpo","puerta","volante","rueda_i","rueda_i","rueda_d","rueda_d","freno_i","freno_i","freno_d","freno_d"}){
       const ObjectId o=B.scenery(std::string("Nube ")+n,std::string("nube_")+n+".glb",.13f,.0f); if(!o) break; Transform t; t.position=at; w.setLocal(o,t); }
     B.blocker("Nube solido",at+Vec3{0,.50f,0},{4.6f,1.0f,1.92f}); B.blocker("Nube techo",at+Vec3{0,1.05f,0},{2.3f,.38f,1.25f}); }
+
+  // ---------------------------------------------------------------- city centre: towers, bank, restaurants, homes. The pieces called "Lugar ..." are laid out by the game (platform/play/Places) and wait under the ground
+  if(modern&&centre&&B.scenery("Centro y vecindario","park_centro.glb",.55f,.05f)){ char nm[48]; const Vec3 off{0,-90.f,0}; auto part=[&](const std::string& n,const char* file){ const ObjectId o=B.scenery("Lugar "+n,file,.0f,.0f); if(o){ Transform t; t.position=off; w.setLocal(o,t); } return o; };
+    for(const char* k:{"A","B","C","H"}){ const Json& s=L["storeys"][k]; if(!s.isObject()) continue; std::string f=std::string("piso_")+(char)std::tolower(k[0])+".glb"; if(!part(std::string("piso ")+k,f.c_str())) break; int i=0;
+      for(const Json& b:s["solids"].items()){ std::snprintf(nm,sizeof nm,"Lugar solido %s%03d",k,i++); B.blocker(nm,off,{b.at(1).asFloat()-b.at(0).asFloat(),b.at(3).asFloat()-b.at(2).asFloat(),b.at(5).asFloat()-b.at(4).asFloat()}); } }
+    for(int t=0;t<2;t++) for(int i=0;i<(t?5:9);i++){ std::snprintf(nm,sizeof nm,"puerta %d%02d",t,i); part(nm,t?"puerta_casa.glb":"puerta.glb"); }
+    for(int i=0;i<13;i++){ std::snprintf(nm,sizeof nm,"Lugar traba %02d",i); B.blocker(nm,off,{.90f,2.1f,.08f}); }
+    part("cabina","ascensor.glb"); part("hoja 0","ascensor_hoja.glb"); part("hoja 1","ascensor_hoja.glb"); part("numero 0","piso_numero.glb"); part("numero 1","piso_numero.glb"); B.blocker("Lugar porton",off,{1.6f,2.4f,.10f}); }
 
   if(!modern){
   // ---------------------------------------------------------------- street cross: asphalt (top at y=0), raised sidewalks with a curb, dashed centre line
@@ -141,8 +152,8 @@ bool Editor::buildNexusPark(std::string* err){
 
   }
   // ---------------------------------------------------------------- plaza (paved, south-west quadrant)
-  B.ground("Plaza",{95.f,-.5f,307.5f},{170.f,1.f,165.f},"tiles",4.f,{.86f,.80f,.70f},false);
-  { static const float bx[6][2]={{40,250},{150,250},{40,365},{150,365},{95,230},{95,385}};
+  if(!centre) B.ground("Plaza",{95.f,-.5f,307.5f},{170.f,1.f,165.f},"tiles",4.f,{.86f,.80f,.70f},false);
+  if(!centre){ static const float bx[6][2]={{40,250},{150,250},{40,365},{150,365},{95,230},{95,385}};
     for(int i=0;i<6;i++){ char nm[32]; std::snprintf(nm,sizeof nm,"Banco %02d",i+1); B.box(nm,{bx[i][0],.3f,bx[i][1]},{1.8f,.5f,.6f},"bench"); } }
 
   if(!modern){
@@ -185,7 +196,7 @@ bool Editor::buildNexusPark(std::string* err){
     if(hero&&heroUsesPack(hero)) for(auto& p:{std::pair<const char*,float>{"walkSpeed",1.45f},{"runSpeed",3.6f},{"sprintSpeed",5.4f},{"sprintDelay",1.3f},{"acceleration",9.f},{"deceleration",12.f},{"jumpSpeed",4.7f},{"turnSpeedDeg",560.f},{"cameraDistance",3.6f}}) setProperty(hero,"Player",p.first,Json(p.second),&e); }
   if(!hero) hero=importBundledCharacter("personaje.glb",&e); if(!hero) hero=importBundledCharacter("Body_Base_Rigged.glb",&e);   // the plain body has arm vertices weighted to the hip (spikes when it moves)
   if(!hero) return done("hero: "+e);
-  { Transform th; th.position={95.f,.06f,300.f}; w_.setLocal(hero,th); rename(hero,"Jugador"); }
+  { Transform th; th.position=centre?Vec3{58.f,.18f,316.f}:Vec3{95.f,.06f,300.f}; w_.setLocal(hero,th); rename(hero,"Jugador"); }
 
   // Not a Ghoul Ward game: skip the hunger/stamina/combat ruleset and replace the Play-mode HUD
   // (which otherwise always defaults to the Ghoul combat layout, see editor/EditorHud.cpp) with a

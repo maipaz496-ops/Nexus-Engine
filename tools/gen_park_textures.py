@@ -33,19 +33,17 @@ wear = smooth(-.2, 1.5, .8 * noise(n, 3, 30, .7, 5) + .9 * stones - 1.35)
 p = tint((226, 226, 220), 1 + .03 * fine + .03 * mid) * (1 - .75 * wear[..., None]) + asp * .75 * wear[..., None]
 save('paint', cv2.resize(p, (512, 512), interpolation=cv2.INTER_AREA))
 
-# ---------------------------------------------------------------- pavers: large porcelain-like slabs 80 x 40 cm, running bond (3.2 m)
+# ---------------------------------------------------------------- pavers: honed granite in three widths, courses of 40 / 80 / 40 cm, thin joints and a few dark inlays (3.2 m)
 n = 1024; img = np.zeros((n, n, 3), np.float32); h = np.zeros((n, n), np.float32); r = np.random.default_rng(8)
-speck = noise(n, 120, 480, .1, 9); cloud = noise(n, 2, 14, 1.1, 10); yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
-pw, ph = n // 4, n // 8
-for j in range(8):
-    off = (pw // 2) if j % 2 else 0
-    for i in range(4):
-        x = (xx - off - i * pw) % n; y = (yy - j * ph) % n; m = (x < pw) & (y < ph)
-        d = np.minimum(np.minimum(x, pw - 1 - x), np.minimum(y, ph - 1 - y))[m]
-        t = 1 + r.normal(0, .035); warm = r.normal(0, .012); c = np.array([168 * (1 + warm), 166, 161 * (1 - warm)], np.float32) * t
-        a = c[None] * (1 + .035 * speck[m] + .03 * cloud[m])[:, None]; e = smooth(1.0, 3.6, d)
-        img[m] = a * (.34 + .66 * e)[:, None]; h[m] = 3 * smooth(.5, 5, d) + .10 * speck[m] + r.normal(0, .12)
-stain = smooth(1.1, 2.6, noise(n, 2, 9, .8, 12)); img *= (1 - .10 * stain)[..., None]
+speck = noise(n, 150, 500, .1, 9); cloud = noise(n, 2, 14, 1.1, 10); mica = smooth(2.0, 2.9, noise(n, 200, 500, 0, 11)); yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); y0 = 0
+for j, ph in enumerate((128, 256, 128, 256, 128, 128)):
+    x0 = int(r.integers(0, n)); left = n
+    while left > 0:
+        pw = int(r.choice((192, 256, 384))); pw = left if left - pw < 160 else pw; x = (xx - x0) % n; y = yy - y0; m = (x < pw) & (y >= 0) & (y < ph); d = np.minimum(np.minimum(x, pw - 1 - x), np.minimum(y, ph - 1 - y))[m]
+        dark = r.random() < .10; t = 1 + r.normal(0, .028); warm = r.normal(0, .010); c = (np.array([110, 110, 112]) if dark else np.array([142 * (1 + warm), 140, 136 * (1 - warm)])).astype(np.float32) * t
+        a = c[None] * (1 + .045 * speck[m] + .022 * cloud[m])[:, None] + 34 * mica[m][:, None]; e = smooth(.6, 2.6, d); img[m] = a * (.42 + .58 * e)[:, None]; h[m] = 2.4 * smooth(.4, 4, d) + .08 * speck[m] + r.normal(0, .06); x0 += pw; left -= pw
+    y0 += ph
+img *= (1 - .06 * smooth(1.2, 2.6, noise(n, 2, 9, .8, 12)))[..., None]
 save('pavers', img); normal('pavers_n', h, .35)
 # tactile strip: 40 cm tile with 6 x 6 domes
 n = 256; yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); c = n / 6; dd = np.hypot((xx % c) - c / 2, (yy % c) - c / 2) / c; dome = smooth(.36, .24, dd); shade = ((yy % c) - c / 2) / c

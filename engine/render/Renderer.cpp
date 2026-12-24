@@ -526,6 +526,7 @@ void Renderer::applyLod(const Camera& cam,const FrameState& fs,size_t& n){
       stats_.lodLevelCount[std::min<uint32_t>(level,3u)]++;
     }
     d.mesh=g.levels[level];
+    if(level>0&&d.mesh.indexCount<=12&&d.lodFade>=1.f){ visible_[i]=0; d.noShadow=true; stats_.lodCulled++; continue; }   // a material this level does not use (the exporter leaves two coin-sized quads): no draw call for it
     if(visible_[i]!=1) continue;
     if(d.lodFade<1.f){                                                                            // outgoing level: a frame-local copy drawn with the complementary dither
       d.fadeMode=1; Drawable gh=d; gh.mesh=g.levels[std::min<uint32_t>(d.lodPrev,Lc-1)]; gh.fadeMode=2; gh.lodAux=1; gh.castShadows=false; gh.noShadow=false; gh.occluder=false;

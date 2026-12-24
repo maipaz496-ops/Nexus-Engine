@@ -1,5 +1,6 @@
 // Nube's driving model (platform/play/CarSim): acceleration, top speed, braking, cornering, stability, kerbs, walls, frame-rate independence.
 #include "platform/play/CarSim.h"
+#include "platform/play/Hinge.h"
 #include <cstdio>
 using namespace nx; using namespace nx::play;
 static int fails=0;
@@ -20,4 +21,10 @@ int main(){
     { CarSim s=make(); s.addBox(60,62,-20,20,0,5); s.finish(); s.place({0,0,0},0); float hit=0; for(int i=0;i<(int)(8*fps);i++){ s.step(dt,{0,1,0,false}); hit=std::max(hit,s.takeImpact()); } CHECK(s.position().x<60.1f-2.3f); CHECK(hit>15.f); CHECK(length(s.velocity())<1.f); }
     { CarSim s=make(); s.addPost(50,.7f,.2f); s.finish(); s.place({0,0,0},0); for(int i=0;i<(int)(5*fps);i++) s.step(dt,{0,1,0,false}); CHECK(std::fabs(s.position().z)<60.f&&std::isfinite(s.position().x)); }
     { CarSim s=make(); s.ground=[](float x,float,float,float& y){ y=x>30&&x<60?.12f:0.f; return true; }; float hi=0,p=0; for(int i=0;i<(int)(7*fps);i++){ s.step(dt,{0,s.kmh()<60?1.f:0.f,0,false}); hi=std::max(hi,s.origin().y); p=std::max(p,std::fabs(s.forward().y)); } if(fps>=60.f) std::printf("   kerb at 60: origin up %.2f m, pitch %.1f deg\n",hi,std::asin(p)*57.3f); CHECK(hi>.08f&&hi<.30f); CHECK(p<.12f); } }
+  for(float fps:{20.f,30.f,60.f}){ const float dt=1/fps;                                                   // doors
+    Hinge h; CHECK(stepHinge(h,.92f,.45f,.1f,.3f,dt)==0&&h.latched);                                       // latched: nobody walks through it
+    pushHinge(h,.45f,.8f); CHECK(!h.latched&&h.speed>0); for(int i=0;i<(int)(2*fps);i++) stepHinge(h,.92f,.45f,.8f,.3f,dt); CHECK(h.angle>1.2f&&h.angle<=kHingeStop); const float open=h.angle;   // swings away from the player and comes to rest
+    pushHinge(h,.45f,1.2f); int hit=0; for(int i=0;i<(int)(4*fps);i++) hit|=stepHinge(h,.92f,.45f,1.2f,.3f,dt); CHECK(hit==1&&h.latched&&h.angle==0);                                       // and shuts
+    Hinge g; g.latched=false; g.angle=.5f; float z=1.2f; for(int i=0;i<(int)(1.6f*fps);i++){ z-=1.45f*dt; stepHinge(g,.92f,.5f,z,.3f,dt); const float v=.5f*std::sin(g.angle)+z*std::cos(g.angle), u=.5f*std::cos(g.angle)-z*std::sin(g.angle); CHECK(!(u>.05f&&u<.9f&&std::fabs(v)<.16f)); } CHECK(g.angle>.9f);   // walking into a half open leaf pushes it aside
+    Hinge s; s.latched=false; s.speed=9.f; bool stop=false; for(int i=0;i<(int)(3*fps);i++) stop|=stepHinge(s,.92f,-3,3,.3f,dt)==2; CHECK(stop&&std::fabs(s.angle)<=kHingeStop+1e-4f); std::printf("%.0f fps: door opens to %.0f deg, pushed to %.0f deg\n",fps,open*57.3f,g.angle*57.3f); }
   std::printf(fails?"%d FAILED\n":"ok\n",fails); return fails?1:0; }

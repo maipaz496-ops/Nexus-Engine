@@ -402,6 +402,26 @@ def render_rooms(path, pal, raster, MeshT):
     cv2.imwrite(path, atlas[..., ::-1], [cv2.IMWRITE_JPEG_QUALITY, 93]); open(path + '.key', 'w').write(key)
 # ---------------------------------------------------------------- walk-in ground floors
 STRIP = (4.5, 3.6)                                                                                                            # ceiling lamps stand on this world grid (x, z): the polished floors mirror the same grid in the shader
+def cluster(k, name, seed, h):
+    r = np.random.default_rng(seed); q = seed % 4
+    def put(x, z, fn, *a, yaw=0., **o):
+        with k.at(x, 0, z, yaw): fn(*a, **o)
+    if name == 'lounge':
+        c, p, ch = [('boucle:bone', 'linen:clay', 'leather:clay'), ('leather:clay', 'linen:bone', 'boucle:bone'), ('linen:sage', 'linen:ochre', 'leather:sand'), ('linen:navy', 'linen:sand', 'boucle:sand')][q]; put(0, .1, k.rug, 4.0, 3.0); put(0, -1.25, k.sofa, c, 2.6, 2, p); put(0, .1, k.coffee); put(-1.65, .5, k.lounge, ch, yaw=1.9); put(1.75, .35, k.lounge, ch, yaw=-1.8); put(1.85, -1.5, k.plant, 2.3, seed); put(-1.75, -1.45, k.floorlamp); k.solid(-1.4, 1.4, .8, -1.8, -.8); k.solid(-.4, .8, .45, -.3, .6)
+    elif name == 'cafe': put(-1.3, .5, k.cafeset, 'oak', 'leather:clay'); put(1.3, .5, k.cafeset, 'oak', 'leather:forest'); put(0, -1.6, k.longtable, 1.7, .8, .75, 'oak', 1, 'oak', 'leather:sand'); [put(x, .5, k.pendant, min(3.3, h - .9), h, ('clay', 'forest')[x > 0], .22, .9) for x in (-1.3, 1.3)]
+    elif name == 'barra':
+        put(0, -.2, k.counter, 4.6); put(0, -2.0, k.bar_back, 4.6, seed); [put(x, .75, k.stool) for x in (-1.6, -.6, .4, 1.4)]; [put(x, -.1, k.pendant, min(3.2, h - 1.), h, 'brass', .17, .9) for x in (-1.5, 0, 1.5)]
+    elif name == 'libros': put(-1.3, -.1, k.shelf, 2.2, 2.0, .34, seed, 'oak', 4); put(1.3, -.1, k.shelf, 2.2, 2.0, .34, seed + 1, 'oak', 4); put(-.1, -1.75, k.shelf, 3.0, 2.0, .34, seed + 2, 'oak', 4); put(-.5, 1.3, k.lounge, 'leather:ochre', yaw=2.8); put(.6, 1.35, k.lounge, 'boucle:bone', yaw=3.4); put(0, 1.4, k.roundrug, 1.3, 'linen:clay')
+    elif name == 'oficina': [put(x, z, k.desk, 'oak', i % 2, yaw=y) for i, (x, z, y) in enumerate(((-.9, -.48, 0), (.9, -.48, 0), (-.9, .48, math.pi), (.9, .48, math.pi)))]; put(2.2, 0, k.plant, 2.0, seed); k.solid(-1.75, 1.75, .8, -.9, .9)
+    elif name == 'reunion': put(0, 0, k.rug, 4.2, 3.2, 'linen:greige', 'linen:stone'); put(0, 0, k.longtable, 3.0, 1.1, .75, 'walnut', 3, 'black', 'linen:sage'); put(0, 0, k.halo, .8, min(3.5, h - .8), h, 2.2)
+    elif name == 'cintas': [put(x, 0, k.treadmill) for x in (-1.5, -.3, .9)]; put(2.0, .1, k.bike); k.solid(-1.95, 2.3, 1.2, -.9, .85)
+    elif name == 'pesas': put(0, -.9, k.weights); put(-.9, .7, k.bench); put(.1, .7, k.bench); put(1.5, .7, k.box, 'leather:sage', -.33, .33, 0, .018, -.9, .9); k.solid(-1.1, .3, .5, .05, 1.35)
+    elif name == 'ropa': put(-1.2, .6, k.rack, seed); put(1.2, .6, k.rack, seed + 1); put(0, -1.1, k.folded, seed); put(2.0, -1.2, k.plant, 1.9, seed)
+    elif name == 'zapatos': put(0, -1.2, k.shoewall, 3.4, 2.3, seed); put(-.6, .6, k.pouf, 'boucle:clay'); put(.4, .8, k.pouf, 'boucle:bone', .46); put(0, .5, k.roundrug, 1.4, 'linen:sand')
+    elif name == 'cuadros':
+        k.box('plaster:white', -2.1, 2.1, 0, 3.4, -.14, .14); k.solid(-2.1, 2.1, 3.4, -.14, .14); put(-1.0, .14, k.art, 1.3, 1.6, 1.75, seed, 'black'); put(1.0, .14, k.art, 1.5, 1.2, 1.75, seed + 1, 'black'); put(0, -.14, k.art, 2.6, 1.9, 1.75, seed + 2, 'black', yaw=math.pi)
+        for z in (1.5, -1.5): k.lamp(0, 3.9, z, .9, .05, 2.2); [put(x, z, k.cyl, 'black', .05, 3.85, 4.1, 6) for x in (-.8, .8)]; k.box('black', -1.6, 1.6, 4.1, 4.13, z - .02, z + .02, 'xXzZyY')
+    elif name == 'escultura': put(-1.2, 0, k.sculpture, seed); put(1.2, -.3, k.arch, ('plaster:clay', 'plaster:navy', 'plaster:ochre')[seed % 3]); put(0, 1.6, k.rbox, 'oak', -.9, .9, .36, .44, -.2, .2, .03); [put(x, 1.6, k.box, 'black', -.02, .02, 0, .36, -.16, .16, 'xXzZ') for x in (-.7, .7)]
 def ground_floor(k, x0, x1, z0, z1, h, side, theme, sides):
     """furnishes the storey x0..x1, z0..z1 (floor at the current height)"""
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2; w, d = x1 - x0, z1 - z0; cw, cd = w * .23, d * .23; n = lambda L, s: max(1, round(L / s))
@@ -421,26 +441,6 @@ def ground_floor(k, x0, x1, z0, z1, h, side, theme, sides):
         for a, b in zip(np.linspace(0, L, n(L, 1.9) + 1), np.linspace(0, L, n(L, 1.9) + 1)[1:]):
             for u, v in zip(vy, vy[1:]): k.quad(m, [P + dr * a + V(0, u, 0), P + dr * b + V(0, u, 0), P + dr * b + V(0, v, 0), P + dr * a + V(0, v, 0)], [nn] * 4)
     wall(core, V(cx - cw, 0, cz + cd), 2 * cw, V(1, 0, 0), V(0, 0, 1)); wall(core, V(cx + cw, 0, cz - cd), 2 * cw, V(-1, 0, 0), V(0, 0, -1)); wall(core, V(cx - cw, 0, cz - cd), 2 * cd, V(0, 0, 1), V(-1, 0, 0)); wall(core, V(cx + cw, 0, cz + cd), 2 * cd, V(0, 0, -1), V(1, 0, 0)); k.solid(cx - cw, cx + cw, h, cz - cd, cz + cd); k.lift = 0.
-    def cluster(name, seed):
-        r = np.random.default_rng(seed); q = seed % 4
-        def put(x, z, fn, *a, yaw=0., **o):
-            with k.at(x, 0, z, yaw): fn(*a, **o)
-        if name == 'lounge':
-            c, p, ch = [('boucle:bone', 'linen:clay', 'leather:clay'), ('leather:clay', 'linen:bone', 'boucle:bone'), ('linen:sage', 'linen:ochre', 'leather:sand'), ('linen:navy', 'linen:sand', 'boucle:sand')][q]; put(0, .1, k.rug, 4.0, 3.0); put(0, -1.25, k.sofa, c, 2.6, 2, p); put(0, .1, k.coffee); put(-1.65, .5, k.lounge, ch, yaw=1.9); put(1.75, .35, k.lounge, ch, yaw=-1.8); put(1.85, -1.5, k.plant, 2.3, seed); put(-1.75, -1.45, k.floorlamp); k.solid(-1.4, 1.4, .8, -1.8, -.8); k.solid(-.4, .8, .45, -.3, .6)
-        elif name == 'cafe': put(-1.3, .5, k.cafeset, 'oak', 'leather:clay'); put(1.3, .5, k.cafeset, 'oak', 'leather:forest'); put(0, -1.6, k.longtable, 1.7, .8, .75, 'oak', 1, 'oak', 'leather:sand'); [put(x, .5, k.pendant, min(3.3, h - .9), h, ('clay', 'forest')[x > 0], .22, .9) for x in (-1.3, 1.3)]
-        elif name == 'barra':
-            put(0, -.2, k.counter, 4.6); put(0, -2.0, k.bar_back, 4.6, seed); [put(x, .75, k.stool) for x in (-1.6, -.6, .4, 1.4)]; [put(x, -.1, k.pendant, min(3.2, h - 1.), h, 'brass', .17, .9) for x in (-1.5, 0, 1.5)]
-        elif name == 'libros': put(-1.3, -.1, k.shelf, 2.2, 2.0, .34, seed, 'oak', 4); put(1.3, -.1, k.shelf, 2.2, 2.0, .34, seed + 1, 'oak', 4); put(-.1, -1.75, k.shelf, 3.0, 2.0, .34, seed + 2, 'oak', 4); put(-.5, 1.3, k.lounge, 'leather:ochre', yaw=2.8); put(.6, 1.35, k.lounge, 'boucle:bone', yaw=3.4); put(0, 1.4, k.roundrug, 1.3, 'linen:clay')
-        elif name == 'oficina': [put(x, z, k.desk, 'oak', i % 2, yaw=y) for i, (x, z, y) in enumerate(((-.9, -.48, 0), (.9, -.48, 0), (-.9, .48, math.pi), (.9, .48, math.pi)))]; put(2.2, 0, k.plant, 2.0, seed); k.solid(-1.75, 1.75, .8, -.9, .9)
-        elif name == 'reunion': put(0, 0, k.rug, 4.2, 3.2, 'linen:greige', 'linen:stone'); put(0, 0, k.longtable, 3.0, 1.1, .75, 'walnut', 3, 'black', 'linen:sage'); put(0, 0, k.halo, .8, min(3.5, h - .8), h, 2.2)
-        elif name == 'cintas': [put(x, 0, k.treadmill) for x in (-1.5, -.3, .9)]; put(2.0, .1, k.bike); k.solid(-1.95, 2.3, 1.2, -.9, .85)
-        elif name == 'pesas': put(0, -.9, k.weights); put(-.9, .7, k.bench); put(.1, .7, k.bench); put(1.5, .7, k.box, 'leather:sage', -.33, .33, 0, .018, -.9, .9); k.solid(-1.1, .3, .5, .05, 1.35)
-        elif name == 'ropa': put(-1.2, .6, k.rack, seed); put(1.2, .6, k.rack, seed + 1); put(0, -1.1, k.folded, seed); put(2.0, -1.2, k.plant, 1.9, seed)
-        elif name == 'zapatos': put(0, -1.2, k.shoewall, 3.4, 2.3, seed); put(-.6, .6, k.pouf, 'boucle:clay'); put(.4, .8, k.pouf, 'boucle:bone', .46); put(0, .5, k.roundrug, 1.4, 'linen:sand')
-        elif name == 'cuadros':
-            k.box('plaster:white', -2.1, 2.1, 0, 3.4, -.14, .14); k.solid(-2.1, 2.1, 3.4, -.14, .14); put(-1.0, .14, k.art, 1.3, 1.6, 1.75, seed, 'black'); put(1.0, .14, k.art, 1.5, 1.2, 1.75, seed + 1, 'black'); put(0, -.14, k.art, 2.6, 1.9, 1.75, seed + 2, 'black', yaw=math.pi)
-            for z in (1.5, -1.5): k.lamp(0, 3.9, z, .9, .05, 2.2); [put(x, z, k.cyl, 'black', .05, 3.85, 4.1, 6) for x in (-.8, .8)]; k.box('black', -1.6, 1.6, 4.1, 4.13, z - .02, z + .02, 'xXzZyY')
-        elif name == 'escultura': put(-1.2, 0, k.sculpture, seed); put(1.2, -.3, k.arch, ('plaster:clay', 'plaster:navy', 'plaster:ochre')[seed % 3]); put(0, 1.6, k.rbox, 'oak', -.9, .9, .36, .44, -.2, .2, .03); [put(x, 1.6, k.box, 'black', -.02, .02, 0, .36, -.16, .16, 'xXzZ') for x in (-.7, .7)]
     sets = dict(torre=['lounge', 'reunion', 'lounge', 'cafe'], oficina=['oficina', 'lounge', 'oficina', 'reunion'], loft=['cafe', 'libros', 'lounge'], gym=['cintas', 'pesas', 'cintas', 'lounge'], tienda=['ropa', 'zapatos', 'ropa', 'lounge'], museo=['cuadros', 'escultura'])[theme]; i = 0
     for q, (o, dr, nn, L) in enumerate(sides):
         yaw = math.atan2(nn[0], nn[2]); depth = (d / 2 - cd) if abs(nn[2]) > .5 else (w / 2 - cw); half = cw if abs(nn[2]) > .5 else cd; N = max(1, int((L - 6) // dict(loft=13., tienda=9.6).get(theme, 9.0)))
@@ -461,12 +461,12 @@ def ground_floor(k, x0, x1, z0, z1, h, side, theme, sides):
                 if q > 1 and (a < 9 or a > L - 9): continue                                                                   # corners belong to the long sides
                 if e > 5 and (abs(a - L / 2) > half - 1 or q > 1): continue
                 p = o + dr * a - nn * min(e, depth * .5 if e < 5 else e)
-                with k.at(p[0], 0, p[2], yaw): cluster(sets[i % len(sets)], i * 3 + 1)
+                with k.at(p[0], 0, p[2], yaw): cluster(k, sets[i % len(sets)], i * 3 + 1, h)
                 i += 1
         if q == side:                                                                                                            # what you meet when you walk in
             p = o + dr * (L / 2) - nn * (depth - 1.9)
             with k.at(p[0], 0, p[2], yaw):
-                if theme == 'loft': cluster('barra', 3)
+                if theme == 'loft': cluster(k, 'barra', 3, h)
                 else: k.reception(4.4, dict(gym='nero', tienda='marble', museo='marble').get(theme, 'nero'))
                 for x in (-3.7, 3.7):
                     with k.at(x, 0, .1): k.tree(min(3.5, h - .7), int(x) + 9)
@@ -483,12 +483,12 @@ def ground_floor(k, x0, x1, z0, z1, h, side, theme, sides):
                 with k.at(p[0], 0, p[2], yaw):
                     for x in (-2.6, -1.4, 1.0, 2.2):
                         with k.at(x, 0, 0): k.turnstile()
-def floor(k, me, name, x0, x1, z0, z1, h, y, size=2.4):
+def floor(k, me, name, x0, x1, z0, z1, h, y, size=2.4, core=True, holes=()):
     """polished floor: a grid that carries its light; TANGENT = (height of the ceiling above it, 0, 0) tells the shader where the mirrored lamps are"""
     nx, nz = max(1, round((x1 - x0) / 1.25)), max(1, round((z1 - z0) / 1.25)); gx = np.linspace(x0, x1, nx + 1); gz = np.linspace(z0, z1, nz + 1); U = V(0, 1, 0); cx, cz, cw, cd = (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) * .225, (z1 - z0) * .225; Q = []
     for a, b in zip(gx, gx[1:]):
         for c, e in zip(gz, gz[1:]):
-            if not (a > cx - cw and b < cx + cw and c > cz - cd and e < cz + cd): Q.append([V(a, y, e), V(b, y, e), V(b, y, c), V(a, y, c)])
+            if not (core and a > cx - cw and b < cx + cw and c > cz - cd and e < cz + cd): Q.append([V(a, y, e), V(b, y, e), V(b, y, c), V(a, y, c)])
     k._scene([[V(x0, y, z1), V(x1, y, z1), V(x1, y, z0), V(x0, y, z0)]]); T = k.light(np.array(Q), np.tile(U, (len(Q), 4, 1)), 128); q = me.part(name); q.setdefault('l', [])
     for i, P in enumerate(Q):
         b = len(q['p'])

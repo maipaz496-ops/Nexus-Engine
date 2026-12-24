@@ -22,6 +22,8 @@ final class Controls extends View {
     // ---- auto ----
     private static final int TEAL = 0xFF4FE0C0, ROSE = 0xFFFF7FA8;
     private final float[] car = new float[9];
+    private final float[] place = new float[6];            // aviso, en cabina, viajando, pisos, piso, destino
+    private float p0, p1, p2, p3, p4;
     private final RectF box = new RectF();
     private boolean near, driving;
     private int wheel = -1, gas = -1, brake = -1, hand = -1;
@@ -38,7 +40,8 @@ final class Controls extends View {
     /** Pregunta al motor si está cerca del auto o manejando; mientras maneja redibuja si cambió la marcha. */
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            Native.car(car);
+            Native.car(car); Native.place(place);
+            if (!driving && (place[0] != p0 || place[1] != p1 || place[2] != p2 || place[3] != p3 || place[4] != p4)) { p0 = place[0]; p1 = place[1]; p2 = place[2]; p3 = place[3]; p4 = place[4]; invalidate(); }
             boolean n = car[0] > 0, d = car[1] > 0;
             if (d != driving) { driving = d; near = n; reset(); }
             if (n != near) { near = n; invalidate(); }
@@ -108,7 +111,9 @@ final class Controls extends View {
             case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: {
                 float x = e.getX(i), y = e.getY(i);
                 int b = button(x, y);
+                if (floorTouch(x, y)) break;
                 if (near && Math.hypot(x - bx(0), y - (by(0) - 104 * dp)) < 50 * dp) Native.action();
+                else if (!near && place[0] >= 1 && place[0] <= 3 && Math.hypot(x - bx(0), y - (by(0) - 104 * dp)) < 50 * dp) Native.use();
                 else if (b == 0) Native.jump(); else if (b == 1) { if (onSettings != null) onSettings.run(); } else if (b == 2) Native.camera();
                 else if (x < getWidth() * .45f && stick < 0) { stick = id; sx = kx = x; sy = ky = y; }
                 else if (look < 0) { look = id; lx = x; ly = y; }
@@ -136,6 +141,31 @@ final class Controls extends View {
         }
         invalidate();
         return true;
+    }
+
+    // Ascensor: un botón por piso, de abajo hacia arriba; la terraza es la última.
+    private boolean panel() { return place[1] > 0 && place[3] > 0; }
+    private int cols() { return wide() ? 6 : 4; }
+    private float cell() { return 58 * dp; }
+    private float panelW() { return cols() * cell() + 20 * dp; }
+    private float panelH() { int n = (int) place[3] + 2; return ((n + cols() - 1) / cols()) * cell() + 52 * dp; }
+    private float panelX() { return wide() ? (getWidth() - panelW()) / 2 : (getWidth() - panelW()) / 2 - 22 * dp; }
+    private float panelY() { return wide() ? 16 * dp : 150 * dp; }
+    private float floorX(int i) { return panelX() + 10 * dp + (i % cols() + .5f) * cell(); }
+    private float floorY(int i) { int n = (int) place[3] + 2, rows = (n + cols() - 1) / cols(); return panelY() + 42 * dp + (rows - 1 - i / cols() + .5f) * cell(); }
+    private boolean floorTouch(float x, float y) {
+        if (!panel()) return false;
+        if (place[2] == 0) for (int i = 0; i < (int) place[3] + 2; i++) if (Math.hypot(x - floorX(i), y - floorY(i)) < 29 * dp) { if (i != (int) place[4]) Native.floor(i); return true; }
+        return x > panelX() && x < panelX() + panelW() && y > panelY() && y < panelY() + panelH();
+    }
+    private String floorName(int i) { return i == 0 ? "PB" : i > (int) place[3] ? "T" : String.valueOf(i); }
+    private void drawPanel(Canvas c) {
+        float x = panelX(), y = panelY(); boolean go = place[2] > 0; int n = (int) place[3] + 2;
+        box.set(x, y, x + panelW(), y + (go ? 52 * dp : panelH())); paint.setStyle(Paint.Style.FILL); paint.setColor(0xCC081013); c.drawRoundRect(box, 18 * dp, 18 * dp, paint);
+        paint.setTextAlign(Paint.Align.CENTER); paint.setTextSize(16 * dp); paint.setColor(0xFFFFFFFF);
+        c.drawText(go ? (place[5] > place[4] ? "Subiendo a " : place[5] < place[4] ? "Bajando a " : "Llegando a ") + (place[5] > place[3] ? "la terraza" : place[5] == 0 ? "planta baja" : "piso " + (int) place[5]) : "¿A qué piso vas?", box.centerX(), y + 31 * dp, paint);
+        if (go) return;
+        for (int i = 0; i < n; i++) { boolean here = i == (int) place[4]; circle(c, floorX(i), floorY(i), 25 * dp, floorName(i), i > (int) place[3] || i == 0 ? 17 : 19, here ? TEAL : 0xFF1C2B31, here ? 0xFF0B1A1C : 0xFFFFFFFF); }
     }
 
     /** Ícono de configuración: hexágono con la N de Nexus. */
@@ -215,6 +245,8 @@ final class Controls extends View {
             c.drawText(label[i], bx(i), by(i) + 4 * dp, paint);
         }
         if (near) { circle(c, bx(0), by(0) - 104 * dp, 42 * dp, "Subir", 15, 0xE64FE0C0, 0xFF0B1A1C); }
+        else if (place[0] >= 1) { int q = (int) place[0]; circle(c, bx(0), by(0) - 104 * dp, 42 * dp, q == 1 ? "Abrir" : q == 2 ? "Cerrar" : q == 3 ? "Ascensor" : "Ya viene", q > 2 ? 13.5f : 15, q == 4 ? 0x99000000 : 0xE64FE0C0, q == 4 ? 0xFFFFFFFF : 0xFF0B1A1C); }
+        if (panel()) drawPanel(c);
         drawInfo(c);
     }
 

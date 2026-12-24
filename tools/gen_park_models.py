@@ -130,6 +130,7 @@ for nm, lo, hi, nh, vert in (('CalleO', 0, A, True, False), ('CalleE', B, M, Fal
 me = streets['Cruce_NOLOD'] = Mesh(); tiling(me, 0, A, B, A, B, 'asphalt', [(199.6, 200.4, 199.6, 200.4, 'manhole')])
 # sidewalks: eight strips of 5 m with granite kerb, tactile band and tree pits; the four corners are part of the x strips
 K = .12; pits = []
+GAPS = {(False, True, A): 100., (False, True, B): 100., (True, True, A): 100., (True, False, A): 300.}; WALKS = []   # where the newer streets come out: (vertical, first half, kerb side) -> middle of a 10 m opening
 def walk(nm, lo, hi, inner, outer, vert, corner):
     """strip along x between inner (kerb side) and outer; corner: end that touches the crossing"""
     s = 1 if outer > inner else -1; R = []; seg = lambda a, b: (min(a, b), max(a, b))
@@ -140,11 +141,20 @@ def walk(nm, lo, hi, inner, outer, vert, corner):
             z0, z1 = seg(inner + s * 1.0, inner + s * 2.6); R += [(x - .92, x + .92, z0 - .12, z1 + .12, 'band'), (x - .8, x + .8, z0, z1, 'soil')]; pits.append((x, inner + s * 1.8, vert))
         x += 20.
     if vert is False: R.append((*((hi - .75, hi - .35) if corner == 'hi' else (lo + .35, lo + .75)), *seg(inner + s * .72, outer - s * .4), 'tactile'))
-    R2 = along(R, vert); full = (lo, hi)
-    def side(p, q, n): me.rect('kerb', V(*p), V(*q) - V(*p), V(0, .20, 0), V(*n))
+    g = GAPS.get((vert, corner == 'hi', inner)); full = (lo, hi)
+    if g: R += [(g - 5, g + 5, *seg(inner, outer), 'hole')] + [(*e, *seg(inner + s * .32, outer), 'kerb') for e in ((g - 5.3, g - 5), (g + 5, g + 5.3))]
+    for u, v in ((lo, g - 5), (g + 5, hi)) if g else ((lo, hi),): WALKS.append([*seg(inner, outer), u, v] if vert else [u, v, *seg(inner, outer)])
+    R2 = along(R, vert)
+    def side(p, q, n):
+        i = 2 if vert else 0; p, q = V(*p), V(*q)
+        if g and abs(n[2 - i]) > .5:                                                                                            # a long kerb: leave the opening free
+            for u, v in ((p[i], min(q[i], g - 5)), (max(p[i], g + 5), q[i])):
+                if v > u + .01: a, b = p.copy(), q.copy(); a[i], b[i] = u, v; me.rect('kerb', a, b - a, V(0, .20, 0), V(*n))
+        else: me.rect('kerb', p, q - p, V(0, .20, 0), V(*n))
     y = -.08
     for k, (lo, hi) in enumerate(chunks(*full)):
      me = Mesh(); streets[f'{nm}_{k}_NOLOD'] = me; tiling(me, K, *((*seg(inner, outer), lo, hi) if vert else (lo, hi, *seg(inner, outer))), 'pavers', R2)
+     if g and lo <= g - 5 < hi: [side(*((((inner, y, e), (outer, y, e), (0, 0, k_))) if vert else ((e, y, inner), (e, y, outer), (k_, 0, 0)))) for e, k_ in ((g - 5, 1), (g + 5, -1))]; tiling(me, 0, *((*seg(inner, outer), g - 5, g + 5) if vert else (g - 5, g + 5, *seg(inner, outer))), 'asphalt', [])
      if vert: side((inner, y, lo), (inner, y, hi), (-s, 0, 0)); side((outer, y, lo), (outer, y, hi), (s, 0, 0))
      else:
         side((lo, y, inner), (hi, y, inner), (0, 0, -s)); side((lo, y, outer), (hi, y, outer), (0, 0, s)); xe = hi if corner == 'hi' else lo
@@ -248,9 +258,9 @@ class Bld:
         for k, (o, d, n, L) in enumerate(sd):
             for a, b, y in (((0, m - 1.35, h), (m + 1.35, L, h)) if k == side else ((0, L, h),)): p, q = o + d * a, o + d * b - n * t; s.solid(min(p[0], q[0]), max(p[0], q[0]), 0, y, min(p[2], q[2]), max(p[2], q[2]))
         if s.lod: s.glass(x0, x1, 0, h, z0, z1, 'lobby', fh=h, pane=2.4); return
-        k = PI.Kit(int(x0 + z0)); g = .3
-        with k.at(0, F, 0): PI.ground_floor(k, x0 + g, x1 - g, z0 + g, z1 - g, h - F - .05, side, theme, [(o - n * g, d, n, L) for o, d, n, L in sd])
-        fl = [[V(x0, F, z1), V(x1, F, z1), V(x1, F, z0), V(x0, F, z0)]]; k.bake(s.me, 'interior', fl); PI.floor(k, s.me, 'int_wood' if theme in ('torre', 'loft', 'gym') else 'int_stone', x0, x1, z0, z1, h - F - .05, F); s.sol += k.solids; ROOMS.append([x0, x1, z0, z1, h])
+        k = PI.Kit(int(abs(x0 + z0))); g = .3
+        with k.at(0, F, 0): (theme if callable(theme) else PI.ground_floor)(k, x0 + g, x1 - g, z0 + g, z1 - g, h - F - .05, side, theme, [(o - n * g, d, n, L) for o, d, n, L in sd])
+        fl = [[V(x0, F, z1), V(x1, F, z1), V(x1, F, z0), V(x0, F, z0)]]; k.bake(s.me, 'interior', fl); PI.floor(k, s.me, 'int_wood' if theme in ('torre', 'loft', 'gym') else 'int_stone', x0, x1, z0, z1, h - F - .05, F, core=not callable(theme)); s.sol += k.solids; ROOMS.append([x0, x1, z0, z1, h])
         def pane(o, d, n, a, b, y0, y1):
             for q in (1, -1): s.me.quad('vidrio', [o + d * a + V(0, y0, 0), o + d * b + V(0, y0, 0), o + d * b + V(0, y1, 0), o + d * a + V(0, y1, 0)], n * q, d * q, [(0, 1), (1, 1), (1, 0), (0, 0)])
         for k, (o, d, n, L) in enumerate(sd):
@@ -378,6 +388,9 @@ CITY = dict(asphalt=dict(tex='asphalt.jpg', normal='asphalt_n.jpg', rough=.88), 
 cv2.imwrite(f'{T}/leaf_platano_small.png', cv2.resize(cv2.imread(f'{T}/leaf_platano.png', -1), (512, 512), interpolation=cv2.INTER_AREA))
 glb(f'{O}/park_city.glb', CITY, city, nodes)
 
+# ================================================================ CITY CENTRE AND NEIGHBOURHOOD
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'park_centro.py')).read())
+
 # ================================================================ TREES
 class Tree:
     """trunk and limbs grown as tapered tubes, sprays of leaves on the limb ends; normals of the leaves point away from the crown (soft, volumetric light)"""
@@ -450,26 +463,33 @@ SP = {'Platano': (Tree(11, 11.5, 3.6, .30, (7.0, 4.6, 4.3), 8, 6, 1.75, (.25, 1.
 TM = dict(bark=dict(tex='bark.jpg', normal='bark_n.jpg', rough=.95)); trees = {}
 for nm, (t, at) in SP.items():
     mat = 'hojas_' + nm.lower(); TM[mat] = dict(tex=at + '.png', mask=True, rough=.8); m0 = t.build(0, mat); picture(t, m0, mat, at); trees[nm] = m0; trees[nm + '_LOD1'] = t.build(1, mat); trees[nm + '_LOD2'] = t.build(2, mat)
-# street lamp: slim square mast with a flat LED arm
+# street lamp: tapered mast, a long blade of light over the road and a small one over the pavement, a lit collar at the foot
 for lv in (0, 1):
-    me = Mesh(); me.box('mastil', V(-.13, 0, -.13), V(.13, .5, .13)); me.box('mastil', V(-.07, .5, -.07), V(.07, 5.1, .07)); me.box('mastil', V(-.07, 5.0, -.07), V(1.5, 5.12, .07), 'xXzZYy'); me.box('led', V(.55, 4.97, -.055), V(1.45, 4.999, .055), 'xXzZy')
-    if lv == 0: me.box('mastil', V(-.2, 0, -.2), V(.2, .05, .2))
+    me = Mesh(); n = 8 if lv == 0 else 4
+    if lv == 0: tube(me, 'mastil', (0, 0, 0), .20, .06, 10); tube(me, 'mastil', (0, .06, 0), .115, 1.05, n, .10); tube(me, 'led', (0, 1.11, 0), .104, .045, n, cap=False); tube(me, 'mastil', (0, 1.155, 0), .10, .05, n)
+    tube(me, 'mastil', (0, 1.2 if lv == 0 else 0, 0), .072, 6.0 if lv == 0 else 7.2, n, .045, cap=False)
+    for (x0, x1, y0, y1, w) in ((0., 2.7, 7.05, 7.35, .17), (0., -1.05, 4.55, 4.68, .12)):
+        d_ = 1 if x1 > 0 else -1; beam(me, 'mastil', (-.06 * d_, y0, 0), (x0 + .85 * d_ * (1 if d_ > 0 else .45), y1, 0), .07, .06); xa, xb = sorted((x0 + .55 * d_ * (1 if d_ > 0 else .5), x1)); me.box('mastil', V(xa, y1 - .02, -w), V(xb, y1 + .035, w), 'xXzZYy'); me.box('led', V(xa + .12, y1 - .034, -w + .05), V(xb - .06, y1 - .02, w - .05), 'xXzZy')
     trees['Farol' if lv == 0 else 'Farol_LOD1'] = me
 TM['mastil'] = dict(base=(.13, .135, .15), rough=.45, metal=.4); TM['led'] = dict(base=(.95, .95, .92), emis=(1, .90, .74), power=1, rough=.4)
 r = np.random.default_rng(99); tn = []; tr = []
 def plant(sp, x, z, y=0., sc=1.): tn.append((f'{sp}{len(tn)}', sp, (x, y, z), float(r.uniform(0, 6.283)), float(sc * r.uniform(.9, 1.12)))); tr.append((x, z, {'Platano': .34, 'Fresno': .16, 'Jacaranda': .22}[sp]))
 for k, (p, q, vert) in enumerate(pits): x, z = (q, p) if vert else (p, q); plant('Jacaranda' if k % 3 == 1 else 'Fresno', x, z, .10, .92 if k % 3 == 1 else 1)
 park = [(30,30),(60,50),(100,25),(140,60),(40,100),(90,110),(150,140),(60,150),(20,160),(130,30),(172,92),(100,160),(14,12),(75,20),(165,20),(118,78),(20,66),(78,78),(128,112),(166,166),(36,132),(112,138),(52,14),(16,108),(142,96),(84,172),(134,172),(44,176)]
-for k, (x, z) in enumerate(park): plant('Jacaranda' if k % 4 == 2 else 'Platano', x + r.uniform(-2, 2), z + r.uniform(-2, 2), -.02)
-for k, (x, z) in enumerate([(5,235),(5,262),(5,290),(5,318),(5,346),(5,374),(183,240),(183,268),(183,296),(183,324),(183,352),(183,380),(30,396),(62,396),(94,396),(126,396),(158,396),(30,220),(62,220),(126,220),(158,220)]): plant(('Jacaranda', 'Fresno', 'Platano')[k % 3] if x not in (183,) else 'Fresno', x, z, -.02, .85 if k % 3 == 2 else 1)
+blocked = lambda x, z, m: any(a - m < x < b + m and c - m < z < e + m for a, b, y0, y1, c, e in CSOL if y1 > -.05)
+for k, (x, z) in enumerate(park):
+  if not blocked(x, z, 2.6): plant('Jacaranda' if k % 4 == 2 else 'Platano', x + r.uniform(-2, 2), z + r.uniform(-2, 2), -.02)
+for k, (x, z) in enumerate([(5,235),(5,262),(5,290),(5,318),(5,346),(5,374),(30,396),(62,396),(94,396),(126,396),(158,396)]): plant(('Jacaranda', 'Fresno', 'Platano')[k % 3] if x not in (183,) else 'Fresno', x, z, -.02, .85 if k % 3 == 2 else 1)
 for (x, z) in [(228,14),(228,40),(228,66),(228,96),(228,124),(228,152),(312,12),(312,84),(316,118),(330,104),(350,112),(372,128),(340,146),(362,168),(384,150),(322,170),(388,96),(388,20),(228,228),(228,256),(228,284),(228,312),(236,330),(316,236),(330,250),(352,240),(374,252),(340,276),(366,282),(388,262),(316,300),(318,330),(320,362),(242,392),(280,394)]: plant('Platano' if (x + z) % 3 else 'Jacaranda', x, z, -.02, .9)
+for x, z, sp in TREES2: plant(sp, x, z, .10, .92)
 lamps = []
 for d in np.arange(20, 400, 40):
     for (x, z, yaw) in ((d, 184.0, -math.pi / 2), (d, 216.0, math.pi / 2), (184.0, d, 0), (216.0, d, math.pi)):
-        if 184 < d < 216: continue
+        if 184 < d < 216 or (d == 100 and (z in (184., 216.) or x == 184.)) or (d == 300 and x == 184.): continue
         lamps.append((x, z, yaw))
+lamps += [(float(x), float(z), yaw) for x, z, yaw in LAMPS2]
 L = [(f'Farol{k}', 'Farol', (x, 0, z), yaw, 1) for k, (x, z, yaw) in enumerate(lamps)]
 glb(f'{O}/park_trees.glb', TM, trees, tn + L)
 # what the game needs besides the pictures: solid boxes, trunks and lamp heads
-with open(f'{O}/park_layout.json', 'w') as f: json.dump(dict(solids=[[round(float(v), 2) for v in s] for s in solids], rooms=ROOMS, trunks=[[round(float(x), 2), round(float(z), 2), q] for x, z, q in tr], lamps=[[float(x), float(z), round(float(x + math.cos(a)), 2), round(float(z - math.sin(a)), 2)] for x, z, a in lamps]), f)
+with open(f'{O}/park_layout.json', 'w') as f: json.dump(dict(solids=[[round(float(v), 2) for v in s] for s in solids + CSOL], rooms=ROOMS + CROOMS, walks=[[round(float(v), 2) for v in w] for w in WALKS], grass=GRASS, places=PLACES, storeys=MODS, lift=dict(half=PP.LIFT[0], depth=PP.LIFT[1], z=-PP.CW, door=PP.DW), trunks=[[round(float(x), 2), round(float(z), 2), q] for x, z, q in tr], lamps=[[float(x), float(z), round(float(x + 1.7 * math.cos(a)), 2), round(float(z - 1.7 * math.sin(a)), 2)] for x, z, a in lamps]), f)
 print(len(tn), 'trees', len(L), 'lamps', len(solids), 'solids')
