@@ -7,7 +7,6 @@ on:
     branches: ["ios-*"]
 permissions:
   contents: read
-concurrency: { group: ios-park, cancel-in-progress: true }   # a new push replaces the run that was waiting
 jobs:
   ipa:
     runs-on: macos-15-intel
