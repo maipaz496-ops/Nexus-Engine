@@ -22,12 +22,12 @@ enum MaterialSwitch:uint32_t { kSwitchPackedORM=1u<<0,       // Metallic slot ho
                                kSwitchUnlit=1u<<2,            // emissive + base colour only, no lighting
                                kSwitchMetalRoughGB=1u<<3,
                                kSwitchWater=1u<<4,
-                               kSwitchSplat=1u<<5 };          // Stage 9.5: terrain splat: Base = RGBA layer weights, Normal / Metallic / Roughness / AO slots = layer 0..3 albedo (tiled by world XZ x UVTiling)          // Stage 9.4: water surface shading (fine ripple normals, Fresnel opacity, low roughness)   // glTF metallicRoughnessTexture in the Metallic slot (G=Roughness,
+                               kSwitchSplat=1u<<5, kSwitchRooms=1u<<6 /* window panes that show rooms with depth (nx_rooms.glsl, Vulkan) */ };          // Stage 9.5: terrain splat: Base = RGBA layer weights, Normal / Metallic / Roughness / AO slots = layer 0..3 albedo (tiled by world XZ x UVTiling)          // Stage 9.4: water surface shading (fine ripple normals, Fresnel opacity, low roughness)   // glTF metallicRoughnessTexture in the Metallic slot (G=Roughness,
                                                               // B=Metallic); AO stays in its own slot (R). PackedORM wins if both set.
-constexpr uint32_t kAllMaterialSwitches=kSwitchPackedORM|kSwitchNormalGreenDown|kSwitchUnlit|kSwitchMetalRoughGB|kSwitchWater|kSwitchSplat;
+constexpr uint32_t kAllMaterialSwitches=kSwitchPackedORM|kSwitchNormalGreenDown|kSwitchUnlit|kSwitchMetalRoughGB|kSwitchWater|kSwitchSplat|kSwitchRooms;
 // Flags written to MaterialGPU::flags (switches + derived bits). Must match Shaders.metal.
 enum MaterialGpuFlags:uint32_t { kGpuPackedORM=1u<<0, kGpuNormalGreenDown=1u<<1, kGpuUnlit=1u<<2, kGpuHasNormalMap=1u<<3,
-                                 kGpuMasked=1u<<4, kGpuTranslucent=1u<<5, kGpuTwoSided=1u<<6, kGpuMetalRoughGB=1u<<7, kGpuWater=1u<<8, kGpuSplat=1u<<9 };
+                                 kGpuMasked=1u<<4, kGpuTranslucent=1u<<5, kGpuTwoSided=1u<<6, kGpuMetalRoughGB=1u<<7, kGpuWater=1u<<8, kGpuSplat=1u<<9, kGpuRooms=1u<<10 };
 
 // GPU layout, identical to `struct MaterialParams` in Shaders.metal (float4 rows, 96 bytes).
 struct MaterialGPU {

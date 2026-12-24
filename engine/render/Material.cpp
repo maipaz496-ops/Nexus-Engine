@@ -130,7 +130,7 @@ void MaterialLibrary::resolve(uint32_t i){
     uvSets=(uvSets&~rBit)|((uvSets&mBit)?rBit:0u); }
   uint32_t flags=sw&(kSwitchPackedORM|kSwitchNormalGreenDown|kSwitchUnlit);   // these switch bits coincide with GPU flag bits 0..2
   if((sw&kSwitchMetalRoughGB)&&!(sw&kSwitchPackedORM)) flags|=kGpuMetalRoughGB;
-  if(sw&kSwitchSplat) flags|=kGpuSplat;
+  if(sw&kSwitchSplat) flags|=kGpuSplat; if(sw&kSwitchRooms) flags|=kGpuRooms;
   else if(e.resolvedTex[(int)TextureSlot::Normal]!=tex_.defaultTexture(TextureUsage::Normal)) flags|=kGpuHasNormalMap;
   if(sw&kSwitchWater) flags|=kGpuWater;
   if(blend==BlendMode::Masked) flags|=kGpuMasked;

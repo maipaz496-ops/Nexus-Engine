@@ -6,6 +6,7 @@ precision highp float; precision highp int;
 //   textures only when the material really has them, 16-bit maths (mediump) for colours, and no `discard` in the opaque variant so tile GPUs can reject hidden pixels.
 //   fs_lite (opaque) | fs_lite_masked (-DNX_MASKED, also LOD cross-fades) | fs_lite_blend (-DNX_TRANSLUCENT, water included)
 #include "nx_types.glsl"
+#include "nx_rooms.glsl"
 layout(location = 0) in vec3 vWorldPos;
 layout(location = 1) in mediump vec3 vNormal;
 layout(location = 2) in mediump vec4 vTangent;
@@ -42,6 +43,10 @@ mediump float sunShadow(uint li, vec3 N) {
 }
 mediump vec3 skyAt(mediump vec3 d) { return mix(f.groundColor.rgb, mix(f.skyHorizon.rgb, f.skyZenith.rgb, saturate(d.y)), saturate(0.5 + d.y * 2.0)) * f.skyZenith.w; }
 
+// what a window pane mirrors: the sky gradient with the glow around the sun, over a dark uneven line of roofs and trees
+vec3 glassSky(vec3 R) {
+  float h = 0.10 + 0.045 * sin(R.x * 21.0 + 1.3) + 0.03 * sin(R.z * 37.0) + 0.02 * sin((R.x - R.z) * 71.0); vec3 s = mix(f.skyHorizon.rgb, f.skyZenith.rgb, saturate(R.y)) * f.skyZenith.w; float g = saturate(dot(R, f.sunDir.xyz)); g *= g; g *= g; g *= g;
+  s += f.sunColor.rgb * (0.10 * g + 0.45 * pow(g, 24.0)); return mix(s * 0.22, s, smoothstep(h - 0.012, h + 0.012, R.y)); }
 void main() {
   uint mi = inst[vInstance].meta.x, flags = materials[mi].flags.x, uvSets = materials[mi].flags.y;
 #ifdef NX_MASKED
@@ -72,6 +77,10 @@ void main() {
     N = normalize(N + vec3(rip.x, 0.0, rip.y) * (0.03 + 0.06 * nearF)); rough = 0.12; metallic = 0.0; }
 #endif
   if ((flags & kUnlit) != 0u) { outColor = vec4(base.rgb + emissive, 1.0); return; }
+  bool glass = rough < 0.1;
+#ifndef NX_MASKED
+  if ((flags & kRooms) != 0u) { vec2 tilt; vec3 T = normalize(vTangent.xyz), W = normalize(vNormal); emissive = nxRoom(tBase, smp, uv0, W, T, toEye / dist, em.w, mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w, materials[mi].baseColor.rgb, tilt); base.rgb = vec3(0.0); N = normalize(W + T * tilt.x + vec3(0.0, tilt.y, 0.0)); }
+#endif
   rough = clamp(rough, 0.08, 1.0); metallic = saturate(metallic);
   mediump vec3 diffuse = base.rgb * (1.0 - metallic), f0 = mix(vec3(0.08 * mr.z), base.rgb, metallic);
   mediump float NoV = saturate(dot(N, V)), fr = 1.0 - NoV; fr *= fr; fr *= fr;
@@ -96,11 +105,14 @@ void main() {
     uint li = (inst[vInstance].lights[k >> 2] >> ((k & 3u) * 8u)) & 255u; vec3 d = lights[li].positionRange.xyz - vWorldPos; float d2 = dot(d, d), rg = lights[li].positionRange.w;
     if (d2 >= rg * rg) continue; float x = d2 / (rg * rg), w = 1.0 - x * x, att = w * w / (d2 + 1.0) * saturate(dot(N, d) * inversesqrt(d2));
     if (uint(lights[li].directionType.w) == 2u) att *= spotAttenuation(dot(-d * inversesqrt(d2), lights[li].directionType.xyz), lights[li].spot.x, lights[li].spot.y);
+#ifndef NX_MASKED
+    if (glass && rg > 20.0) { float a = max(dot(reflect(-V, N), d) * inversesqrt(d2), 0.0); a *= a; a *= a; a *= a; a *= a; a *= a; spec += lights[li].color.rgb * (0.05 * w * w / (d2 * 0.05 + 1.0) * a * a * a); }   // street lamps mirrored in the glass
+#endif
     lit += lights[li].color.rgb * (att * (1.0 / kPI)); }
   mediump vec3 amb = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.5 + 0.5 * N.y) * f.skyZenith.w;
   mediump vec3 col = diffuse * (lit + amb) + spec + emissive; mediump float alpha = 1.0;
   if (rough >= 0.6) col += amb * (f0 * 0.8 + fr * (1.0 - rough) * 0.5 * (1.0 - f0));   // rough surfaces: blurred sky
-  else { mediump vec3 R = reflect(-V, N); col += skyAt(R) * (f0 + (1.0 - f0) * fr * (1.0 - rough)); }
+  else { vec3 R = reflect(-V, N); col += (glass ? glassSky(R) : vec3(skyAt(R))) * (f0 + (1.0 - f0) * fr * (1.0 - rough)); }
 #ifdef NX_TRANSLUCENT
   alpha = base.a;
   if (water) { alpha = mix(alpha, 1.0, fr); mediump vec3 R = reflect(-V, N); R.y = abs(R.y);

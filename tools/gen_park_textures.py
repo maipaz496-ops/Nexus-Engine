@@ -78,30 +78,6 @@ for i in range(16):
     img[:, x0:x1] = c[None, None] * (1 + .08 * g + .06 * q)[..., None] * (.16 + .84 * prof)[None, :, None]
 save('wood', img)
 
-# ---------------------------------------------------------------- windows: 8 panes x 4 floors, with the matching night light map
-W, H = 1024, 1024; pw, fh = W // 8, H // 4; r = np.random.default_rng(50)
-day = np.zeros((H, W, 3), np.float32); lit = np.zeros((H, W, 3), np.float32); gx = np.arange(pw, dtype=np.float32) / pw; gy = np.arange(fh, dtype=np.float32) / fh
-for j in range(4):
-    room = None
-    for i in range(8):
-        if i % 2 == 0 or r.random() < .3: room = (r.random() < .42, [np.array([255, 196, 118.]), np.array([255, 222, 172.]), np.array([214, 228, 255.])][r.choice(3, p=[.5, .35, .15])], r.uniform(.45, 1), r.random())
-        on, lc, lv, kind = room; a = np.zeros((fh, pw, 3), np.float32); base = np.array([66, 78, 86.]) * r.uniform(.82, 1.18)
-        depth = (.62 + .55 * gy[:, None]) * (1 + .10 * (gx[None] - .5)); a[:] = base[None, None] * depth[..., None]
-        a += np.array([26, 30, 32.])[None, None] * smooth(.05, .0, np.abs(gy - .10))[:, None, None]                   # edge of the ceiling
-        L = np.zeros((fh, pw, 3), np.float32); fall = (1.05 - .55 * gy)[:, None] * (1 - .25 * np.abs(gx[None] - .5)); L[:] = lc[None, None] * (lv * fall)[..., None]
-        if kind < .38:                                                                                                     # curtain drawn from one side
-            w = r.uniform(.35, 1); xs = gx if i % 2 == 0 else 1 - gx; m = (xs < w)[None, :] * np.ones((fh, 1)); fold = .86 + .14 * np.sin(gx * 2 * math.pi * 9)[None]
-            a = a * (1 - .62 * m[..., None]) + np.array([170, 170, 164.])[None, None] * (.62 * m * fold)[..., None]; L *= (1 - .38 * m * (1.6 - fold))[..., None]
-        elif kind < .62:                                                                                                   # blind lowered part of the way
-            b = r.uniform(.25, .7); m = (gy < b)[:, None] * np.ones((1, pw)); s = .80 + .20 * (np.sin(gy * 2 * math.pi * 30) > 0)[:, None]
-            a = a * (1 - .55 * m[..., None]) + np.array([150, 152, 152.])[None, None] * (.55 * m * s)[..., None]; L *= (1 - .55 * m * s)[..., None]
-        else:                                                                                                              # furniture silhouettes
-            for _ in range(3):
-                x = r.uniform(0, .8); w = r.uniform(.1, .3); t = r.uniform(.55, .85); m = ((gx > x) & (gx < x + w))[None] * (gy > t)[:, None]; a *= (1 - .35 * m)[..., None]; L *= (1 - .6 * m)[..., None]
-        fr = np.minimum(np.minimum(np.arange(pw), pw - 1 - np.arange(pw))[None] * np.ones((fh, 1)), np.minimum(np.arange(fh), fh - 1 - np.arange(fh))[:, None] * np.ones((1, pw)))
-        g = smooth(3, 5, fr)[..., None]; a = a * g + np.array([30, 31, 34.]) * (1 - g); L = L * g
-        day[j * fh:(j + 1) * fh, i * pw:(i + 1) * pw] = a
-        if on: lit[j * fh:(j + 1) * fh, i * pw:(i + 1) * pw] = L
 # street-level shop windows: 4 tall panes, one floor
 S = 512; pw = S // 4; gx = np.arange(S) / S; gy = np.arange(S) / S; r = np.random.default_rng(51)
 a = tint((74, 78, 80), np.repeat((.55 + .6 * gy)[:, None], S, 1)); L = tint((255, 214, 160), np.repeat((.95 - .45 * gy)[:, None], S, 1))
@@ -115,7 +91,15 @@ for x in np.arange(.06, 1, .125):                                               
     d = np.hypot((gx[None] - x), (gy[:, None] - .22)); L += 210 * np.exp(-(d / .035) ** 2)[..., None]; a += 70 * np.exp(-(d / .02) ** 2)[..., None]; shape(x - .002, x + .002, 0, .2, (34, 34, 36), .6)
 fr = np.minimum(np.arange(S) % pw, pw - 1 - np.arange(S) % pw)[None] * np.ones((S, 1)); fr = np.minimum(fr, np.minimum(np.arange(S), S - 1 - np.arange(S))[:, None]); g = smooth(2, 4, fr)[..., None]
 save('lobby', a * g + np.array([30, 31, 34.]) * (1 - g)); save('lobby_e', cv2.resize(np.clip(L * g, 0, 255).astype(np.float32), (256, 256), interpolation=cv2.INTER_AREA))
-save('windows', day); save('windows_e', cv2.resize(lit, (512, 512), interpolation=cv2.INTER_AREA), 88)
+# interior floors (2.4 m): oak planks and terrazzo, already lit
+n = 512; img = np.zeros((n, n, 3), np.float32); r = np.random.default_rng(70); gr = noise(n, 6, 200, .6, 71, 22); w = n // 16
+for i in range(16):
+    o = r.integers(0, n)
+    for a in range(2): m = (np.arange(n) - o - a * n // 2) % n < n // 2; g = np.roll(gr[:, i * w:(i + 1) * w], r.integers(0, n), 0); c = np.array([176, 134, 92]) * r.normal(1, .07); t = c[None, None] * (1 + .07 * g)[..., None]; img[m, i * w:(i + 1) * w] = t[m]; img[(o + a * n // 2) % n, i * w:(i + 1) * w] *= .55
+    img[:, i * w] *= .55
+save('floor_wood', img * .92)
+base = tint((196, 192, 184), 1 + .02 * noise(n, 2, 10, 1, 72)); ch = noise(n, 26, 60, .2, 73); c2 = noise(n, 26, 60, .2, 74); base[ch > 1.5] = (150, 128, 108); base[ch < -1.7] = (92, 94, 96); base[c2 > 1.8] = (226, 222, 214); e = np.minimum(np.arange(n) % 256, 255 - np.arange(n) % 256); g = smooth(0, 2, np.minimum(e[None], e[:, None]))[..., None]
+save('floor_stone', cv2.GaussianBlur(base, (0, 0), .7) * (.72 + .28 * g) * .95)
 
 # ---------------------------------------------------------------- bark (1 m, vertical plates)
 n = 512; b = noise(n, 5, 34, .5, 60, 3.4); f2 = noise(n, 40, 220, .3, 61, 2.4); rid = 1 - np.abs(np.clip(b, -1.6, 1.6)) / 1.6; h = smooth(.95, .45, rid) + .10 * f2; lich = smooth(1.0, 2.2, noise(n, 3, 24, .6, 62))

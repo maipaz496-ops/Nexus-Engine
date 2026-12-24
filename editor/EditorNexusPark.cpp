@@ -84,7 +84,9 @@ bool Editor::buildNexusPark(std::string* err){
   // has its own area, because layers stacked 1-2 cm apart flicker from a distance. One invisible slab carries the player.
   B.blocker("Suelo (colision)",{kMapSize*.5f,-2.f,kMapSize*.5f},{kMapSize,4.f,kMapSize});
   const Vec3 green{.62f,.62f,.52f};
-  auto grass=[&](const char* n,float x0,float x1,float z0,float z1){ B.ground(n,{(x0+x1)*.5f,-.5f,(z0+z1)*.5f},{x1-x0,1.f,z1-z0},"grass",6.f,green,false); };
+  auto grass=[&](const char* n,float x0,float x1,float z0,float z1){
+    if(x1-x0>100.f&&z1-z0>100.f){ for(int i=0;i<25;i++){ const float s=(x1-x0)/5.f, r=(z1-z0)/5.f; B.ground(n,{x0+s*(.5f+i%5),-.5f,z0+r*(.5f+i/5)},{s,1.f,r},"grass",s/6.f,green,false); } return; }   // 37 m pieces: each one can be lit by the lamps next to it
+    B.ground(n,{(x0+x1)*.5f,-.5f,(z0+z1)*.5f},{x1-x0,1.f,z1-z0},"grass",6.f,green,false); };
   grass("Pasto parque",0,kWalkA,0,kWalkA); grass("Pasto noreste",kWalkB,kMapSize,0,kWalkA); grass("Pasto sureste",kWalkB,kMapSize,kWalkB,kMapSize);
   grass("Pasto plaza oeste",0,10,kWalkB,kMapSize); grass("Pasto plaza este",180,kWalkA,kWalkB,kMapSize); grass("Pasto plaza norte",10,180,kWalkB,225); grass("Pasto plaza sur",10,180,390,kMapSize);
   // ---------------------------------------------------------------- beach on all four sides: a walkable slope into the sea (and back out of it)
@@ -114,11 +116,12 @@ bool Editor::buildNexusPark(std::string* err){
   bool modern=false;
   { const std::string dir=bundledAssetsRoot+"/models/park/"; std::ifstream in(dir+"park_layout.json",std::ios::binary); const std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>()); Json L; std::string pe;
     if(!bundledAssetsRoot.empty()&&!text.empty()) Json::parse(text,L,&pe);
-    if(L.isObject()&&L["solids"].isArray()&&L["trunks"].isArray()&&L["lamps"].isArray()&&B.scenery("Ciudad","park_city.glb",.55f,.05f)&&B.scenery("Arboleda y faroles","park_trees.glb",.42f,.17f)){ modern=true; const float hy=0.f, ht=.24f, lo=kRoadA*.5f, hi=(kRoadB+kMapSize)*.5f, ww=kRoadA-kWalkA;
+    if(L.isObject()&&L["solids"].isArray()&&L["trunks"].isArray()&&L["lamps"].isArray()&&B.scenery("Ciudad","park_city.glb",.8f,.05f)&&B.scenery("Arboleda y faroles","park_trees.glb",.42f,.17f)){ modern=true; const float hy=0.f, ht=.24f, lo=kRoadA*.5f, hi=(kRoadB+kMapSize)*.5f, ww=kRoadA-kWalkA;
       for(float z:{(kWalkA+kRoadA)*.5f,(kRoadB+kWalkB)*.5f}){ B.blocker("Vereda",{lo,hy,z},{kRoadA,ht,ww}); B.blocker("Vereda",{hi,hy,z},{kRoadA,ht,ww}); }
       for(float x:{(kWalkA+kRoadA)*.5f,(kRoadB+kWalkB)*.5f}){ B.blocker("Vereda",{x,hy,kWalkA*.5f},{ww,ht,kWalkA}); B.blocker("Vereda",{x,hy,(kWalkB+kMapSize)*.5f},{ww,ht,kWalkA}); }
       for(size_t i=0;i<L["solids"].size();i++){ const Json& s=L["solids"].items()[i]; float v[6]; for(int k=0;k<6;k++) v[k]=(float)s.items()[k].asNumber(); B.blocker("Edificio",{(v[0]+v[1])*.5f,(v[2]+v[3])*.5f,(v[4]+v[5])*.5f},{v[1]-v[0],v[3]-v[2],v[5]-v[4]}); }
       for(size_t i=0;i<L["trunks"].size();i++){ const Json& s=L["trunks"].items()[i]; const float q=(float)s.items()[2].asNumber()*1.6f; char nm[24]; std::snprintf(nm,sizeof nm,"Arbol %02d",(int)i+1); B.blocker(nm,{(float)s.items()[0].asNumber(),1.5f,(float)s.items()[1].asNumber()},{q,3.f,q}); }
+      { ObjectId l=B.lampLight("Luz de local",0,0); if(l){ w.setProperty(l,"Light","intensity",Json(50.f)); w.setProperty(l,"Light","range",Json(17.f)); } }   // one light that PlayHost keeps at the shop window or room nearest to the player
       for(size_t i=0;i<L["lamps"].size();i++){ const Json& s=L["lamps"].items()[i]; char nm[24]; std::snprintf(nm,sizeof nm,"Luz de calle %02d",(int)i+1); B.lampLight(nm,(float)s.items()[2].asNumber(),(float)s.items()[3].asNumber()); B.blocker("Poste",{(float)s.items()[0].asNumber(),1.5f,(float)s.items()[1].asNumber()},{.22f,3.f,.22f}); } } }
   if(!modern){
   // ---------------------------------------------------------------- street cross: asphalt (top at y=0), raised sidewalks with a curb, dashed centre line

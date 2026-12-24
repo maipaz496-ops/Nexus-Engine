@@ -3,6 +3,7 @@
 // Scene fragment stage (PBR, same BRDF as BRDF.h / Shaders.metal). Variants (glslang -D): one of NX_OPAQUE | NX_MASKED | NX_TRANSLUCENT, optional NX_GB (second colour output).
 //   fs_opaque, fs_masked, fs_opaque_gb, fs_masked_gb, fs_translucent
 #include "nx_types.glsl"
+#include "nx_rooms.glsl"
 #include "nx_fog.glsl"
 
 layout(location = 0) in vec3 vWorldPos;
@@ -124,6 +125,7 @@ Shaded shadeSurface(bool frontFacing) {
   vec3 N = normalize(vNormal); if (!frontFacing) N = -N;
   s.N = N;
   if ((flags & kUnlit) != 0u) { s.diffuse = base.rgb; s.specular = emissive; return s; }
+  if ((flags & kRooms) != 0u) { vec2 tilt; vec3 T = normalize(vTangent.xyz), W = N; emissive = nxRoom(tBase, smp, vUV * m.uvTransform.xy + m.uvTransform.zw, W, T, normalize(f.cameraPos.xyz - vWorldPos), m.emissive.w, mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w, m.baseColor.rgb, tilt); base.rgb = vec3(0.0); N = normalize(W + T * tilt.x + vec3(0.0, tilt.y, 0.0)); }
 
   float metallic, roughness, ao;
   if ((flags & kSplat) != 0u) { metallic = 1.0; roughness = 1.0; ao = 1.0; }
