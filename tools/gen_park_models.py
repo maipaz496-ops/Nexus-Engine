@@ -410,6 +410,8 @@ class Tree:
                 L2 = min(s.reach(q, d2) * r.uniform(.6, .9), H * .3); p2, _ = limb(q, d2, L2, R * .15, R * .045, 3, .05, 2); s.tips += [(p2[-1], 1), (p2[-2], .5)]
         for _ in range(len(s.tips) // 3):                                                                                    # fill the crown surface where no limb reached
             v = unit(V(*r.normal(0, 1, 3))); v[1] = abs(v[1]) * .9 - .25; s.tips.append((s.c + v * s.e * r.uniform(.70, .90), 1))
+        for k, (p, z) in enumerate(s.tips):                                                                                # no spray hangs in the air outside the crown
+            q = float(np.linalg.norm((p - s.c) / s.e)); s.tips[k] = (s.c + (p - s.c) * min(1., .93 / q), z)
     def reach(s, p, d):
         q = (p - s.c) / s.e; w = d / s.e; a, b, c = w @ w, 2 * q @ w, q @ q - 1; D = b * b - 4 * a * c; return max(1.0, (-b + math.sqrt(D)) / (2 * a)) if D > 0 else 1.5
     def tube(s, me, pts, rad, n):
@@ -475,10 +477,11 @@ TM['mastil'] = dict(base=(.13, .135, .15), rough=.45, metal=.4); TM['led'] = dic
 r = np.random.default_rng(99); tn = []; tr = []
 def plant(sp, x, z, y=0., sc=1.): tn.append((f'{sp}{len(tn)}', sp, (x, y, z), float(r.uniform(0, 6.283)), float(sc * r.uniform(.9, 1.12)))); tr.append((x, z, {'Platano': .34, 'Fresno': .16, 'Jacaranda': .22}[sp]))
 for k, (p, q, vert) in enumerate(pits): x, z = (q, p) if vert else (p, q); plant('Jacaranda' if k % 3 == 1 else 'Fresno', x, z, .10, .92 if k % 3 == 1 else 1)
-park = [(30,30),(60,50),(100,25),(140,60),(40,100),(90,110),(150,140),(60,150),(20,160),(130,30),(172,92),(100,160),(14,12),(75,20),(165,20),(118,78),(20,66),(78,78),(128,112),(166,166),(36,132),(112,138),(52,14),(16,108),(142,96),(84,172),(134,172),(44,176)]
+park = [(30,30),(60,50),(100,25),(140,60),(40,100),(90,110),(150,140),(60,150),(20,160),(130,30),(172,92),(100,160),(14,12),(75,20),(165,20),(118,78),(20,66),(78,78),(128,112),(166,166),(36,132),(112,138),(52,14),(16,108),(142,96),(84,172),(134,172),(44,176),(48,146),(82,152),(48,78)]
 blocked = lambda x, z, m: any(a - m < x < b + m and c - m < z < e + m for a, b, y0, y1, c, e in CSOL if y1 > -.05)
 for k, (x, z) in enumerate(park):
-  if not blocked(x, z, 2.6): plant('Jacaranda' if k % 4 == 2 else 'Platano', x + r.uniform(-2, 2), z + r.uniform(-2, 2), -.02)
+  x, z = x + r.uniform(-2, 2), z + r.uniform(-2, 2)
+  if not blocked(x, z, 2.6) and not any(a - 2 < x < b + 2 and c - 2 < z < e + 2 for a, b, c, e in ((95, 105, 0, 190), (0, 190, 95, 105), (95, 105, 210, 392), (0, 190, 295, 305))): plant('Jacaranda' if k % 4 == 2 else 'Platano', x, z, -.02)
 for k, (x, z) in enumerate([(5,235),(5,262),(5,290),(5,318),(5,346),(5,374),(30,396),(62,396),(94,396),(126,396),(158,396)]): plant(('Jacaranda', 'Fresno', 'Platano')[k % 3] if x not in (183,) else 'Fresno', x, z, -.02, .85 if k % 3 == 2 else 1)
 for (x, z) in [(228,14),(228,40),(228,66),(228,96),(228,124),(228,152),(312,12),(312,84),(316,118),(330,104),(350,112),(372,128),(340,146),(362,168),(384,150),(322,170),(388,96),(388,20),(228,228),(228,256),(228,284),(228,312),(236,330),(316,236),(330,250),(352,240),(374,252),(340,276),(366,282),(388,262),(316,300),(318,330),(320,362),(242,392),(280,394)]: plant('Platano' if (x + z) % 3 else 'Jacaranda', x, z, -.02, .9)
 for x, z, sp in TREES2: plant(sp, x, z, .10, .92)

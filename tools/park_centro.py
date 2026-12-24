@@ -226,7 +226,7 @@ ZC = {'C': 217.5, 'B': 179.}
 soil = lambda x, z, w=1.0: (x - w, x + w, z - w, z + w, 'soil')
 TREES2 = []
 def alley(xs, zs, sp): TREES2.extend((x, z, sp) for x in xs for z in zs)
-alley(np.arange(18, 94, 15.), (290.5, 309.5), 'Jacaranda'); alley(np.arange(114, 182, 15.), (290.5, 309.5), 'Jacaranda'); alley((90.5, 109.5), (228, 244, 272, 324, 340, 356, 372), 'Fresno')
+alley(np.arange(18, 94, 15.), (290.5, 309.5), 'Jacaranda'); alley(np.arange(114, 182, 15.), (290.5, 309.5), 'Jacaranda'); alley((90.5,), (228, 244, 272, 324, 340, 356, 372), 'Fresno'); alley((108.,), (224, 248, 272, 324, 340, 356, 372), 'Fresno')
 alley(np.arange(16, 94, 15.), (90.5, 109.5), 'Fresno'); alley(np.arange(114, 182, 15.), (90.5, 109.5), 'Fresno'); alley((90.5, 109.5), (14, 30, 46, 62, 126, 142, 158), 'Platano')
 NPIT = len(TREES2)
 def pitsin(a, b, c, e): return [soil(x, z) for x, z, _ in TREES2[:NPIT] if a < x < b and c < z < e]

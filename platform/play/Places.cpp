@@ -28,7 +28,8 @@ void Places::create(World& w,Renderer& r,editor::Editor& e,const std::string& as
   for(auto& [k,s]:kinds_){ hide(s.model); for(ObjectId o:s.boxes) hide(o); } for(auto& v:leaves_) for(ObjectId o:v) hide(o); for(ObjectId o:stops_) hide(o); for(ObjectId o:{cabin_,slide_[0],slide_[1],gate_,num_[0],num_[1]}) hide(o); }
 Vec3 Places::out(const Place& p,Vec3 l,float y)const{ const Vec3 q=ry(p.yaw).rotate(l); return {p.at.x+q.x,y+q.y,p.at.z+q.z}; }
 Vec3 Places::in(const Place& p,Vec3 v)const{ return ry(-p.yaw).rotate({v.x-p.at.x,0,v.z-p.at.z}); }
-void Places::put(ObjectId id,Vec3 at,float yaw){ Transform t=w_->worldTransform(id); t.position=at; t.rotation=ry(yaw); w_->setWorldTransform(id,t); }
+void Places::put(ObjectId id,Vec3 at,float yaw){ Transform t=w_->worldTransform(id); const Quat r=ry(yaw); if(length(t.position-at)<1e-4f&&std::fabs(t.rotation.x*r.x+t.rotation.y*r.y+t.rotation.z*r.z+t.rotation.w*r.w)>.9999995f) return; t.position=at; t.rotation=r;   // nothing moved: no work for the world, the physics or the renderer
+  w_->setWorldTransform(id,t); }
 void Places::hide(ObjectId id){ if(id) put(id,{0,-90.f,0},0); }
 // Puts the furnished storey (and its walls and doors) of a place on one of its floors; level 0 of a tower and its roof have none.
 void Places::lay(int place,int level){

@@ -785,7 +785,10 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     const AABB& b=worldBounds_[i]; hits.clear();
     for(uint32_t gi:fs.localGpu){ Vec3 lp{fs.lightGpu[gi].positionRange[0],fs.lightGpu[gi].positionRange[1],fs.lightGpu[gi].positionRange[2]};
       float d=boxDistance(b,lp); if(d<=fs.lightGpu[gi].positionRange[3]) hits.push_back({d/fs.lightGpu[gi].positionRange[3],(uint8_t)gi}); }
-    if(hits.size()>maxL){ std::partial_sort(hits.begin(),hits.begin()+maxL,hits.end()); hits.resize(maxL); }
+    uint32_t most=maxL; if(s.lite&&hits.size()>1&&drawables_[i].skin==kNoSkin){                      // phones: foliage takes two lamps, and so does what is far away
+      const MaterialHandle mh=materials_.alive(drawables_[i].material)?drawables_[i].material:materials_.defaultMaterial(); const bool ground=b.max.y-b.min.y<1.f&&std::max(b.max.x-b.min.x,b.max.z-b.min.z)>20.f;
+      if(ground) most=std::max(most,6u); else if(materials_.blendMode(mh)==BlendMode::Masked||boxDistance(b,cam.position)>70.f) most=std::min(most,2u); }   // a long piece of street has lamps all along it (a missing one shows as a straight edge); each pixel only pays for those in reach
+    if(hits.size()>most){ std::partial_sort(hits.begin(),hits.begin()+most,hits.end()); hits.resize(most); }
     fs.lightLists.counts[i]=(uint8_t)hits.size(); for(size_t k=0;k<hits.size();k++) fs.lightLists.ids[(size_t)i*kMaxLightsPerInstance+k]=hits[k].second;
     Vec3 c=(b.min+b.max)*.5f; float best=1e30f;
     for(uint32_t k=0;k<fs.probeGpu.size();k++){ const ReflectionProbeDesc& pd=probes_[fs.probeIndex[k]].desc;
@@ -807,6 +810,11 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   std::sort(opaque_.begin(),opaque_.end(),[](const DrawItem& a,const DrawItem& b){ return a.key<b.key; });
   std::sort(translucent_.begin(),translucent_.end(),[](const DrawItem& a,const DrawItem& b){ return a.depth>b.depth; });
   buildBatches(fs,scene,opaque_,fs.opaque,s.instancing,&fs.lightLists,&fs.probeOf);
+  if(s.lite){                                                     // phones have no depth prepass: near things first, so that what they hide is never shaded. Opaque before alpha-tested (which cannot reject early), cross-fading last
+    std::vector<std::pair<uint64_t,Batch>> order; order.reserve(fs.opaque.size()); size_t at=0;
+    for(const Batch& b:fs.opaque){ float d=1e9f; for(uint32_t k=0;k<b.count&&at+k<opaque_.size();k++) d=std::min(d,boxDistance(worldBounds_[opaque_[at+k].drawable],cam.position)); at+=b.count; const Drawable& q=drawables_[b.drawable];
+      order.push_back({((uint64_t)(q.fadeMode!=0)<<62)|((uint64_t)(materials_.blendMode(q.material)!=BlendMode::Opaque)<<61)|((uint64_t)std::min(1e6f,d*(d<40.f?.25f:.1f))<<24)|(opaque_[at-b.count].key>>24&0xFFFFFF),b}); }
+    std::stable_sort(order.begin(),order.end(),[](const auto& a,const auto& b){ return a.first<b.first; }); for(size_t k=0;k<order.size();k++) fs.opaque[k]=order[k].second; }
   buildBatches(fs,scene,translucent_,fs.translucent,false,&fs.lightLists,&fs.probeOf);
   fs.shadowBatches.resize(fs.shadowViews.size());
   std::vector<DrawItem> casters;                                   // Stage 10: material lookups + sort keys of the shadow casters are computed once, not once per cascade / light view

@@ -147,6 +147,9 @@ void main() {
 #if !defined(NX_MASKED) && !defined(NX_CHAR)
     if (glass && rg > 20.0) { float a = max(dot(reflect(-V, N), d) * inversesqrt(d2), 0.0); a *= a; a *= a; a *= a; a *= a; a *= a; spec += lights[li].color.rgb * (0.05 * w * w / (d2 * 0.05 + 1.0) * a * a * a); }   // street lamps mirrored in the glass
 #endif
+#ifdef NX_LEAVES
+    att *= 0.4;   // the lamp hangs among the leaves: at full strength the crown turns neon
+#endif
     lit += lights[li].color.rgb * (att * (1.0 / kPI)); }
   mediump vec3 amb = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.5 + 0.5 * N.y) * f.skyZenith.w;
 #ifdef NX_HAIR   // the underside of a lock is lit through the thin hair above it

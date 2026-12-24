@@ -108,29 +108,30 @@ g = noise(n, 30, 250, .4, 64); save('soil', tint((82, 64, 48), 1 + .20 * g + .08
 
 # ---------------------------------------------------------------- foliage atlases: three sprays of leaves (bright, bright, shaded inner) and a free quarter for the distant tree picture
 def spray(ctx, seed, S, pal, kind, dark):
-    r = np.random.default_rng(seed); ctx.set_line_cap(cairo.LINE_CAP_ROUND); C = S / 2; twigs = []
-    for k in range(11):
-        a = k / 11 * 2 * math.pi + r.normal(0, .18); L = S * r.uniform(.26, .385); b = r.normal(0, .35); pts = []
-        for t in np.linspace(0, 1, 12): aa = a + b * t; pts.append((C + math.cos(aa) * L * t, C + math.sin(aa) * L * t, aa))
-        twigs.append(pts); ctx.set_source_rgb(*(np.array([92, 74, 54]) / 255 * (.6 if dark else .9))); ctx.set_line_width(3.2); ctx.move_to(C, C); [ctx.line_to(x, y) for x, y, _ in pts]; ctx.stroke()
-    leaves = []
-    for pts in twigs:
-        for t, (x, y, a) in zip(np.linspace(0, 1, 12), pts):
-            for s in (-1, 1):
-                for q in range(2): leaves.append((r.random() * .7 + .3 * t, x + r.normal(0, S * .018), y + r.normal(0, S * .018), a + s * r.uniform(.45, 1.25), r.uniform(.75, 1.2), t))
-        x, y, a = pts[-1]; leaves.append((1, x, y, a, 1.15, 1))
-    leaves.sort()
-    for i, (z, x, y, a, s, t) in enumerate(leaves):
-        c = pal[r.integers(len(pal))] * r.uniform(.88, 1.12); c = c * (.50 + .62 * i / len(leaves)) * (.62 if dark else 1); c = np.clip(c, 0, 255) / 255; ctx.save(); ctx.translate(x, y); ctx.rotate(a); l = S * (.088 if kind != 'fern' else .070) * s
-        if kind == 'flower' and r.random() < .86:                                                                         # jacaranda bells
-            ctx.rotate(r.uniform(-1, 1)); w = l * .34; ctx.move_to(0, -w * .25); ctx.curve_to(l * .4, -w * .5, l * .6, -w * .9, l * .82, -w); [ctx.curve_to(l * (1.02), w * (-1 + q * .5 + .02), l * 1.05, w * (-1 + q * .5 + .42), l * .86, w * (-1 + (q + 1) * .5)) for q in range(4)]
-            ctx.curve_to(l * .6, w * .9, l * .4, w * .5, 0, w * .25); ctx.close_path(); g = cairo.LinearGradient(0, 0, l, 0); g.add_color_stop_rgb(0, *(c * .62)); g.add_color_stop_rgb(.7, *c); g.add_color_stop_rgb(1, *np.clip(c * 1.22 + .05, 0, 1)); ctx.set_source(g); ctx.fill()
+    """a branch end seen from outside the crown: forking twigs that fill a rounded, broken outline with leaves of 6 to 9 cm, dark ones inside and light ones on top"""
+    r = np.random.default_rng(seed); ctx.set_line_cap(cairo.LINE_CAP_ROUND); C = S / 2; leaves = []; k0 = .60 if dark else 1.
+    def twig(x, y, a, L, w, lvl):
+        n = max(4, int(L / (S * .018))); b = r.normal(0, .5); P = []
+        for t in np.linspace(0, 1, n): aa = a + b * t; P.append((x, y, aa)); x += math.cos(aa) * L / n; y += math.sin(aa) * L / n
+        ctx.set_source_rgb(*(np.array([98, 82, 64]) / 255 * k0 * .85)); ctx.set_line_width(w); ctx.move_to(P[0][0], P[0][1]); [ctx.line_to(p[0], p[1]) for p in P]; ctx.stroke()
+        for i, (px, py, pa) in enumerate(P):
+            t = i / (n - 1)
+            if lvl or i < n * .45:
+                for sg in (-1, 1): leaves.append((.55 * max(lvl, .8) / 2 + .45 * r.random(), px, py, pa + sg * r.uniform(.5, 1.15), r.uniform(.75, 1.15)))
+            if lvl < 2 and i and i % (3 if lvl == 0 else 4) == 0:
+                for sg in (-1, 1): twig(px, py, pa + sg * r.uniform(.55, .95), L * r.uniform(.34, .52) * (1.1 - .45 * t), w * .6, lvl + 1)
+        leaves.append((1, *P[-1][:2], P[-1][2], 1.1))
+    for k in range(7): a = k / 7 * 2 * math.pi + r.normal(0, .16); twig(C, C, a, S * r.uniform(.29, .37), 3., 0)
+    leaves = [q for q in leaves if math.hypot(q[1] - C, q[2] - C) < S * .465]; leaves.sort()
+    for i, (z, x, y, a, s) in enumerate(leaves):
+        f = i / len(leaves); c = pal[r.integers(len(pal))] * r.uniform(.86, 1.12); c = np.clip(c * (.46 + .60 * f) * k0, 0, 255) / 255; ctx.save(); ctx.translate(x, y); ctx.rotate(a); fl = kind == 'flower' and r.random() < .88
+        if fl:                                                                                                            # jacaranda: small bells in loose bunches
+            l = S * .040 * s; ctx.rotate(r.uniform(-1, 1)); w = l * .42; ctx.move_to(0, -w * .2); ctx.curve_to(l * .5, -w * .5, l * .7, -w, l, -w * .9); ctx.curve_to(l * .92, -w * .3, l * .92, w * .3, l, w * .9); ctx.curve_to(l * .7, w, l * .5, w * .5, 0, w * .2); ctx.close_path(); ctx.set_source_rgb(*c); ctx.fill()
+            ctx.arc(l * .9, 0, w * .38, 0, 6.3); ctx.set_source_rgb(*np.clip(c * 1.22 + .03, 0, 1)); ctx.fill()
         else:
-            if kind == 'flower': c = np.array([86, 116, 58.]) / 255 * (.55 + .5 * i / len(leaves)) * (.65 if dark else 1); l *= .8
-            w = l * (.30 if kind != 'fern' else .21)
-            def half(sg): ctx.move_to(0, 0); ctx.curve_to(l * .22, sg * w * 1.25, l * .62, sg * w * 1.15, l, 0); ctx.close_path()
-            half(1); ctx.set_source_rgb(*(c * .86)); ctx.fill(); half(-1); ctx.set_source_rgb(*np.clip(c * 1.10, 0, 1)); ctx.fill()
-            ctx.set_line_width(max(.8, S * .0022)); ctx.set_source_rgb(*np.clip(c * 1.35 + .03, 0, 1)); ctx.move_to(0, 0); ctx.line_to(l * .93, 0); ctx.stroke()
+            if kind == 'flower': c = np.array([84, 98, 62.]) / 255 * (.5 + .5 * f) * k0
+            l = S * dict(leaf=.056, fern=.044, flower=.036)[kind] * s; w = l * dict(leaf=.34, fern=.24, flower=.26)[kind]; fold = r.uniform(.80, .95)
+            for sg, m in ((1, fold), (-1, 1.05)): ctx.move_to(0, 0); ctx.curve_to(l * .25, sg * w * 1.2, l * .65, sg * w * 1.05, l, 0); ctx.close_path(); ctx.set_source_rgb(*np.clip(c * m, 0, 1)); ctx.fill()
         ctx.restore()
 def atlas(name, pal, kind, seed):
     A = 1024; S = A // 2; out = np.zeros((A, A, 4), np.uint8); mean = np.mean(pal, 0)
@@ -143,6 +144,6 @@ def atlas(name, pal, kind, seed):
         out[oy:oy + S, ox:ox + S] = np.concatenate([rgb * w + fill * (1 - w), al], -1).clip(0, 255).astype(np.uint8)
     cv2.imwrite(f'{O}/{name}.png', out)
 P = lambda *c: [np.array(x, np.float32) for x in c]
-atlas('leaf_platano', P((78, 112, 48), (92, 126, 54), (66, 98, 43), (108, 138, 64)), 'leaf', 100)
-atlas('leaf_fresno', P((92, 128, 56), (106, 140, 62), (80, 114, 50), (122, 152, 74)), 'fern', 200)
-atlas('leaf_jacaranda', P((150, 118, 206), (166, 134, 222), (132, 100, 190), (184, 154, 232)), 'flower', 300)
+atlas('leaf_platano', P((76, 100, 50), (88, 112, 56), (66, 90, 46), (98, 118, 62), (84, 102, 48)), 'leaf', 100)
+atlas('leaf_fresno', P((88, 114, 56), (100, 124, 62), (78, 104, 50), (110, 128, 68), (92, 110, 52)), 'fern', 200)
+atlas('leaf_jacaranda', P((136, 114, 178), (150, 128, 192), (122, 100, 166), (164, 144, 200), (142, 116, 176)), 'flower', 300)
