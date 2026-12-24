@@ -50,9 +50,10 @@ private:
           if(pad&&tail){ f->size=pad; b->free.insert(f+1,Range{tailOff,tail}); } else if(pad) f->size=pad; else if(tail){ f->off=tailOff; f->size=tail; } else b->free.erase(f);
           (void)headOff; return fill(out,*b,pi,bi,start,r.size); } }
     }
-    const bool dedicated=r.size>=blockSize_/4; const VkDeviceSize bsz=dedicated?r.size:blockSize_;
+    const bool dedicated=r.size>=blockSize_/4; VkDeviceSize bsz=dedicated?r.size:blockSize_;
     VkMemoryAllocateInfo ai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO}; ai.allocationSize=bsz; ai.memoryTypeIndex=type; VkDeviceMemory mem=VK_NULL_HANDLE;
-    if(vkAllocateMemory(dev_,&ai,nullptr,&mem)!=VK_SUCCESS) return false;
+    if(vkAllocateMemory(dev_,&ai,nullptr,&mem)!=VK_SUCCESS){ // memory is short: a small block may still fit where a whole one does not
+      if(dedicated) return false; bsz=std::max<VkDeviceSize>(blockSize_/8,r.size); ai.allocationSize=bsz; mem=VK_NULL_HANDLE; if(vkAllocateMemory(dev_,&ai,nullptr,&mem)!=VK_SUCCESS) return false; }
     auto blk=std::make_unique<Block>(); blk->memory=mem; blk->size=bsz; blk->dedicated=dedicated;
     if(hostVisible&&vkMapMemory(dev_,mem,0,VK_WHOLE_SIZE,0,&blk->mapped)!=VK_SUCCESS){ vkFreeMemory(dev_,mem,nullptr); return false; }
     uint32_t bi=(uint32_t)pool.blocks.size(); for(uint32_t i=0;i<pool.blocks.size();i++) if(!pool.blocks[i]){ bi=i; break; }

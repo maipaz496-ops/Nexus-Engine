@@ -6,7 +6,7 @@ on:
   push:
     branches: ["ios-*"]
 permissions:
-  contents: read
+  contents: write   # only to publish the IPA as a Release, and the test pictures on the branch `ipa-build`
 jobs:
   ipa:
     runs-on: macos-26-intel
@@ -24,13 +24,28 @@ jobs:
       - run: tail -8 build.log; unzip -l "$RUNNER_TEMP/ipa/NexusPark.ipa" | grep -E "Payload/NexusPark.app/(Info.plist|NexusPark|nexus/models/park/ciudad2.glb|nexus/shaders/manifest.json)$"
       - uses: actions/upload-artifact@v4
         with: { name: NexusPark-ipa, path: "${{ runner.temp }}/ipa/NexusPark.ipa*", if-no-files-found: error }
+      - name: Publish the unsigned IPA as a Release
+        env: { GH_TOKEN: "${{ github.token }}", TAG: nexus-park-iphone-1.9 }
+        run: |
+          cp "$RUNNER_TEMP/ipa/NexusPark.ipa" Nexus-Park-1.9-iPhone.ipa
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "Nexus Park 1.9 para iPhone" --notes-file docs/RELEASE_IPHONE.md
+          gh release upload "$TAG" Nexus-Park-1.9-iPhone.ipa --clobber
       - name: Draw the game on this Mac through the same MoltenVK (do the shaders survive the translation, does it look right)
         continue-on-error: true
+        timeout-minutes: 25
         run: |
           M=$PWD/platform/ios/MoltenVK; A=$PWD/platform/android/app/build/nexus-assets/nexus; mkdir -p shots
+          system_profiler SPDisplaysDataType > shots/gpu.txt 2>&1 || true
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNX_BUILD_TESTS=OFF -DNX_BUILD_VULKAN=ON -DVulkan_INCLUDE_DIR=$M/include -DVulkan_LIBRARY=$M/macos/libMoltenVK.dylib -DCMAKE_BUILD_RPATH=$M/macos > /dev/null
           cmake --build build --parallel --target play_preview 2>&1 | grep -E "error|Built target play" || true
-          for q in low medium; do ./build/play_preview $A/shaders/manifest.json $A $RUNNER_TEMP/p$q shots/$q- 1128x504 $q < tools/preview/tour.txt > shots/$q.log 2>&1 || true; tail -40 shots/$q.log; done
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: { name: shots, path: shots, if-no-files-found: warn }
+          for c in "low 1" "low 0" "medium 0"; do set -- $c   # quality, and whether MoltenVK may use Metal heaps
+            MVK_CONFIG_LOG_LEVEL=3 MVK_CONFIG_USE_MTLHEAP=$2 ./build/play_preview $A/shaders/manifest.json $A $RUNNER_TEMP/p$1$2 shots/$1-h$2- 1128x504 $1 < tools/preview/tour.txt > shots/$1-h$2.log 2>&1 || true
+            head -60 shots/$1-h$2.log; echo ...; tail -8 shots/$1-h$2.log; done
+          sleep 5; for f in ~/Library/Logs/DiagnosticReports/play_preview*; do [ -f "$f" ] && head -c 60000 "$f" > "shots/crash-$(basename "$f").txt"; done; true
+      - name: Test pictures on the orphan branch ipa-build
+        if: always()
+        continue-on-error: true
+        run: |
+          rm -rf /tmp/out; mkdir /tmp/out; cp -R shots /tmp/out/ && cd /tmp/out && find . -size +5M -delete
+          git init -q -b ipa-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Capturas de prueba de $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" ipa-build
