@@ -1,0 +1,24 @@
+#pragma once
+// Runs Nexus Park (Play mode, no editor UI) on any render device. Shared by the Android app (platform/android) and by the headless
+// preview tool (tools/preview), so what is checked on the host is the code that runs on the phone.
+#include "rhi/RHI.h"
+#include <cstdint>
+#include <memory>
+#include <string>
+namespace nx::play {
+enum class Quality:uint8_t { Low, Medium };
+struct HostDesc { std::string assetsRoot, projectDir; uint32_t width=720,height=1600; uint64_t deviceMemory=0; Quality quality=Quality::Low; bool backgroundLoading=true; };
+class PlayHost {
+public:
+  PlayHost(); ~PlayHost();
+  bool start(rhi::IRenderDevice& device,const HostDesc& desc,std::string* error);   // builds the park and enters Play mode
+  void resize(uint32_t width,uint32_t height);
+  void frame(float dt);
+  void move(float x,float y); void look(float dx,float dy); void zoom(float factor); void jump(); void cycleCamera();
+  void setTimeOfDay(float hours); void teleport(float x,float y,float z);            // used by the preview tool
+  bool swimming()const; float feetY()const; float feetX()const; float feetZ()const;
+  std::string stats()const;
+private:
+  struct Impl; std::unique_ptr<Impl> i_;
+};
+}

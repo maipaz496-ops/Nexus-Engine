@@ -1,5 +1,5 @@
 #pragma once
-// Vulkan 1.3 backend of nx::rhi::IRenderDevice (dynamic rendering + synchronization2, no external libraries, own sub-allocator).
+// Vulkan 1.1 backend of nx::rhi::IRenderDevice (no optional features required, no external libraries, own sub-allocator).
 // Resource slot mapping (Metal slot numbers of engine/render/GpuTypes.h -> Vulkan set 0 bindings) is documented in docs/project/reports/E03.md:
 //   bindings  0..15  buffer slot s of the VERTEX stage and of compute      (storage buffer; setVertexBuffer / setVertexBytes / setComputeBuffer / setComputeBytes)
 //   bindings 16..31  buffer slot s of the FRAGMENT stage                   (storage buffer; setFragmentBuffer / setFragmentBytes)
@@ -36,6 +36,9 @@ public:
   virtual bool readbackBuffer(BufferHandle,size_t offset,size_t size,void* out)=0;
   virtual std::vector<std::string> diagnostics()const=0;                                                                  // validation / creation errors collected so far
   virtual size_t validationErrorCount()const=0;
+  // Window surfaces come and go on Android (background / foreground). Both outside a frame; frames in between draw nothing to the screen.
+  virtual void releaseSurface()=0;
+  virtual bool restoreSurface(uint32_t width,uint32_t height)=0;   // asks VulkanDeviceDesc::surface again
 };
 // nullptr on failure (no loader, no suitable device, ...); `error` receives the reason.
 std::unique_ptr<IVulkanDevice> createVulkanDevice(const VulkanDeviceDesc&,std::string* error=nullptr);

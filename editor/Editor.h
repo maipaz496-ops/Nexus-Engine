@@ -137,6 +137,7 @@ public:
   void resizeViewport(uint32_t w,uint32_t h);
   // ---- Stage 11: play-mode player (joystick, jump, look, camera modes). All no-ops unless playerActive(). ----
   bool playerActive()const{ return rig_&&rig_->active(); }
+  PlayerRig* rig(){ return rig_.get(); }              // null outside Play mode or without a Player object
   void playerMove(float x,float y){ if(rig_) rig_->setMove(x,y); }
   void playerJump(){ if(rig_) rig_->jump(); }
   void playerLook(float dxPoints,float dyPoints){ if(rig_) rig_->look(dxPoints,dyPoints); }

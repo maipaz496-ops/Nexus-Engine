@@ -93,13 +93,13 @@ def main():
     for fn, (src, defs) in sorted(SHADERS.items()):
         ext = os.path.splitext(src)[1]
         spv = os.path.join(out, fn + ".spv")
-        cmd = ["glslangValidator", "-V", "--target-env", "vulkan1.3", "-I" + os.path.join(GLSL, "include"), "-e", "main", "-o", spv]
+        cmd = ["glslangValidator", "-V", "--target-env", "vulkan1.1", "-I" + os.path.join(GLSL, "include"), "-e", "main", "-o", spv]
         cmd += ["-D" + d for d in defs] + [os.path.join(GLSL, src)]
         rc, log = run(cmd)
         text = log.replace(os.path.join(GLSL, src), "").strip()
         if rc != 0 or "WARNING" in log.upper().replace("WARNINGS", ""):
             fails.append("%s (%s): glslang %s\n%s" % (fn, src, "failed" if rc else "warning-as-error", log)); continue
-        rc, log = run(["spirv-val", "--target-env", "vulkan1.3", spv])
+        rc, log = run(["spirv-val", "--target-env", "vulkan1.1", spv])
         if rc != 0:
             fails.append("%s: spirv-val failed\n%s" % (fn, log)); continue
         b, err = reflect(spv)
@@ -109,13 +109,13 @@ def main():
                         "specialization": SPEC_DEFAULTS.get(fn, []), "bindings": b}
     if fails:
         print("\n".join(fails)); print("FAILED: %d of %d shaders" % (len(fails), len(SHADERS))); return 1
-    doc = json.dumps({"version": 1, "target": "vulkan1.3", "note": "spv paths are relative to the build output directory (default build/); bindings: set 0 vertex/compute buffers, set 1 fragment buffers, set 2 textures, set 3 samplers (shaders/glsl/README.md)", "functions": manifest}, indent=1, sort_keys=True) + "\n"
+    doc = json.dumps({"version": 1, "target": "vulkan1.1", "note": "spv paths are relative to the build output directory (default build/); bindings: set 0 vertex/compute buffers, set 1 fragment buffers, set 2 textures, set 3 samplers (shaders/glsl/README.md)", "functions": manifest}, indent=1, sort_keys=True) + "\n"
     if a.check:
         shutil.rmtree(out, ignore_errors=True)
         cur = open(MANIFEST).read() if os.path.exists(MANIFEST) else ""
         if cur != doc:
             print("shaders/manifest.json is stale: run python3 tools/shaders/build_shaders.py"); return 1
-        print("OK: %d shaders compiled, validated (spirv-val vulkan1.3), no warnings, manifest up to date" % len(manifest)); return 0
+        print("OK: %d shaders compiled, validated (spirv-val vulkan1.1), no warnings, manifest up to date" % len(manifest)); return 0
     open(MANIFEST, "w").write(doc)
     print("OK: %d shaders -> %s ; wrote %s" % (len(manifest), out, MANIFEST)); return 0
 

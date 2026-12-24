@@ -8,6 +8,7 @@
 #include "../engine/core/Log.h"
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <string>
 #include <vector>
 namespace nx::editor {
@@ -21,14 +22,14 @@ const Mt kMats[]={
   {"grass",.27f,.42f,.24f,.95f,0}, {"asphalt",.10f,.10f,.11f,.92f,0}, {"sidewalk",.68f,.68f,.66f,.9f,0},
   {"plaza",.72f,.68f,.60f,.85f,0}, {"yellow",.85f,.72f,.18f,.7f,0}, {"building",.52f,.47f,.42f,.85f,0},
   {"building2",.45f,.42f,.46f,.85f,0}, {"roof",.32f,.26f,.22f,.9f,0}, {"trunk",.30f,.20f,.12f,.9f,0},
-  {"leaf",.20f,.46f,.20f,.9f,0}, {"pole",.35f,.35f,.37f,.6f,.3f}, {"bench",.42f,.28f,.16f,.8f,0}};
+  {"leaf",.20f,.46f,.20f,.9f,0}, {"glass",.10f,.16f,.22f,.18f,.1f}, {"door",.16f,.12f,.10f,.6f,0}, {"bulb",1.f,.86f,.62f,.5f,0}, {"pole",.35f,.35f,.37f,.6f,.3f}, {"bench",.42f,.28f,.16f,.8f,0}};
 
 struct Builder {
   Editor& ed; World& w; std::map<std::string,std::string> mats; int objects=0;
   Builder(Editor& e):ed(e),w(e.world()){}
   std::string mat(const std::string& key){ auto it=mats.find(key); if(it!=mats.end()) return it->second;
     std::string p=ed.createMaterial("M_park_"+key); for(const Mt& m:kMats) if(key==m.key&&!p.empty()){ std::string e; Json c=v3(m.r,m.g,m.b);
-      ed.setMaterialParam(p,"baseColor",c,&e); ed.setMaterialParam(p,"roughness",Json(m.rough),&e); ed.setMaterialParam(p,"metallic",Json(m.metal),&e); }
+      ed.setMaterialParam(p,"baseColor",c,&e); ed.setMaterialParam(p,"roughness",Json(m.rough),&e); ed.setMaterialParam(p,"metallic",Json(m.metal),&e); if(key=="bulb"){ ed.setMaterialParam(p,"emissiveColor",c,&e); ed.setMaterialParam(p,"emissiveIntensity",Json(2.5f),&e); } }
     mats[key]=p; return p; }
   void collider(ObjectId o,Vec3 size,Vec3 center={0,0,0}){ if(!w.addComponent(o,"Collider")) return; w.setProperty(o,"Collider","shape",Json("box")); w.setProperty(o,"Collider","size",v3(size.x,size.y,size.z)); if(center.x!=0||center.y!=0||center.z!=0) w.setProperty(o,"Collider","center",v3(center.x,center.y,center.z)); }
   ObjectId box(const std::string& name,Vec3 c,Vec3 size,const char* m,bool solid=false,float yawDeg=0.f,bool sphere=false){
@@ -38,16 +39,27 @@ struct Builder {
     if(solid) collider(o,{1,1,1}); return o; }
   ObjectId blocker(const std::string& name,Vec3 c,Vec3 size){   // collider only, nothing rendered: used for the swim limit out in the ocean
     ObjectId o=w.create(name); if(!o) return 0; Transform t; t.position=c; w.setLocal(o,t); objects++; collider(o,size); return o; }
+  // Flat ground with a tiling photo-like texture: `metres` per repeat, so pieces of any size keep the same scale.
+  ObjectId ground(const std::string& name,Vec3 c,Vec3 size,const std::string& tex,float metres,Vec3 tint,bool solid){
+    ObjectId o=box(name,c,size,"grass",solid); if(!o) return 0; char tag[64]; std::snprintf(tag,sizeof tag,"%s_%dx%d",tex.c_str(),(int)std::lround(size.x),(int)std::lround(size.z)); std::string& p=mats[tag];
+    if(p.empty()){ p=ed.createMaterial(std::string("M_park_")+tag); std::string e; const std::string rel=texture(tex); Json t=Json::array(); t.push(Json(size.x/metres)); t.push(Json(size.z/metres));
+      ed.setMaterialParam(p,"baseColor",v3(tint.x,tint.y,tint.z),&e); ed.setMaterialParam(p,"roughness",Json(.95f),&e); ed.setMaterialParam(p,"metallic",Json(0.f),&e); if(!rel.empty()){ ed.setMaterialParam(p,"texture.baseColor",Json(rel),&e); ed.setMaterialParam(p,"uvTiling",t,&e); } }
+    w.setProperty(o,"MeshRenderer","material",Json(p)); return o; }
+  std::string texture(const std::string& tex){   // bundled terrain texture -> project copy; "" when this build does not ship it (the tint alone is used)
+    namespace fs=std::filesystem; const bool tiles=tex=="tiles"; const std::string file=tiles?"tiles_albedo.jpg":"proc_"+tex+"_1k.jpg", rel="Assets/Textures/"+file; std::error_code ec; if(fs::is_regular_file(ed.project().abs(rel),ec)) return rel;
+    if(ed.bundledAssetsRoot.empty()) return ""; fs::create_directories(ed.project().abs("Assets/Textures"),ec); fs::copy_file(ed.bundledAssetsRoot+(tiles?"/textures/":"/textures/terrain/")+file,ed.project().abs(rel),fs::copy_options::overwrite_existing,ec); return ec?"":rel; }
   ObjectId water(const std::string& name,Vec3 c,float sx,float sz,int grid,bool animate,std::string* err){
     ObjectId o=w.create(name); if(!o) return 0; Transform t; t.position=c; w.setLocal(o,t); objects++;
     if(!ed.waterPreset(o,"sea",err)||!ed.setProperty(o,"Water","sizeX",Json(sx),err)||!ed.setProperty(o,"Water","sizeZ",Json(sz),err)||!ed.setProperty(o,"Water","gridCells",Json(grid),err)) return 0;
+    // calm bay: the "sea" preset has waves of about 1 m, which would wash over the city
+    ed.setProperty(o,"Water","wave1Amplitude",Json(.12f),err); ed.setProperty(o,"Water","wave2Amplitude",Json(.06f),err); ed.setProperty(o,"Water","wave3Amplitude",Json(.03f),err);
     if(!animate) ed.setProperty(o,"Water","animate",Json(false),err); return o; }
   ObjectId tree(const std::string& name,float x,float z){
     box(name+" - tronco",{x,.9f,z},{.5f,1.8f,.5f},"trunk");
     return box(name,{x,2.6f,z},{3.2f,3.2f,3.2f},"leaf",false,0.f,true); }
   ObjectId lamp(const std::string& name,float x,float z){
-    box(name+" - poste",{x,2.2f,z},{.25f,4.4f,.25f},"pole");
-    ObjectId l=ed.createLight(LightType::Point); if(l){ Transform t; t.position={x,4.5f,z}; w.setLocal(l,t); ed.rename(l,name); w.setProperty(l,"Light","intensity",Json(18.f)); w.setProperty(l,"Light","range",Json(11.f)); w.setProperty(l,"Light","color",v3(1.f,.82f,.55f)); objects++; }
+    box(name+" - poste",{x,2.2f,z},{.16f,4.4f,.16f},"pole"); box(name+" - foco",{x,4.5f,z},{.5f,.4f,.5f},"bulb",false,0.f,true);
+    ObjectId l=ed.createLight(LightType::Point); if(l){ Transform t; t.position={x,4.1f,z}; w.setLocal(l,t); ed.rename(l,name); w.setProperty(l,"Light","intensity",Json(70.f)); w.setProperty(l,"Light","range",Json(22.f)); w.setProperty(l,"Light","castShadows",Json(false)); w.setProperty(l,"Light","color",v3(1.f,.82f,.55f)); objects++; }
     return l; }
 };
 }
@@ -58,16 +70,28 @@ bool Editor::buildNexusPark(std::string* err){
   newScene(); beginGroup("Nexus Park starter"); Builder B(*this); World& w=w_; std::string e;
   auto done=[&](const std::string& m){ endGroup(); return fail(m); };
 
-  // ---------------------------------------------------------------- ground: one grass slab under everything, top at y=0
-  B.box("Suelo",{kMapSize*.5f,-.5f,kMapSize*.5f},{kMapSize,1.f,kMapSize},"grass",true);
+  // ---------------------------------------------------------------- ground. No two visible surfaces share a plane: each piece (grass, asphalt, plaza)
+  // has its own area, because layers stacked 1-2 cm apart flicker from a distance. One invisible slab carries the player.
+  B.blocker("Suelo (colision)",{kMapSize*.5f,-2.f,kMapSize*.5f},{kMapSize,4.f,kMapSize});
+  const Vec3 green{.62f,.72f,.55f};
+  auto grass=[&](const char* n,float x0,float x1,float z0,float z1){ B.ground(n,{(x0+x1)*.5f,-.5f,(z0+z1)*.5f},{x1-x0,1.f,z1-z0},"grass",6.f,green,false); };
+  grass("Pasto parque",0,kWalkA,0,kWalkA); grass("Pasto noreste",kWalkB,kMapSize,0,kWalkA); grass("Pasto sureste",kWalkB,kMapSize,kWalkB,kMapSize);
+  grass("Pasto plaza oeste",0,10,kWalkB,kMapSize); grass("Pasto plaza este",180,kWalkA,kWalkB,kMapSize); grass("Pasto plaza norte",10,180,kWalkB,225); grass("Pasto plaza sur",10,180,390,kMapSize);
+  // ---------------------------------------------------------------- beach on all four sides: a walkable slope into the sea (and back out of it)
+  { const float run=16.f, drop=2.6f, a=std::atan2(drop,run), len=std::sqrt(run*run+drop*drop), m=kMapSize*.5f, th=1.f;
+    struct Side{ const char* n; Vec3 out; }; const Side sd[4]={{"Playa oeste",{-1,0,0}},{"Playa este",{1,0,0}},{"Playa norte",{0,0,-1}},{"Playa sur",{0,0,1}}};
+    for(const Side& q:sd){ const bool alongX=q.out.x!=0.f; const Vec3 mid=Vec3{m,0,m}+q.out*(m+run*.5f)+Vec3{0,-drop*.5f,0}; const Vec3 size=alongX?Vec3{len,th,kMapSize}:Vec3{kMapSize,th,len};
+      const Vec3 axis=alongX?Vec3{0,0,1}:Vec3{1,0,0}; const float ang=alongX?-q.out.x*a:q.out.z*a; const Quat rot=Quat::fromAxisAngle(axis,ang); const Vec3 up=rot.rotate({0,1,0});
+      ObjectId o=B.ground(q.n,mid-up*(th*.5f),size,"sand",5.f,{.95f,.90f,.78f},true); if(!o) continue; Transform t; t.position=mid-up*(th*.5f); t.scale=size; t.rotation=rot; w.setLocal(o,t); } }
   // ---------------------------------------------------------------- ocean around the city: swim out ~150m, then an
-  // invisible limit (not a visible wall: you see water, not a dead end); a huge static far plane keeps the horizon
-  // looking like open sea beyond that, same trick as Madero's "far river" (see editor/EditorMadero.cpp).
+  // invisible limit (not a visible wall: you see water, not a dead end); a static far sea outside that ring keeps the horizon open.
   constexpr float kSwim=150.f;                 // metres of swimmable ocean beyond the city edge, each side
-  constexpr float kOceanY=-.15f;                // just under the grass/road top (y=0), so the city hides the water under it
+  constexpr float kOceanY=-.45f;               // crests reach about -.24: below the grass, so the city never floods
   const float oceanCx=kMapSize*.5f, oceanCz=kMapSize*.5f;
   if(!B.water("Oceano",{oceanCx,kOceanY,oceanCz},kMapSize+kSwim*2.f,kMapSize+kSwim*2.f,56,true,&e)) return done("oceano: "+e);
-  if(!B.water("Oceano - horizonte",{oceanCx,kOceanY-.05f,oceanCz},6000.f,6000.f,24,false,&e)) return done("oceano horizonte: "+e);
+  { const float in=kMapSize*.5f+kSwim, out=1500.f, mid=(in+out)*.5f, w0=out-in;   // four strips around the near sea (they never overlap it: two see-through surfaces at one height flicker)
+    if(!B.water("Horizonte oeste",{oceanCx-mid,kOceanY,oceanCz},w0,out*2.f,8,false,&e)||!B.water("Horizonte este",{oceanCx+mid,kOceanY,oceanCz},w0,out*2.f,8,false,&e)||
+       !B.water("Horizonte norte",{oceanCx,kOceanY,oceanCz-mid},in*2.f,w0,8,false,&e)||!B.water("Horizonte sur",{oceanCx,kOceanY,oceanCz+mid},in*2.f,w0,8,false,&e)) return done("oceano horizonte: "+e); }
   // invisible swim-limit walls, out in the water past the swimmable band (not flush with the shore like before)
   { const float a=-kSwim-1.f, b=kMapSize+kSwim+1.f, span=b-a;
     B.blocker("Limite oeste",{a,10.f,oceanCz},{2.f,20.f,span});
@@ -75,18 +99,17 @@ bool Editor::buildNexusPark(std::string* err){
     B.blocker("Limite norte",{oceanCx,10.f,a},{span,20.f,2.f});
     B.blocker("Limite sur",{oceanCx,10.f,b},{span,20.f,2.f}); }
 
-  // ---------------------------------------------------------------- street cross: asphalt + sidewalks + centre line
-  B.box("Calle horizontal",{kMapSize*.5f,.01f,(kRoadA+kRoadB)*.5f},{kMapSize,.02f,kRoadB-kRoadA},"asphalt");
-  B.box("Calle vertical",{(kRoadA+kRoadB)*.5f,.01f,kMapSize*.5f},{kRoadB-kRoadA,.02f,kMapSize},"asphalt");
-  B.box("Linea central horizontal",{kMapSize*.5f,.02f,(kRoadA+kRoadB)*.5f},{kMapSize,.01f,.4f},"yellow");
-  B.box("Linea central vertical",{(kRoadA+kRoadB)*.5f,.02f,kMapSize*.5f},{.4f,.01f,kMapSize},"yellow");
-  B.box("Vereda norte",{kMapSize*.5f,.008f,(kWalkA+kRoadA)*.5f},{kMapSize,.016f,kRoadA-kWalkA},"sidewalk");
-  B.box("Vereda sur",{kMapSize*.5f,.008f,(kRoadB+kWalkB)*.5f},{kMapSize,.016f,kWalkB-kRoadB},"sidewalk");
-  B.box("Vereda oeste",{(kWalkA+kRoadA)*.5f,.008f,kMapSize*.5f},{kRoadA-kWalkA,.016f,kMapSize},"sidewalk");
-  B.box("Vereda este",{(kRoadB+kWalkB)*.5f,.008f,kMapSize*.5f},{kWalkB-kRoadB,.016f,kMapSize},"sidewalk");
+  // ---------------------------------------------------------------- street cross: asphalt (top at y=0), raised sidewalks with a curb, dashed centre line
+  const float c=kMapSize*.5f, rw=kRoadB-kRoadA, ww=kRoadA-kWalkA;
+  B.box("Calle horizontal",{c,-.5f,c},{kMapSize,1.f,rw},"asphalt");
+  B.box("Calle vertical norte",{c,-.5f,kRoadA*.5f},{rw,1.f,kRoadA},"asphalt"); B.box("Calle vertical sur",{c,-.5f,(kRoadB+kMapSize)*.5f},{rw,1.f,kMapSize-kRoadB},"asphalt");
+  for(float d=4.f;d<kMapSize;d+=12.f){ if(d>kRoadA-8.f&&d<kRoadB+2.f) continue; B.box("Linea",{d+3.f,.01f,c},{6.f,.02f,.25f},"yellow"); B.box("Linea",{c,.01f,d+3.f},{.25f,.02f,6.f},"yellow"); }
+  { const float hy=0.f, ht=.24f, lo=kRoadA*.5f, hi=(kRoadB+kMapSize)*.5f, ln=kRoadA, wa=(kWalkA+kRoadA)*.5f, wb=(kRoadB+kWalkB)*.5f, vlo=kWalkA*.5f, vhi=(kWalkB+kMapSize)*.5f, vl=kWalkA;   // curb: 12 cm above the road
+    for(float z:{wa,wb}){ B.box("Vereda",{lo,hy,z},{ln,ht,ww},"sidewalk",true); B.box("Vereda",{hi,hy,z},{ln,ht,ww},"sidewalk",true); }
+    for(float x:{wa,wb}){ B.box("Vereda",{x,hy,vlo},{ww,ht,vl},"sidewalk",true); B.box("Vereda",{x,hy,vhi},{ww,ht,vl},"sidewalk",true); } }
 
   // ---------------------------------------------------------------- plaza (paved, south-west quadrant)
-  B.box("Plaza",{95.f,.012f,307.5f},{170.f,.02f,165.f},"plaza");
+  B.ground("Plaza",{95.f,-.5f,307.5f},{170.f,1.f,165.f},"tiles",4.f,{.86f,.80f,.70f},false);
   { static const float bx[6][2]={{40,250},{150,250},{40,365},{150,365},{95,230},{95,385}};
     for(int i=0;i<6;i++){ char nm[32]; std::snprintf(nm,sizeof nm,"Banco %02d",i+1); B.box(nm,{bx[i][0],.3f,bx[i][1]},{1.8f,.5f,.6f},"bench"); } }
 
@@ -94,7 +117,9 @@ bool Editor::buildNexusPark(std::string* err){
   { struct Bd{ float x,z,sx,sz,h; const char* m; }; static const Bd bd[]={
       {270,45,60,50,22,"building"}, {350,45,55,70,30,"building2"}, {275,135,70,55,16,"building"},
       {272,260,65,60,20,"building2"}, {357,340,55,80,26,"building"}, {282,362,55,45,14,"building2"} };
-    for(const Bd& b:bd){ B.box("Edificio",{b.x,b.h*.5f,b.z},{b.sx,b.h,b.sz},b.m,true); B.box("Edificio - techo",{b.x,b.h+.1f,b.z},{b.sx+.6f,.2f,b.sz+.6f},"roof"); } }
+    for(const Bd& b:bd){ B.box("Edificio",{b.x,b.h*.5f,b.z},{b.sx,b.h,b.sz},b.m,true); B.box("Edificio - techo",{b.x,b.h+.25f,b.z},{b.sx+.8f,.5f,b.sz+.8f},"roof");
+      for(float y=5.2f;y+1.2f<b.h;y+=3.4f) B.box("Edificio - vidrios",{b.x,y,b.z},{b.sx+.16f,1.6f,b.sz+.16f},"glass");               // one glass band per floor (a single box: cheap on phones)
+      B.box("Edificio - vidriera",{b.x,1.5f,b.z},{b.sx*.7f,2.6f,b.sz+.16f},"glass"); B.box("Edificio - puerta",{b.x,1.25f,b.z},{2.4f,2.5f,b.sz+.3f},"door"); } }
 
   // ---------------------------------------------------------------- trees (park quadrant, north-west) + a few around the plaza
   { static const float tp[][2]={{30,30},{60,50},{100,25},{140,60},{40,100},{90,110},{150,140},{60,150},{20,160},{130,30},{170,90},{100,160},
@@ -102,23 +127,26 @@ bool Editor::buildNexusPark(std::string* err){
     int i=0; for(const auto& p:tp){ char nm[16]; std::snprintf(nm,sizeof nm,"Arbol %02d",++i); B.tree(nm,p[0],p[1]); } }
 
   // ---------------------------------------------------------------- street lamps along the road, both sides, every 40 m
+  // Not called "Farola": that name (like "Ventanas") switches on the Madero ambient rules, which take over the clock and the weather.
   { int i=0; for(float d=20.f;d<kMapSize;d+=40.f){ char nm[24];
-      std::snprintf(nm,sizeof nm,"Farola %02d",++i); B.lamp(nm,d,182.f);
-      std::snprintf(nm,sizeof nm,"Farola %02d",++i); B.lamp(nm,d,218.f);
-      std::snprintf(nm,sizeof nm,"Farola %02d",++i); B.lamp(nm,182.f,d);
-      std::snprintf(nm,sizeof nm,"Farola %02d",++i); B.lamp(nm,218.f,d); } }
+      std::snprintf(nm,sizeof nm,"Luz de calle %02d",++i); B.lamp(nm,d,182.f);
+      std::snprintf(nm,sizeof nm,"Luz de calle %02d",++i); B.lamp(nm,d,218.f);
+      std::snprintf(nm,sizeof nm,"Luz de calle %02d",++i); B.lamp(nm,182.f,d);
+      std::snprintf(nm,sizeof nm,"Luz de calle %02d",++i); B.lamp(nm,218.f,d); } }
 
   // ---------------------------------------------------------------- weather + day/night
   { ObjectId env=w.create("Ambiente (clima y hora)"); B.objects++;
     if(!addEnvironment(env,&e)) return done("environment: "+e);
     setProperty(env,"Environment","timeOfDay",Json(10.f),&e);
     setProperty(env,"Environment","dayLengthMinutes",Json(20.f),&e);   // 20 real min = 24 in-game hours, so night comes within one play session
-    setProperty(env,"Environment","latitude",Json(-34.6f),&e);
+    setProperty(env,"Environment","latitude",Json(-34.6f),&e); setProperty(env,"Environment","dayOfYear",Json(350.f),&e);   // December: southern summer
+    setProperty(env,"Environment","fogScale",Json(.35f),&e); setProperty(env,"Environment","nightAmbient",Json(.8f),&e);   // see across the park; nights you can still walk in
     setProperty(env,"Environment","weather",Json("clear"),&e);
     setProperty(env,"Environment","lightning",Json(false),&e); }
 
   // ---------------------------------------------------------------- player, spawns in the plaza
-  ObjectId hero=importBundledCharacter("Body_Base_Rigged.glb",&e); if(!hero) return done("hero: "+e);
+  ObjectId hero=importBundledCharacter("personaje.glb",&e); if(!hero) hero=importBundledCharacter("Body_Base_Rigged.glb",&e);   // the plain body has arm vertices weighted to the hip (spikes when it moves)
+  if(!hero) return done("hero: "+e);
   { Transform th; th.position={95.f,.06f,300.f}; w_.setLocal(hero,th); rename(hero,"Jugador"); }
 
   // Not a Ghoul Ward game: skip the hunger/stamina/combat ruleset and replace the Play-mode HUD

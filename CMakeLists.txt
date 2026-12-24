@@ -142,7 +142,13 @@ endif()
 #
 #
 # ---- E03 begin ----
-find_package(Vulkan QUIET)
+if(ANDROID)   # the NDK ships the headers and the loader stub
+  add_library(Vulkan::Vulkan INTERFACE IMPORTED)
+  set_target_properties(Vulkan::Vulkan PROPERTIES INTERFACE_LINK_LIBRARIES vulkan)
+  set(Vulkan_FOUND TRUE)
+else()
+  find_package(Vulkan QUIET)
+endif()
 if(Vulkan_FOUND)
   option(NX_BUILD_VULKAN "Build the Vulkan 1.3 RHI backend (nexus_rhi_vulkan) and its tests" ON)
 else()
@@ -177,6 +183,20 @@ endif()
 #
 #
 # ---- E04 begin ----
+# Play host (Nexus Park without the editor UI): the Android app and the headless preview share it.
+if(NX_BUILD_VULKAN AND Vulkan_FOUND)
+  add_library(nexus_play STATIC platform/play/PlayHost.cpp)
+  target_include_directories(nexus_play PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} platform/play)
+  target_link_libraries(nexus_play PUBLIC nexus_editor nexus_rhi_vulkan)
+  if(ANDROID)
+    add_library(nexus_android SHARED platform/android/jni/main.cpp)
+    target_link_libraries(nexus_android PRIVATE nexus_play android log)
+  endif()
+  if(NOT ANDROID)
+    add_executable(play_preview tools/preview/play_preview.cpp)
+    target_link_libraries(play_preview PRIVATE nexus_play)
+  endif()
+endif()
 # ---- E04 end ----
 #
 #

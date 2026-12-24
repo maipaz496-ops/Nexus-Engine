@@ -37,6 +37,7 @@ public:
   float capsuleHeight()const{ return height_; }
   void bindWater(const water::WaterSystem* w){ water_=w; }   // Water phase 6: lets the player swim (null: no water queries)
   bool swimming()const{ return swimming_; }
+  void teleport(const Vec3& feet){ if(cc_) cc_->teleport(feet); }
   void setHold(bool h){ hold_=h; }                     // frozen in place (no gravity, no input) while the scenery is still loading
   bool held()const{ return hold_; }
   void setSprintLock(bool l){ sprintLock_=l; }           // out of stamina: no running (walk speed only)

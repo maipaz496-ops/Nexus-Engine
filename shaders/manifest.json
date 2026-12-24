@@ -1628,6 +1628,6 @@
   }
  },
  "note": "spv paths are relative to the build output directory (default build/); bindings: set 0 vertex/compute buffers, set 1 fragment buffers, set 2 textures, set 3 samplers (shaders/glsl/README.md)",
- "target": "vulkan1.3",
+ "target": "vulkan1.1",
  "version": 1
 }
