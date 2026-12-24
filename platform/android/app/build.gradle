@@ -16,7 +16,7 @@ android {
     }
     externalNativeBuild { cmake { path file('../../../CMakeLists.txt'); version '3.22.1' } }
     sourceSets { main { assets.srcDirs = ['build/nexus-assets'] } }   // filled by tools/android/collect_assets.sh
-    androidResources { noCompress 'glb', 'spv' }
+    // models and shaders travel compressed: MainActivity unpacks them once with AssetManager.open, nothing is mapped from the package
     buildTypes { release { minifyEnabled false } }
     compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
     lint { checkReleaseBuilds false }
