@@ -6,12 +6,18 @@
 #include "nx_post.glsl"
 layout(std140, set = 1, binding = 0) uniform NxFXAAParams { vec4 texel; float subpix, edgeThreshold, edgeThresholdMin, pad; } p;
 layout(set = 2, binding = 0) uniform texture2D tTex;
+// Contrast adaptive sharpening: strong on soft detail, gentle where contrast is already high (no halos). n, s, e, w = neighbours, a = amount 0..1.
+vec3 sharpenCas(vec3 c, vec3 n, vec3 s, vec3 e, vec3 w, float a) {
+  vec3 mn = min(c, min(min(n, s), min(e, w))), mx = max(c, max(max(n, s), max(e, w)));
+  vec3 k = sqrt(saturate(min(mn, 1.0 - mx) / max(mx, vec3(1e-3)))) * (-a * 0.2);
+  return saturate((c + (n + s + e + w) * k) / (1.0 + 4.0 * k));
+}
 void main() {
   vec2 uv = vUV, t = p.texel.xy;
-  float lM = SAMP(tTex, uv).a, lN = SAMP(tTex, uv + vec2(0, -t.y)).a, lS = SAMP(tTex, uv + vec2(0, t.y)).a;
-  float lE = SAMP(tTex, uv + vec2(t.x, 0)).a, lW = SAMP(tTex, uv + vec2(-t.x, 0)).a;
+  vec4 cM = SAMP(tTex, uv), cN = SAMP(tTex, uv + vec2(0, -t.y)), cS = SAMP(tTex, uv + vec2(0, t.y)), cE = SAMP(tTex, uv + vec2(t.x, 0)), cW = SAMP(tTex, uv + vec2(-t.x, 0));
+  float lM = cM.a, lN = cN.a, lS = cS.a, lE = cE.a, lW = cW.a;
   float lMax = max(lM, max(max(lN, lS), max(lE, lW))), lMin = min(lM, min(min(lN, lS), min(lE, lW))), range = lMax - lMin;
-  vec3 rgbM = SAMP(tTex, uv).rgb;
+  vec3 rgbM = p.pad > 0.0 ? sharpenCas(cM.rgb, cN.rgb, cS.rgb, cE.rgb, cW.rgb, p.pad) : cM.rgb;
   if (range < max(p.edgeThresholdMin, lMax * p.edgeThreshold)) { outColor = vec4(srgbToLinear(rgbM), 1.0); return; }
   float lNW = SAMP(tTex, uv + vec2(-t.x, -t.y)).a, lNE = SAMP(tTex, uv + vec2(t.x, -t.y)).a;
   float lSW = SAMP(tTex, uv + vec2(-t.x, t.y)).a, lSE = SAMP(tTex, uv + vec2(t.x, t.y)).a;
@@ -39,5 +45,6 @@ void main() {
   float sub = saturate(abs(avg - lM) / range); sub = (-2.0 * sub + 3.0) * sub * sub; float subOffset = sub * sub * p.subpix;
   float o = max(pixelOffset, subOffset);
   vec2 fuv = uv; if (horizontal) fuv.y += o * stepLen; else fuv.x += o * stepLen;
-  outColor = vec4(srgbToLinear(SAMP(tTex, fuv).rgb), 1.0);
+  vec3 res = SAMP(tTex, fuv).rgb; if (p.pad > 0.0) res = sharpenCas(res, cN.rgb, cS.rgb, cE.rgb, cW.rgb, p.pad * 0.5);
+  outColor = vec4(srgbToLinear(res), 1.0);
 }

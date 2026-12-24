@@ -8,7 +8,7 @@
 #include <string>
 namespace nx::play {
 enum class Quality:uint8_t { Low, Medium };
-struct HostDesc { std::string assetsRoot, projectDir; uint32_t width=720,height=1600; uint64_t deviceMemory=0; Quality quality=Quality::Low; bool backgroundLoading=true; };
+struct HostDesc { std::string assetsRoot, projectDir; uint32_t width=720,height=1600; uint64_t deviceMemory=0; Quality quality=Quality::Low; bool backgroundLoading=true, fixedResolution=false; };
 class PlayHost {
 public:
   PlayHost(); ~PlayHost();

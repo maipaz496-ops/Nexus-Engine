@@ -4,13 +4,16 @@
 #include "platform/play/PlayHost.h"
 #include "rhi/vulkan/VulkanDevice.h"
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <sstream>
 int main(int argc,char** argv){
   if(argc<5){ std::printf("usage: play_preview manifest assets workdir outprefix [WxH] [low|medium]\n"); return 2; }
   nx::play::HostDesc d; d.width=360; d.height=800; if(argc>5) std::sscanf(argv[5],"%ux%u",&d.width,&d.height); if(argc>6&&std::string(argv[6])=="medium") d.quality=nx::play::Quality::Medium;
-  nx::rhi::VulkanDeviceDesc vd; vd.width=d.width; vd.height=d.height; vd.shaderManifest=argv[1]; vd.enableValidation=true; std::string e; auto dev=nx::rhi::createVulkanDevice(vd,&e);
+  d.fixedResolution=!std::getenv("NX_DYNRES");                       // the software device is slow: show what a real GPU would
+  nx::rhi::VulkanDeviceDesc vd; const bool window=std::getenv("NX_WINDOW")!=nullptr;   // NX_WINDOW=1: real swapchain on VK_EXT_headless_surface (no screenshots), to exercise presentation
+  if(window){ vd.instanceExtensions={"VK_KHR_surface","VK_EXT_headless_surface"}; vd.surface=[](VkInstance i)->VkSurfaceKHR{ auto fn=(PFN_vkCreateHeadlessSurfaceEXT)vkGetInstanceProcAddr(i,"vkCreateHeadlessSurfaceEXT"); VkHeadlessSurfaceCreateInfoEXT ci{VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT}; VkSurfaceKHR s=VK_NULL_HANDLE; return fn&&fn(i,&ci,nullptr,&s)==VK_SUCCESS?s:VK_NULL_HANDLE; }; } vd.width=d.width; vd.height=d.height; vd.shaderManifest=argv[1]; vd.enableValidation=true; std::string e; auto dev=nx::rhi::createVulkanDevice(vd,&e);
   if(!dev){ std::printf("device: %s\n",e.c_str()); return 1; } d.assetsRoot=argv[2]; d.projectDir=argv[3];
   int rc=0; { nx::play::PlayHost host; if(!host.start(*dev,d,&e)){ std::printf("start: %s\n",e.c_str()); return 1; }
     std::vector<float> pcm; std::string line; while(std::getline(std::cin,line)){ std::istringstream in(line); std::string c; in>>c; float x=0,y=0,z=0; int n=0;
@@ -18,6 +21,8 @@ int main(int argc,char** argv){
       else if(c=="wav"){ std::string name; in>>name; std::ofstream o(std::string(argv[4])+name+".f32",std::ios::binary); o.write((const char*)pcm.data(),(std::streamsize)(pcm.size()*4)); std::printf("%s: %.1f s | %s\n",name.c_str(),(double)pcm.size()/96000.0,host.audioReport().c_str()); pcm.clear(); }
       else if(c=="move"){ in>>x>>y; host.move(x,y); } else if(c=="look"){ in>>x>>y; host.look(x,y); } else if(c=="jump") host.jump(); else if(c=="camera") host.cycleCamera(); else if(c=="zoom"){ in>>x; host.zoom(x); }
       else if(c=="hour"){ in>>x; host.setTimeOfDay(x); } else if(c=="tp"){ in>>x>>y>>z; host.teleport(x,y,z); }
+      else if(c=="background"){ dev->releaseSurface(); for(int k=0;k<3;k++) host.frame(1.f/30.f); if(!dev->restoreSurface(d.width,d.height)){ std::printf("restoreSurface failed\n"); rc=1; } }
+      else if(c=="shot"&&window) std::printf("%s\n",host.stats().c_str());
       else if(c=="shot"){ std::string name; in>>name; std::vector<uint8_t> px; uint32_t w=0,h=0; if(!dev->readbackDrawable(px,w,h)){ std::printf("readback failed\n"); rc=1; continue; }
         std::ofstream o(std::string(argv[4])+name+".ppm",std::ios::binary); o<<"P6\n"<<w<<" "<<h<<"\n255\n"; for(size_t k=0;k<(size_t)w*h;k++){ const char t[3]={(char)px[k*4+2],(char)px[k*4+1],(char)px[k*4]}; o.write(t,3); }
         std::printf("%s: feet %.2f %.2f %.2f swim %d | %s\n",name.c_str(),host.feetX(),host.feetY(),host.feetZ(),(int)host.swimming(),host.stats().c_str()); } } }

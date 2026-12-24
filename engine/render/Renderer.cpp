@@ -891,6 +891,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     switch(s.aaQuality){ case AaQuality::Low: fp.subpix=.5f; fp.edgeThreshold=.25f; fp.edgeThresholdMin=.125f; break;
       case AaQuality::Medium: fp.subpix=.75f; fp.edgeThreshold=.166f; fp.edgeThresholdMin=.0833f; break;
       case AaQuality::High: fp.subpix=1.f; fp.edgeThreshold=.125f; fp.edgeThresholdMin=.0625f; break; }
+    fp.pad=std::max(0.f,std::min(1.f,s.sharpness));
     finalPipe=fullscreenPipeline(fxaa?"fs_fxaa":"fs_present",&drawableFmt,1,rhi::BlendMode::Opaque,false);
     rhi::RenderPassDesc pd; pd.toDrawable=true; pd.drawableDepth=false; pd.debugName=fxaa?"FXAA":"Present";
     beginPass(pd);

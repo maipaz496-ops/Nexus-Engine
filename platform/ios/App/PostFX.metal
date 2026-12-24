@@ -167,12 +167,18 @@ fragment float4 fs_tonemap(FSOut in [[stage_in]], constant ToneMapParams& p [[bu
 }
 
 // ---------------------------------------------------------------- FXAA 3.11 (quality, 12-step edge search) + upscale
+// Contrast adaptive sharpening: strong on soft detail, gentle where contrast is already high (no halos). n, s, e, w = neighbours, a = amount 0..1.
+static float3 sharpenCas(float3 c, float3 n, float3 s, float3 e, float3 w, float a) {
+  float3 mn = min(c, min(min(n, s), min(e, w))), mx = max(c, max(max(n, s), max(e, w)));
+  float3 k = sqrt(saturate(min(mn, 1.0 - mx) / max(mx, float3(1e-3)))) * (-a * 0.2);
+  return saturate((c + (n + s + e + w) * k) / (1.0 + 4.0 * k));
+}
 fragment float4 fs_fxaa(FSOut in [[stage_in]], constant FXAAParams& p [[buffer(0)]], texture2d<float> tex [[texture(0)]], sampler smp [[sampler(0)]]) {
   float2 uv = in.uv, t = p.texel.xy;
-  float lM = tex.sample(smp, uv).a, lN = tex.sample(smp, uv + float2(0, -t.y)).a, lS = tex.sample(smp, uv + float2(0, t.y)).a;
-  float lE = tex.sample(smp, uv + float2(t.x, 0)).a, lW = tex.sample(smp, uv + float2(-t.x, 0)).a;
+  float4 cM = tex.sample(smp, uv), cN = tex.sample(smp, uv + float2(0, -t.y)), cS = tex.sample(smp, uv + float2(0, t.y)), cE = tex.sample(smp, uv + float2(t.x, 0)), cW = tex.sample(smp, uv + float2(-t.x, 0));
+  float lM = cM.a, lN = cN.a, lS = cS.a, lE = cE.a, lW = cW.a;
   float lMax = max(lM, max(max(lN, lS), max(lE, lW))), lMin = min(lM, min(min(lN, lS), min(lE, lW))), range = lMax - lMin;
-  float3 rgbM = tex.sample(smp, uv).rgb;
+  float3 rgbM = p.pad > 0.0 ? sharpenCas(cM.rgb, cN.rgb, cS.rgb, cE.rgb, cW.rgb, p.pad) : cM.rgb;
   if (range < max(p.edgeThresholdMin, lMax * p.edgeThreshold)) return float4(srgbToLinear(rgbM), 1.0);
   float lNW = tex.sample(smp, uv + float2(-t.x, -t.y)).a, lNE = tex.sample(smp, uv + float2(t.x, -t.y)).a;
   float lSW = tex.sample(smp, uv + float2(-t.x, t.y)).a, lSE = tex.sample(smp, uv + float2(t.x, t.y)).a;
@@ -200,7 +206,8 @@ fragment float4 fs_fxaa(FSOut in [[stage_in]], constant FXAAParams& p [[buffer(0
   float sub = saturate(abs(avg - lM) / range); sub = (-2.0 * sub + 3.0) * sub * sub; float subOffset = sub * sub * p.subpix;
   float o = max(pixelOffset, subOffset);
   float2 fuv = uv; if (horizontal) fuv.y += o * stepLen; else fuv.x += o * stepLen;
-  return float4(srgbToLinear(tex.sample(smp, fuv).rgb), 1.0);
+  float3 res = tex.sample(smp, fuv).rgb; if (p.pad > 0.0) res = sharpenCas(res, cN.rgb, cS.rgb, cE.rgb, cW.rgb, p.pad * 0.5);
+  return float4(srgbToLinear(res), 1.0);
 }
 fragment float4 fs_present(FSOut in [[stage_in]], texture2d<float> tex [[texture(0)]], sampler smp [[sampler(0)]]) {
   return float4(srgbToLinear(tex.sample(smp, in.uv).rgb), 1.0);

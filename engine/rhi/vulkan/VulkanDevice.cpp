@@ -97,7 +97,7 @@ struct Pipe { VkPipeline pipeline=VK_NULL_HANDLE; bool compute=false, live=false
 struct SlotBuf { VkBuffer buffer=VK_NULL_HANDLE; VkDeviceSize offset=0, range=0; };
 struct RingBlock { VkBuffer buffer=VK_NULL_HANDLE; MemAlloc mem; size_t size=0, used=0; };
 struct Frame {
-  VkCommandPool pool=VK_NULL_HANDLE; VkCommandBuffer cmd=VK_NULL_HANDLE; VkFence fence=VK_NULL_HANDLE; VkSemaphore acquireSem=VK_NULL_HANDLE; VkQueryPool queries=VK_NULL_HANDLE;
+  VkCommandPool pool=VK_NULL_HANDLE; VkCommandBuffer cmd=VK_NULL_HANDLE, cmdPresent=VK_NULL_HANDLE; VkFence fence=VK_NULL_HANDLE; VkSemaphore acquireSem=VK_NULL_HANDLE; VkQueryPool queries=VK_NULL_HANDLE;
   std::vector<VkDescriptorPool> dpools; size_t dpoolIdx=0; std::vector<RingBlock> ring; size_t ringIdx=0; std::vector<std::function<void()>> graveyard; bool submitted=false;
 };
 struct EndAtt { VkImage image; VkImageAspectFlags aspect; uint32_t level, slice; bool depth; };
@@ -121,7 +121,7 @@ public:
     frames_.resize(nFrames_);
     for(Frame& f:frames_){
       VkCommandPoolCreateInfo p2{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO}; p2.queueFamilyIndex=family_; vkCreateCommandPool(dev_,&p2,nullptr,&f.pool);
-      VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO}; ai.commandPool=f.pool; ai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount=1; vkAllocateCommandBuffers(dev_,&ai,&f.cmd);
+      VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO}; ai.commandPool=f.pool; ai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount=1; vkAllocateCommandBuffers(dev_,&ai,&f.cmd); vkAllocateCommandBuffers(dev_,&ai,&f.cmdPresent);
       VkFenceCreateInfo sf{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO}; sf.flags=VK_FENCE_CREATE_SIGNALED_BIT; vkCreateFence(dev_,&sf,nullptr,&f.fence);
       VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO}; vkCreateSemaphore(dev_,&si,nullptr,&f.acquireSem);
       if(timestamps_){ VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO}; qi.queryType=VK_QUERY_TYPE_TIMESTAMP; qi.queryCount=2; vkCreateQueryPool(dev_,&qi,nullptr,&f.queries); }
@@ -265,13 +265,19 @@ public:
     vkResetCommandPool(dev_,f.pool,0); for(VkDescriptorPool p:f.dpools) vkResetDescriptorPool(dev_,p,0); f.dpoolIdx=0; for(auto& r:f.ring) r.used=0; f.ringIdx=0;
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; bi.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT; vkBeginCommandBuffer(f.cmd,&bi); cmd_=f.cmd;
     if(f.queries){ vkCmdResetQueryPool(cmd_,f.queries,0,2); vkCmdWriteTimestamp(cmd_,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,f.queries,0); }
-    frameActive_=true; drawableAcquired_=false; imageIndex_=0;
+    frameActive_=true; drawableAcquired_=false; split_=false; imageIndex_=0;
   }
+  // Everything before the first pass on the screen is submitted on its own, without waiting for a free screen image. In one submission that wait (up to a whole refresh)
+  // would hold back the offscreen passes too, and it would be measured as GPU time: dynamic resolution then drops for no reason.
+  void splitForPresent(){
+    if(split_||!swapchain_) return; split_=true; Frame& f=frames_[curSlot_]; if(f.queries) vkCmdWriteTimestamp(cmd_,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,f.queries,1); vkEndCommandBuffer(cmd_);
+    VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO}; si.commandBufferCount=1; si.pCommandBuffers=&cmd_; { std::lock_guard<std::mutex> l(queueMu_); if(vkQueueSubmit(queue_,1,&si,VK_NULL_HANDLE)!=VK_SUCCESS) note("vkQueueSubmit (offscreen) failed"); }
+    VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; bi.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT; vkBeginCommandBuffer(f.cmdPresent,&bi); cmd_=f.cmdPresent; }
   void beginRenderPass(const RenderPassDesc& rp) override{
     if(!frameActive_||inPass_||inCompute_) return; ends_.clear(); std::vector<VkImageMemoryBarrier2> pre; VkRenderingAttachmentInfo ci[kMaxColorAttachments]{}; uint32_t nc=0; VkRenderingAttachmentInfo di{}; bool hasDepth=false; VkExtent2D ext{};
     auto clearV=[](const float* c){ VkClearValue v{}; for(int k=0;k<4;k++) v.color.float32[k]=c[k]; return v; };
     if(rp.toDrawable){
-      if(!acquireDrawable()) return; ext=drawExtent_;
+      splitForPresent(); if(!acquireDrawable()) return; ext=drawExtent_;
       pre.push_back(imageBarrier(drawImage_,VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1,rp.loadDrawable?drawLayout_:VK_IMAGE_LAYOUT_UNDEFINED,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)); drawLayout_=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
       if(headless()) offscreenLayout_=drawLayout_; else scLayouts_[imageIndex_]=drawLayout_;
       ci[0].sType=VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO; ci[0].imageView=drawView_; ci[0].imageLayout=VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL; ci[0].loadOp=rp.loadDrawable?VK_ATTACHMENT_LOAD_OP_LOAD:VK_ATTACHMENT_LOAD_OP_CLEAR; ci[0].storeOp=VK_ATTACHMENT_STORE_OP_STORE; ci[0].clearValue=clearV(rp.clearColor); nc=1;
@@ -350,7 +356,7 @@ public:
   void endFrame() override{
     if(!frameActive_) return; if(inPass_) endRenderPass(); inCompute_=false; Frame& f=frames_[curSlot_];
     if(swapchain_&&drawableAcquired_){ VkImageMemoryBarrier2 b=imageBarrier(drawImage_,VK_IMAGE_ASPECT_COLOR_BIT,0,1,0,1,drawLayout_,VK_IMAGE_LAYOUT_PRESENT_SRC_KHR); barriers(cmd_,&b,1); scLayouts_[imageIndex_]=VK_IMAGE_LAYOUT_PRESENT_SRC_KHR; }
-    if(f.queries) vkCmdWriteTimestamp(cmd_,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,f.queries,1);
+    if(f.queries&&!split_) vkCmdWriteTimestamp(cmd_,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,f.queries,1);
     vkEndCommandBuffer(cmd_);
     VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO}; si.commandBufferCount=1; si.pCommandBuffers=&cmd_; const VkPipelineStageFlags waitStage=VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
     if(swapchain_&&drawableAcquired_){ si.waitSemaphoreCount=1; si.pWaitSemaphores=&f.acquireSem; si.pWaitDstStageMask=&waitStage; si.signalSemaphoreCount=1; si.pSignalSemaphores=&scRenderDone_[imageIndex_]; }
@@ -576,7 +582,7 @@ private:
   }
 
   VulkanDeviceDesc desc_; uint32_t nFrames_=2, family_=0; VkInstance instance_=VK_NULL_HANDLE; VkDebugUtilsMessengerEXT messenger_=VK_NULL_HANDLE; bool debugUtils_=false; VkPhysicalDevice phys_=VK_NULL_HANDLE; VkPhysicalDeviceProperties props_{}; VkPhysicalDeviceFeatures features_{};
-  VkDevice dev_=VK_NULL_HANDLE; VkQueue queue_=VK_NULL_HANDLE; bool timestamps_=false, anisotropy_=false; MemoryAllocator mem_; ShaderLibrary shaders_; std::unordered_map<std::string,std::unique_ptr<ShaderMod>> modules_; std::vector<Layout> layouts_; std::unordered_map<std::string,uint32_t> layoutIndex_; std::unordered_map<std::string,VkRenderPass> passes_; PassFormats passFormats_; bool passClockwise_=false;
+  VkDevice dev_=VK_NULL_HANDLE; VkQueue queue_=VK_NULL_HANDLE; bool timestamps_=false, anisotropy_=false; MemoryAllocator mem_; ShaderLibrary shaders_; std::unordered_map<std::string,std::unique_ptr<ShaderMod>> modules_; std::vector<Layout> layouts_; std::unordered_map<std::string,uint32_t> layoutIndex_; std::unordered_map<std::string,VkRenderPass> passes_; PassFormats passFormats_; bool passClockwise_=false, split_=false;
   VkCommandPool oneShotPool_=VK_NULL_HANDLE; VkFence oneShotFence_=VK_NULL_HANDLE; std::mutex queueMu_;
   Slots<Buf> buffers_; Slots<Tex> textures_; Slots<Samp> samplers_; Slots<Pipe> pipes_; std::vector<Frame> frames_; uint32_t nextSlot_=0, curSlot_=0; bool frameActive_=false, inPass_=false, inCompute_=false; VkCommandBuffer cmd_=VK_NULL_HANDLE;
   VkBuffer dummyBuf_=VK_NULL_HANDLE; MemAlloc dummyMem_; VkSampler dummySampler_=VK_NULL_HANDLE; VkImageView dummyView_=VK_NULL_HANDLE, dummyCubeView_=VK_NULL_HANDLE; TextureHandle dummyTex_[2];
