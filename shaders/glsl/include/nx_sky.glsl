@@ -15,6 +15,30 @@ float cloudDensity(vec2 p, float coverage) {
   float n = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { n += a * vnoise2(p); p = p * 2.03 + 17.0; a *= 0.5; }
   float thr = 1.0 - coverage; return smoothstep(thr - 0.08, thr + 0.22, n);
 }
+// Moon disc: orthographic view of a sphere lit by the sun (phase from the real sun direction, nudged towards full so it lights the night), with dark seas, two sizes of craters and a soft glow.
+float moonCraters(vec2 p, float scale, float seed) {   // > 0 bright rim, < 0 darker floor
+  vec2 g = p * scale, c = floor(g); float o = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 k = c + vec2(float(x), float(y)); float h = hash21(k + seed); if (h < 0.45) continue;
+    float rad = 0.16 + 0.26 * hash21(k + seed + 4.7), q = length(g - k - 0.25 - 0.5 * vec2(hash21(k + seed + 1.3), hash21(k + seed + 2.9))) / rad;
+    o += smoothstep(0.35, 0.0, abs(q - 1.0)) * 0.6 - smoothstep(1.0, 0.55, q) * 0.5; }
+  return o;
+}
+vec3 moonLayer(vec3 d, vec3 col, vec3 m, vec3 sunD, float intensity) {
+  float cm = dot(d, m); if (cm < 0.97) return col;
+  const float R = 0.030;                                  // radius in radians: larger than life, like the sun of the presets
+  vec3 rt = normalize(cross(vec3(0.0, 1.0, 0.0), m) + vec3(1e-5, 0.0, 0.0)), up = cross(m, rt);
+  vec2 p = vec2(dot(d, rt), dot(d, up)) / R; float r = length(p);
+  col += vec3(0.55, 0.65, 0.85) * intensity * (0.11 * exp(-max(r - 1.0, 0.0) * 1.6) + 0.035 * exp(-max(r - 1.0, 0.0) * 0.45));
+  float aa = max(fwidth(r), 1e-3), edge = 1.0 - smoothstep(1.0 - aa, 1.0 + aa * 0.5, r); if (edge <= 0.0) return col;
+  float z = sqrt(max(0.0, 1.0 - min(r * r, 1.0))); vec2 s = p / (0.62 + 0.38 * z);   // stretch towards the limb: reads as a ball
+  float sea = 0.0, a = 0.5; vec2 q = s * 1.7 + vec2(3.7, 8.2); for (int i = 0; i < 4; i++) { sea += a * vnoise2(q); q = q * 2.07 + 11.3; a *= 0.5; }
+  float albedo = mix(0.95, 0.40, smoothstep(0.40, 0.60, sea)) * (0.90 + 0.20 * vnoise2(s * 14.0 + 2.0));
+  albedo += 0.20 * moonCraters(s, 3.2, 7.0) + 0.14 * moonCraters(s, 7.5, 31.0);
+  vec3 L = vec3(dot(sunD, rt), dot(sunD, up), -dot(sunD, m)); L = normalize(L + vec3(0.0, 0.0, 0.85)); float lit = smoothstep(-0.06, 0.30, dot(vec3(p, z), L));
+  vec3 surf = vec3(1.0, 0.97, 0.90) * saturate(albedo) * (0.72 + 0.28 * z) * (0.02 + 0.98 * lit) * intensity * 0.78;
+  return mix(col, surf + col, edge);
+}
 vec3 skyLayers(vec3 d, vec3 col, bool withSun) {
   float day = saturate(f.sunDir.y * 4.0 + 0.3);
   if (withSun && d.y > 0.0) {
@@ -25,7 +49,7 @@ vec3 skyLayers(vec3 d, vec3 col, bool withSun) {
         float r = length(q - (cell + jit)); float rad = 0.10 + 0.16 * hash21(cell.xz + 1.7);
         float tw = 0.75 + 0.25 * sin(f.cloudParams.z * (1.5 + 3.0 * h) + h * 200.0);
         col += smoothstep(rad, 0.0, r) * night * tw * (0.5 + 0.5 * hash21(cell.yz)) * saturate(d.y * 4.0); } }
-    if (f.moonDir.w > 0.0) { float cm = dot(d, normalize(f.moonDir.xyz)); float disk = smoothstep(0.99985, 0.99992, cm); col += vec3(0.85, 0.9, 1.0) * disk * f.moonDir.w * 6.0 * (1.0 - 0.9 * f.cloudParams.x); }
+    if (f.moonDir.w > 0.0) col = mix(moonLayer(d, col, normalize(f.moonDir.xyz), f.sunDir.xyz, f.moonDir.w), col, 0.9 * f.cloudParams.x);   // thick clouds hide it
   }
   float cov = f.cloudParams.x;
   if (cov > 0.01 && d.y > 0.02) {
