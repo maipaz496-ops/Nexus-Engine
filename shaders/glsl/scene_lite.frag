@@ -91,6 +91,18 @@ void main() {
 #ifndef NX_CHAR
   if ((flags & kUnlit) != 0u) { outColor = vec4(base.rgb + emissive, 1.0); if (vUV1.y > 0.0) outColor.rgb = nxInterior(base.rgb, vTangent.xyz, vUV1, rough, vWorldPos, toEye / dist, mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w); return; }   // furnished rooms carry their light
   bool glass = rough < 0.1;
+#ifndef NX_MASKED
+#ifndef NX_TRANSLUCENT
+  if (mr.z <= 0.0) {   // Specular 0 = distant architecture: towers fill the screen, so they get daylight without shadow lookups, no street lamps, a plain mirror of the sky and the fog
+    mediump float NoV = saturate(dot(N, V)), fr = 1.0 - NoV; fr *= fr; fr *= fr; mediump vec3 li = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.5 + 0.5 * N.y) * f.skyZenith.w;
+    for (uint i = 0u; i < min(f.counts.x, 2u); i++) li += lights[i].color.rgb * (saturate(-dot(N, lights[i].directionType.xyz)) * (1.0 / kPI));
+    mediump vec3 col = base.rgb * li + emissive; if (rough < 0.6) col += skyAt(reflect(-V, N)) * ((0.07 + 0.93 * fr) * (1.0 - rough));
+    float dens = f.fogColor.w, fd = dist - f.fogParams.z;
+    if (dens > 0.0 && fd > 0.0) { float k = max(f.fogParams.x, 1e-4), dh = k * (vWorldPos.y - f.cameraPos.y), e0 = exp(-k * (f.cameraPos.y - f.fogParams.y)), fh = abs(dh) > 1e-3 ? e0 * (1.0 - exp(-dh)) / dh : e0;
+      mediump float s = saturate(-dot(V, f.sunDir.xyz)); s *= s; s *= s; s *= s; col = mix(col, f.fogColor.rgb + f.sunColor.rgb * s * 0.15, min(1.0 - exp(-dens * fd * max(fh, 0.0)), f.fogParams.w)); }
+    outColor = vec4(col, 1.0); return; }
+#endif
+#endif
 #else
   const bool glass = false;
 #endif

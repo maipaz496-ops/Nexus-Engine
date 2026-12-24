@@ -31,11 +31,12 @@ public:
   bool shift(int d);                                                       // one gear up or down by hand (switches to manual); false when the motor would go past the red line
   int takeShifts(){ const int n=shifts_; shifts_=0; return n; }            // gear changes since the last call
   float takeImpact(){ const float i=impact_; impact_=0; return i; }        // strongest hit (m/s) since the last call
+  struct Box { float x0,x1,z0,z1,y0,y1; }; std::vector<Box> nearBoxes;     // walls that come and go with the player, like nearPosts
   bool clear(Vec3 at,float r)const;                                        // no solid within r of that point
   using Land=std::function<bool(float x,float z,Vec3& push,float& depth)>; Land land;   // false: that point is off the drivable ground, with the way back
   std::vector<Vec3> nearPosts;                                             // x, radius, z of posts that come and go with the player (second city)
 private:
-  struct Box { float x0,x1,z0,z1,y0,y1; }; struct Post { float x,z,r,y1; };
+  struct Post { float x,z,r,y1; };
   void sub(float dt,const CarInput& in); void collide(); void hit(Vec3 point,Vec3 n,float depth); int cell(float v)const;
   Vec3 p_{},v_{},w_{}; Quat q_{}; float steer_=0, gas_=0, brk_=0, skid_=0, impact_=0, stopT_=0; bool rev_=false, braking_=false; int gear_=1, shifts_=0; float rpm_=900.f, cut_=0, held_=0; bool manual_=false; void gears(float dt,float v,float gas);
   std::vector<Box> boxes_; std::vector<Post> posts_; static constexpr int kN=42; std::vector<uint16_t> grid_[kN*kN];

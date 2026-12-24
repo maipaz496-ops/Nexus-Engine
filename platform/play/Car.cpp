@@ -73,7 +73,7 @@ void Car::update(float dt,bool night){
   if(st_!=Out){ blend_=std::min(1.f,blend_+dt/(st_==In?.95f:.55f)); Camera to=seated_||st_==In?camera(dt):rig.ownCamera(); if(blend_<1.f){ const float k=ease(blend_); Camera c=to; c.position=from_.position+(to.position-from_.position)*k; c.yaw=from_.yaw+wrap(to.yaw-from_.yaw)*k; c.pitch=from_.pitch+(to.pitch-from_.pitch)*k; c.fovY=from_.fovY+(to.fovY-from_.fovY)*k; to=c; } rig.setCamera(&to); last_=to; }
   lamps(night,dt); dash(night); mirrors(); sounds(dt); }
 Camera Car::camera(float dt){
-  Camera c; c.farZ=1200.f; const Quat q=sim_.rotation(); const Vec3 o=sim_.origin(), f=sim_.forward(); const float heading=std::atan2(-f.x,-f.z), v=sim_.speed(), k=cl(std::fabs(v)/41.7f,0,1);
+  Camera c; c.farZ=1800.f; const Quat q=sim_.rotation(); const Vec3 o=sim_.origin(), f=sim_.forward(); const float heading=std::atan2(-f.x,-f.z), v=sim_.speed(), k=cl(std::fabs(v)/41.7f,0,1);
   lookT_=std::max(0.f,lookT_-dt); if(lookT_<=0&&std::fabs(v)>2.f){ const float g=std::exp(-dt*2.2f); lookY_*=g; lookP_*=g; }
   if(cam_==1){ c.position=o+q.rotate(kEye); c.yaw=heading+lookY_-sim_.steerAngle()*.35f; c.pitch=std::asin(cl(f.y,-1,1))-.17f+lookP_; c.fovY=1.30f+.24f*std::max(0.f,1.f-aspect_)+.10f*k; c.nearZ=.04f; camYaw_=heading; return c; }
   const Vec3 vel=sim_.velocity(); float want=heading; if(v>4.f) want=heading+wrap(std::atan2(-vel.x,-vel.z)-heading)*.45f; camYaw_=dt>0?wrap(camYaw_+wrap(want-camYaw_)*(1.f-std::exp(-dt*(2.6f+3.2f*k)))):camYaw_;

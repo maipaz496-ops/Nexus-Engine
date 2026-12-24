@@ -708,6 +708,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     occlusion_.begin(fs.vp,cam.position,vis.occlusionWidth,vis.occlusionHeight,vis.occlusionEdgeMargin);
     bool any=false;
     for(size_t i=0;i<n;i++){ const Drawable& d=drawables_[i]; if(!d.occluder||visible_[i]==2||visible_[i]==0) continue; occlusion_.addOccluder(scene.get(d.entity).world,d.mesh.bounds,d.occluderInset); any=true; }
+    for(const AABB& b:occluderBoxes) if(fr.intersects(b)){ occlusion_.addOccluder(Mat4{},b,1.f); any=true; }
     if(any) for(size_t i=0;i<n;i++){ if(visible_[i]!=1||drawables_[i].occluder) continue; if(occlusion_.isOccluded(worldBounds_[i])) visible_[i]=0; }
     stats_.occluders=occlusion_.stats().occluders; stats_.occlusionTested=occlusion_.stats().tested; stats_.occluded=occlusion_.stats().occluded; }
   for(size_t i=0;i<n;i++) if(visible_[i]==0&&drawables_[i].skin!=kNoSkin&&!drawables_[i].castShadows) stats_.skinCulled++;
@@ -788,7 +789,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
       float d=boxDistance(b,lp); if(d<=fs.lightGpu[gi].positionRange[3]) hits.push_back({d/fs.lightGpu[gi].positionRange[3],(uint8_t)gi}); }
     uint32_t most=maxL; if(s.lite&&hits.size()>1&&drawables_[i].skin==kNoSkin){                      // phones: foliage takes two lamps, and so does what is far away
       const MaterialHandle mh=materials_.alive(drawables_[i].material)?drawables_[i].material:materials_.defaultMaterial(); const bool ground=b.max.y-b.min.y<1.f&&std::max(b.max.x-b.min.x,b.max.z-b.min.z)>20.f;
-      if(ground) most=std::max(most,6u); else if(materials_.blendMode(mh)==BlendMode::Masked||boxDistance(b,cam.position)>70.f) most=std::min(most,2u); }   // a long piece of street has lamps all along it (a missing one shows as a straight edge); each pixel only pays for those in reach
+      if(ground) most=std::max(most,12u); else if(materials_.blendMode(mh)==BlendMode::Masked||boxDistance(b,cam.position)>70.f) most=std::min(most,b.max.y-b.min.y>40.f?1u:2u); else if(b.max.y-b.min.y>40.f) most=1u; }   // (a skyscraper is out of reach but for its feet) a long piece of street has lamps all along it (a missing one shows as a straight edge); each pixel only pays for those in reach
     if(hits.size()>most){ std::partial_sort(hits.begin(),hits.begin()+most,hits.end()); hits.resize(most); }
     fs.lightLists.counts[i]=(uint8_t)hits.size(); for(size_t k=0;k<hits.size();k++) fs.lightLists.ids[(size_t)i*kMaxLightsPerInstance+k]=hits[k].second;
     Vec3 c=(b.min+b.max)*.5f; float best=1e30f;

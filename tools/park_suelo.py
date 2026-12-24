@@ -1,7 +1,7 @@
 # What is underfoot, for the footsteps (exec by gen_park_models.py, last): suelo.bin, one byte per half metre, painted from the very triangles the game draws.
 #   first city 800 x 800, then one 200 x 200 square per corner of the second city (tools/park_ciudad2.py)
 FLOORS = ['cesped', 'asfalto', 'vereda', 'tierra', 'grava', 'madera', 'piso', 'metal', 'arena']                       # same order as nx::editor::ParkAudio::Ground
-UNDER = dict(cesped=0, asphalt=1, paint=1, yellow=1, pavers=2, kerb=2, band=2, tactile=2, concrete=2, white=2, brick=2, soil=3, gravel=4, wood=5, int_wood=5, int_stone=6, lobby=6, manhole=7, metal=7, rail=7, fin=7)
+UNDER = dict(cesped=0, asphalt=1, paint=1, yellow=1, pavers=2, losa=2, kerb=2, band=2, tactile=2, concrete=2, white=2, brick=2, soil=3, gravel=4, wood=5, int_wood=5, int_stone=6, lobby=6, manhole=7, metal=7, rail=7, fin=7)
 def underfoot(img, me, n, x0, z0, top):
     c, s = math.cos(n[3]), math.sin(n[3]); out = []
     for k, q in me.m.items():

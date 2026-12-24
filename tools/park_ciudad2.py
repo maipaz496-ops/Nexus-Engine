@@ -8,10 +8,10 @@
 import mapbox_earcut
 from shapely.geometry import box as sbox, Polygon, Point, MultiPolygon
 from shapely.ops import unary_union
-SIZE['pavers'] = 3.125; SIZE['cesped'] = 6.25; SIZE['concrete'] = SIZE['kerb'] = 2.5          # whole repeats in 100 m: no seam from one corner to the next
+SIZE['pavers'] = SIZE['losa'] = 3.125; SIZE['cesped'] = 6.25; SIZE['concrete'] = SIZE['kerb'] = 2.5          # whole repeats in 100 m: no seam from one corner to the next
 NI, NJ, X0, Z0, C_ = 20, 15, 1200., -550., 100.; AVI, AVJ = {0, 4, 9, 14, 19}, {0, 3, 7, 11, 14}; RI, RJ = 4, 7; PARK = (9, 14, 7, 11)      # avenues; roundabout; park between those avenues
 PLAZA = {(2, 2), (6, 5), (11, 4), (16, 2), (17, 8), (2, 9), (6, 11), (12, 12), (16, 12), (7, 1)}; YB = .14; WALK = 4.6; RC = 4.5
-KM = {**{k: v for k, v in ALLM.items()}, 'cesped': dict(tex='cesped.jpg', base=(.80, .80, .73), rough=.95)}; KM.update({k: v for k, v in ALLM.items() if k in ('asphalt', 'paint', 'yellow', 'manhole', 'pavers', 'tactile', 'kerb', 'soil', 'concrete', 'white', 'metal', 'fin', 'led', 'bark', 'mastil') or k.startswith('hojas_')})
+KM = {'losa': dict(tex='pavers.jpg', normal='pavers_n.jpg', base=(.46, .47, .52), rough=.62), **{k: v for k, v in ALLM.items()}, 'cesped': dict(tex='cesped.jpg', base=(.80, .80, .73), rough=.95)}; KM.update({k: v for k, v in ALLM.items() if k in ('asphalt', 'paint', 'yellow', 'manhole', 'pavers', 'tactile', 'kerb', 'soil', 'concrete', 'white', 'metal', 'fin', 'led', 'bark', 'mastil') or k.startswith('hojas_')})
 cv2.imwrite(f'{T}/cesped.jpg', cv2.resize(cv2.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../assets/textures/terrain/proc_grass_1k.jpg')), (512, 512), interpolation=cv2.INTER_AREA), [1, 90])
 inpark = lambda i, j: PARK[0] <= i < PARK[1] and PARK[2] <= j < PARK[3]                       # block (i, j) lies between lines i, i+1 and j, j+1
 def kind(i, j): return 'W' if not (0 <= i < NI - 1 and 0 <= j < NJ - 1) else 'P' if inpark(i, j) else 'Z' if (i, j) in PLAZA else 'L'
@@ -56,6 +56,7 @@ def corner(sig):
     up = [('cesped', cell)]                                                                     # raised part: lawn, then what each quarter adds, then the pavement along the streets
     for k, (sx, sz) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
         bx = lambda a, b, c, d: sbox(min(sx * a, sx * b), min(sz * c, sz * d), max(sx * a, sx * b), max(sz * c, sz * d))
+        if Q[k] == 'L': up.append(('losa', bx(0, 50, 0, 50)))
         if Q[k] == 'Z': up += [('pavers', bx(47.5, 50, 0, 50)), ('pavers', bx(0, 50, 47.5, 50)), ('kerb', Point(sx * 50, sz * 50).buffer(13, 16).intersection(bx(0, 50, 0, 50))), ('pavers', Point(sx * 50, sz * 50).buffer(12.6, 16).intersection(bx(0, 50, 0, 50)))]
     if Q == ('P',) * 4: up += [('pavers', sbox(-2, -50, 2, 50)), ('pavers', sbox(-50, -2, 50, 2)), ('kerb', Point(0, 0).buffer(9.4, 12)), ('pavers', Point(0, 0).buffer(9, 12)), ('cesped', Point(0, 0).buffer(4, 10))]
     else:
@@ -215,11 +216,12 @@ for k, m in FAR1.items():
         if a in ('paint', 'yellow', 'kerb', 'band', 'soil', 'tactile', 'manhole', 'mastil', 'metal', 'gravel', 'rail', 'led'): continue
         d = me.part(a); b = len(d['p']); [d[c].extend(q[c]) for c in 'pntu']; d['i'] += [b + v for v in q['i']]
 c2['C1_NOLOD'] = me; print('first city from afar', me.tris(), {a: len(q['i']) // 3 for a, q in me.m.items()})
-used2 = {k for m in c2.values() for k in m.m}; glb(f'{O}/ciudad2.glb', {k: ({a: b for a, b in m.items() if a not in ('tex', 'normal', 'emisTex')} if k != 'cesped' else m) for k, m in KM.items() if k in used2}, c2, [(n.replace('_NOLOD', ''), n, (0, 0, 0), 0, 1) for n in c2])
-# ---------------------------------------------------------------- solid parts: raised blocks, merged where no street separates them
 S2 = []; lx = lambda i: cx(i); hw = lambda i, s: 10 if i in s else 5
 def xr(i): return (X0 if i < 0 else lx(i) + hw(i, AVI), X0 + 2000 if i >= NI - 1 else lx(i + 1) - hw(i + 1, AVI))
 def zr(j): return (Z0 if j < 0 else cz(j) + hw(j, AVJ), Z0 + 1500 if j >= NJ - 1 else cz(j + 1) - hw(j + 1, AVJ))
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'park_cyber.py')).read()); LOTS = lots(); KM.update(CM2); OWN2 = {'cesped', 'losa', *CM2}
+used2 = {k for m in c2.values() for k in m.m}; glb(f'{O}/ciudad2.glb', {k: ({a: b for a, b in m.items() if a not in ('tex', 'normal', 'emisTex')} if k not in OWN2 else m) for k, m in KM.items() if k in used2}, c2, [(n.replace('_NOLOD', ''), n, (0, 0, 0), 0, 1) for n in c2])
+# ---------------------------------------------------------------- solid parts: raised blocks, merged where no street separates them
 rx, rz = cx(RI), cz(RJ)
 def arc(b):
     """a block with its corner cut by the roundabout"""
@@ -236,5 +238,5 @@ xw, xe, zn, zs_ = lx(0) - 10, lx(NI - 1) + 10, cz(0) - 10, cz(NJ - 1) + 10; S2 +
 ed = np.linspace(-15, 15, 9); S2 += [(rx + a, rx + b, rz - w_, rz + w_) for a, b in zip(ed, ed[1:]) for w_ in (math.sqrt(max(.1, 225 - ((a + b) / 2) ** 2)),)]
 bs = [[round(float(v), 2) for v in (x, byl(x), byl(x + 20))] for x in st_[:-1]]
 rd = lambda q: [round(float(v), 3) for v in q]; SPN = ['Platano', 'Fresno', 'Jacaranda']
-with open(f'{O}/ciudad2.json', 'w') as f: json.dump(dict(x0=X0, z0=Z0, cell=C_, ni=NI, nj=NJ, cells=CELL, corners=[dict(trees=[[SPN.index(sp), *rd(p)] for p, sp in m['trees']], lamps=[rd(l) for l in m['lamps']]) for m in made], solids=[rd(b) for b in S2], top=YB, bridge=dict(x0=BX0, x1=BX1, step=20, spans=bs, lamps=[rd(l) for l in BL], towers=TOW)), f)
-print('ciudad2:', len(sigs), 'corners', sum(len(made[c]['trees']) for c in CELL), 'trees', sum(len(made[c]['lamps']) for c in CELL), 'lamps', len(S2), 'solids', 'far tris', sum(m['far'].tris() for m in made) // len(made), 'near', sum(q.tris() for m in made for q in m['near']) // len(made), 'horizon', sum(c2[f'S{k}_NOLOD'].tris() for k in range(12)))
+with open(f'{O}/ciudad2.json', 'w') as f: json.dump(dict(x0=X0, z0=Z0, cell=C_, ni=NI, nj=NJ, cells=CELL, corners=[dict(trees=[[SPN.index(sp), *rd(p)] for p, sp in m['trees']], lamps=[rd(l) for l in m['lamps']]) for m in made], solids=[rd(b) for b in S2], top=YB, kinds=[dict(solids=[rd(q) for q in e['solids']], occ=[rd(q) for q in e['occ']], luz=[rd(q) for q in e['luz']], top=e['top']) for e in EK], lots=LOTS, bridge=dict(x0=BX0, x1=BX1, step=20, spans=bs, lamps=[rd(l) for l in BL], towers=TOW)), f)
+print('lots', len(LOTS), 'mega', sum(q[0] < NM for q in LOTS), 'tall', sum(NM <= q[0] < NM + NT for q in LOTS)); print('ciudad2:', len(sigs), 'corners', sum(len(made[c]['trees']) for c in CELL), 'trees', sum(len(made[c]['lamps']) for c in CELL), 'lamps', len(S2), 'solids', 'far tris', sum(m['far'].tris() for m in made) // len(made), 'near', sum(q.tris() for m in made for q in m['near']) // len(made), 'horizon', sum(c2[f'S{k}_NOLOD'].tris() for k in range(12)))

@@ -102,7 +102,7 @@ void PlayerRig::update(float dt){
   else { wt.rotation=yaw; wt.position.y+=footOff_; } w_->setWorldTransform(id_,wt);   // physics wrote the feet position this frame; the model origin sits footOff_ above it   // model +Z -> heading
 }
 Camera PlayerRig::ownCamera()const{
-  Camera c; c.fovY=(pc_.fovYDeg*kPi/180.f); c.nearZ=.1f; c.farZ=1200.f; c.yaw=camYaw_; c.pitch=camPitch_;
+  Camera c; c.fovY=(pc_.fovYDeg*kPi/180.f); c.nearZ=.1f; c.farZ=1800.f; c.yaw=camYaw_; c.pitch=camPitch_;
   if(!cc_){ return c; }
   const Vec3 feet=cc_->position();
   if(mode_==PlayerCameraMode::First){ c.position=feet+Vec3{0,height_*.92f,0}+headingDir(heading_)*(radius_*.6f); return c; }

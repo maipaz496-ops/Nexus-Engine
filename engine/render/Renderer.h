@@ -83,6 +83,7 @@ public:
   uint32_t createLodOverride(const LodOverride& o);
   void setLodOverride(uint32_t id,const LodOverride& o);
   void releaseLodOverride(uint32_t id);
+  std::vector<AABB> occluderBoxes;                  // solid boxes in world space that hide what is behind them (VisibilitySettings::occlusion), besides the drawables marked as occluders
   size_t drawableCount()const{ return drawables_.size(); }
   size_t removeDeadDrawables(const Scene& scene);   // drops drawables whose entity was destroyed; returns count
   size_t removeDrawablesFor(Entity e);              // drops every drawable attached to exactly this entity
