@@ -29,7 +29,7 @@ public:
   PlayerCameraMode mode()const{ return mode_; }
   PlayerCameraMode cycleMode();                        // third -> first -> second -> third
   void update(float dt);                               // once per frame AFTER the physics update: facing, visibility, camera angles
-  Camera camera()const;
+  Camera camera()const{ return camOn_?cam_:ownCamera(); }
   // read-outs for the HUD / tests
   bool grounded()const{ return cc_&&cc_->grounded(); }
   Vec3 feet()const{ return cc_?cc_->position():Vec3{}; }
@@ -40,6 +40,11 @@ public:
   void teleport(const Vec3& feet){ if(cc_) cc_->teleport(feet); }
   void setHold(bool h){ hold_=h; }                     // frozen in place (no gravity, no input) while the scenery is still loading
   bool held()const{ return hold_; }
+  // Riding (a car): the character stops walking, its object follows `seat` rigidly and the physics capsule goes along. rideEnd puts it back on its feet.
+  void ride(const Transform& seat,bool visible){ riding_=true; seat_=seat; seatVisible_=visible; mx_=my_=0; jumpReq_=false; wish_={}; pace_=turn_=0.f; }
+  void rideEnd(const Vec3& feet,float heading); bool riding()const{ return riding_; } void face(float heading){ heading_=heading; }
+  void setCamera(const Camera* c){ camOn_=c!=nullptr; if(c) cam_=*c; }     // replaces the rig's own camera (null: back to it)
+  Camera ownCamera()const; float cameraYaw()const{ return camYaw_; } void setCameraYaw(float y,float pitch){ camYaw_=y; camPitch_=pitch; }
   void setSprintLock(bool l){ sprintLock_=l; }           // out of stamina: no running (walk speed only)
   float sprintThreshold()const{ return speedScale_*(pc_.sprintSpeed>pc_.runSpeed?.5f*(pc_.runSpeed+pc_.sprintSpeed):.85f*pc_.runSpeed); }   // m/s above which the player counts as sprinting
   void setSpeedScale(float s){ speedScale_=s; }          // HUD rules: hunger / focus change the walk + run speed
@@ -49,6 +54,7 @@ private:
   void step(float fixedDt); void updateSwim();
   float speedFor(float magnitude)const; void updateSmooth(float dt,float mag,Vec3 dir);
   World* w_=nullptr; phys::ScenePhysics* sp_=nullptr; phys::CharacterController* cc_=nullptr; ObjectId id_=0; int preStep_=0; float speedScale_=1.f; bool sprintLock_=false;
+  bool riding_=false, seatVisible_=true, camOn_=false; Transform seat_{}; Camera cam_{};
   float footOff_=0;                                    // height of the object's origin above the model's lowest point (autoFit): the capsule's feet are the MODEL bottom
   PlayerC pc_; PlayerCameraMode mode_=PlayerCameraMode::Third; float height_=1.8f, radius_=.3f;
   float mx_=0, my_=0, heading_=0, camYaw_=0, camPitch_=-.3f, camOffset_=0, distance_=4.f; const water::WaterSystem* water_=nullptr; bool swimming_=false; float swimTilt_=0.f, surfaceY_=0.f; bool jumpReq_=false, hold_=false; Vec3 wish_{}; float pace_=0.f, turn_=0.f, fullStick_=0.f; Vec3 start_{};   // start_: where Play began (void failsafe returns here)

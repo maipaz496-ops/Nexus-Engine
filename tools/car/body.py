@@ -1,0 +1,11 @@
+import numpy as np,bpy,sys,time;from skimage.measure import marching_cubes;from field import *
+h=.0115;xs=np.arange(-2.45,2.46,h);ys=np.arange(-.0345,1.12,h);zs=np.arange(.10,1.30,h)
+V=np.empty((len(xs),len(ys),len(zs)),'f4')
+Y,Z=np.meshgrid(ys,zs,indexing='ij')
+for i,x in enumerate(xs):V[i]=F(np.full_like(Y,x),np.maximum(Y,-1),Z)
+v,f,_,_=marching_cubes(V,0,spacing=(h,h,h));v+=[xs[0],ys[0],zs[0]];v=snap(F,v,3);print(len(f))
+np.savez('hi.npz',v=v,f=f)
+for q in list(bpy.data.objects):bpy.data.objects.remove(q)
+me=bpy.data.meshes.new('b');me.from_pydata(v.tolist(),[],f.tolist());o=bpy.data.objects.new('b',me);bpy.context.scene.collection.objects.link(o);me.shade_smooth()
+n=grad(F,v);n/=np.linalg.norm(n,axis=1,keepdims=True)+1e-12;c=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]);print('out',np.mean((c*n[f[:,0]]).sum(1)>0))
+bpy.ops.wm.save_as_mainfile(filepath='/home/claude/auto/m/hi.blend')

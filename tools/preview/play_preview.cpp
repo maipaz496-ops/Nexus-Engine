@@ -1,6 +1,6 @@
 // Headless preview of the phone build: runs PlayHost on the Vulkan backend (software device on CI) and writes PPM screenshots.
 // usage: play_preview <spv manifest> <assets dir> <work dir> <out prefix> [WxH] [low|medium]
-// Script on stdin, one command per line:  run <frames> | move x y | look dx dy | jump | camera | zoom f | hour h | tp x y z | shot name | rec name shots every (a sequence: name_00.ppm, one picture each `every` frames) | wav name (raw 48 kHz stereo floats since the last one)
+// Script on stdin, one command per line:  run <frames> | move x y | look dx dy | jump | camera | zoom f | hour h | tp x y z | drive steer gas brake hand | action (car in/out) | lights | car x z yaw | carinfo | shot name | rec name shots every (a sequence: name_00.ppm, one picture each `every` frames) | wav name (raw 48 kHz stereo floats since the last one)
 #include "platform/play/PlayHost.h"
 #include "rhi/vulkan/VulkanDevice.h"
 #include <cstdio>
@@ -23,6 +23,8 @@ int main(int argc,char** argv){
       else if(c=="wav"){ std::string name; in>>name; std::ofstream o(std::string(argv[4])+name+".f32",std::ios::binary); o.write((const char*)pcm.data(),(std::streamsize)(pcm.size()*4)); std::printf("%s: %.1f s | %s\n",name.c_str(),(double)pcm.size()/96000.0,host.audioReport().c_str()); pcm.clear(); }
       else if(c=="move"){ in>>x>>y; host.move(x,y); } else if(c=="look"){ in>>x>>y; host.look(x,y); } else if(c=="jump") host.jump(); else if(c=="camera") host.cycleCamera(); else if(c=="zoom"){ in>>x; host.zoom(x); }
       else if(c=="hour"){ in>>x; host.setTimeOfDay(x); } else if(c=="tp"){ in>>x>>y>>z; host.teleport(x,y,z); }
+      else if(c=="drive"){ int h=0; in>>x>>y>>z>>h; host.drive(x,y,z,h!=0); } else if(c=="action") host.carAction(); else if(c=="lights") host.carLights(); else if(c=="car"){ in>>x>>y>>z; host.placeCar(x,y,z); }
+      else if(c=="carinfo"){ const auto s=host.car(); std::printf("car: near %d driving %d %.1f km/h %c lights %d\n",(int)s.near,(int)s.driving,s.kmh,s.gear,(int)s.lights); }
       else if(c=="gfx"){ nx::play::GraphicsOptions o; int q=1,sh=1; in>>q>>sh>>o.sharpness; o.detail=(nx::play::Detail)q; o.shadows=sh!=0; host.setGraphics(o); }
       else if(c=="prof"){   // prof N: runs N frames and prints main-thread CPU ms per frame and zone
         in>>n; auto& P=nx::Profiler::instance(); P.setCpuClock(true); P.setEnabled(true); P.reset(); std::map<std::string,double> sum; double all=0; for(int k=0;k<n;k++){ const uint64_t t=nx::cpuClockNs(); host.frame(1.f/30.f); all+=(double)(nx::cpuClockNs()-t)*1e-6; P.endFrame(); for(auto& z:P.lastFrame()) sum[z.name]+=z.ms; }

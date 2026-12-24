@@ -30,7 +30,8 @@ bool PlayerRig::start(World& w,phys::ScenePhysics& sp,std::string* err){
   preStep_=sp.addPreStep([this](float fixed){ step(fixed); });
   return true;
 }
-void PlayerRig::stop(){ if(sp_&&preStep_){ sp_->removePreStep(preStep_); } preStep_=0; cc_=nullptr; sp_=nullptr; w_=nullptr; id_=0; }
+void PlayerRig::rideEnd(const Vec3& feet,float heading){ if(!riding_) return; riding_=false; heading_=heading; if(cc_){ cc_->teleport(feet); cc_->setVerticalVelocity(0.f); } if(w_&&id_) if(Object* o=w_->find(id_)){ o->visible=true; w_->touch(); } }
+void PlayerRig::stop(){ riding_=false; camOn_=false; if(sp_&&preStep_){ sp_->removePreStep(preStep_); } preStep_=0; cc_=nullptr; sp_=nullptr; w_=nullptr; id_=0; }
 void PlayerRig::setMove(float x,float y){ if(!std::isfinite(x)||!std::isfinite(y)){ x=y=0; } float l=std::sqrt(x*x+y*y); if(l>1.f){ x/=l; y/=l; } mx_=x; my_=y; }
 void PlayerRig::look(float dx,float dy){
   if(!cc_||!std::isfinite(dx)||!std::isfinite(dy)) return;
@@ -59,6 +60,7 @@ float PlayerRig::speedNow()const{ if(!cc_||!sp_||sp_->fixedDt()<=0.f) return 0.f
 void PlayerRig::step(float fixed){
   if(!cc_) return;
   if(hold_){ cc_->teleport(start_); return; }
+  if(riding_){ cc_->move({},fixed); cc_->teleport(seat_.position); cc_->setVerticalVelocity(0.f); return; }
   if(cc_->position().y<start_.y-80.f){ nx::logWarn("player","fell out of the world (nothing to stand on below the start): back to the start point"); cc_->teleport(start_); wish_={}; return; }   // void failsafe
   updateSwim();
   Vec3 wish=wish_;
@@ -77,6 +79,7 @@ void PlayerRig::updateSwim(){
   if(now!=swimming_){ swimming_=now; cc_->setSwimming(now); if(now) cc_->setVerticalVelocity(std::max(-1.5f,cc_->state().velocity.y*.3f)); else cc_->setVerticalVelocity(0.f); } }
 void PlayerRig::update(float dt){
   if(!cc_||!w_) return;
+  if(riding_){ if(Object* o=w_->find(id_)) if(o->visible!=seatVisible_){ o->visible=seatVisible_; w_->touch(); } Transform t=w_->worldTransform(id_); t.position=seat_.position; t.rotation=seat_.rotation; w_->setWorldTransform(id_,t); return; }
   const float mag=std::min(1.f,std::sqrt(mx_*mx_+my_*my_)); const bool moving=mag>.05f;
   wish_={};
   if(mode_==PlayerCameraMode::Second){                 // tank controls: stick X turns, stick Y walks forward (towards the camera)
@@ -98,7 +101,7 @@ void PlayerRig::update(float dt){
   if(swimTilt_>.01f){ const Vec3 feet=wt.position; const Quat q=yaw*Quat::fromAxisAngle({1,0,0},swimTilt_); wt.rotation=q; wt.position=feet+Vec3{0,height_*.5f,0}+q.rotate({0,footOff_-height_*.5f,0}); }
   else { wt.rotation=yaw; wt.position.y+=footOff_; } w_->setWorldTransform(id_,wt);   // physics wrote the feet position this frame; the model origin sits footOff_ above it   // model +Z -> heading
 }
-Camera PlayerRig::camera()const{
+Camera PlayerRig::ownCamera()const{
   Camera c; c.fovY=(pc_.fovYDeg*kPi/180.f); c.nearZ=.1f; c.farZ=1200.f; c.yaw=camYaw_; c.pitch=camPitch_;
   if(!cc_){ return c; }
   const Vec3 feet=cc_->position();

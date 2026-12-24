@@ -11,6 +11,8 @@ enum class Quality:uint8_t { Low, Medium };
 // In-game graphics options. Smooth: fewer pixels; Balanced: resolution follows the GPU; Sharp: always native; Full: complete shading (reflections, bloom), slow on small GPUs.
 enum class Detail:uint8_t { Smooth, Balanced, Sharp, Full };
 struct GraphicsOptions { Detail detail=Detail::Balanced; bool shadows=true; float sharpness=.7f; };
+// The electric car. near: its driver can get in; gear: 'P', 'D' or 'R'.
+struct CarState { bool near=false, driving=false, lights=false, inside=false, braking=false; float kmh=0; char gear='P'; };
 struct HostDesc { std::string assetsRoot, projectDir; uint32_t width=720,height=1600; uint64_t deviceMemory=0; Quality quality=Quality::Low; bool backgroundLoading=true, fixedResolution=false; };
 class PlayHost {
 public:
@@ -19,6 +21,8 @@ public:
   void resize(uint32_t width,uint32_t height);
   void frame(float dt);
   void move(float x,float y); void look(float dx,float dy); void zoom(float factor); void jump(); void cycleCamera();
+  void drive(float steer,float gas,float brake,bool handbrake); void carAction(); void carLights(); CarState car()const;   // carAction: get in / out; steer: right positive
+  void placeCar(float x,float z,float yawDeg);     // preview tool
   void setGraphics(const GraphicsOptions& o);      // any time between frames; keeps sky, fog, water and memory state
   void setTimeOfDay(float hours); float timeOfDay()const; void teleport(float x,float y,float z);   // teleport: preview tool
   bool swimming()const; float feetY()const; float feetX()const; float feetZ()const;

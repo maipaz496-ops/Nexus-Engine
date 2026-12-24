@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.view.MotionEvent;
+import android.graphics.RectF;
 import android.view.View;
 
 /** Joystick a la izquierda (aparece donde apoyás), arrastrar a la derecha gira la cámara, dos dedos a la derecha acercan o alejan. */
@@ -18,12 +19,32 @@ final class Controls extends View {
     boolean showInfo = true;
     float lookSpeed = 1, stickScale = 1;                   // ajustes del panel
     Runnable onSettings;
+    // ---- auto ----
+    private static final int TEAL = 0xFF4FE0C0, ROSE = 0xFFFF7FA8;
+    private final float[] car = new float[7];
+    private final RectF box = new RectF();
+    private boolean near, driving;
+    private int wheel = -1, gas = -1, brake = -1, hand = -1;
+    private float wx, steer, shown;                        // dónde apoyó el dedo, giro -1..1, km/h que muestra la aguja
     private final Path hex = new Path(), letter = new Path();
 
     Controls(Context c) { super(c); dp = getResources().getDisplayMetrics().density; paint.setTextAlign(Paint.Align.CENTER); }
 
     void setInfo(String s) { if (!s.equals(info)) { info = s; invalidate(); } }
-    void reset() { stick = look = look2 = -1; Native_move(0, 0); invalidate(); }
+    void reset() { stick = look = look2 = wheel = gas = brake = hand = -1; steer = 0; Native_move(0, 0); send(); invalidate(); }
+    void start() { removeCallbacks(tick); post(tick); }
+    /** Pregunta al motor si está cerca del auto o manejando; mientras maneja redibuja el velocímetro. */
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            Native.car(car);
+            boolean n = car[0] > 0, d = car[1] > 0;
+            if (d != driving) { driving = d; near = n; reset(); }
+            if (n != near) { near = n; invalidate(); }
+            if (driving) { shown += (car[2] - shown) * .35f; if (Math.abs(car[2] - shown) < .3f) shown = car[2]; invalidate(); } else shown = 0;
+            postDelayed(this, driving ? 33 : 120);
+        }
+    };
+    private void send() { try { Native.drive(steer, gas >= 0 ? 1 : 0, brake >= 0 ? 1 : 0, hand >= 0); } catch (UnsatisfiedLinkError e) { /* todavía no cargó */ } }
     private static void Native_move(float x, float y) { try { Native.move(x, y); } catch (UnsatisfiedLinkError e) { /* todavía no cargó */ } }
 
     private float bx(int i) { return i == 0 ? getWidth() - 72 * dp : getWidth() - 44 * dp; }
@@ -31,13 +52,60 @@ final class Controls extends View {
     private float br(int i) { return (i == 0 ? 42 : 28) * dp; }
     private int button(float x, float y) { for (int i = 0; i < label.length; i++) if (Math.hypot(x - bx(i), y - by(i)) < br(i) + 8 * dp) return i; return -1; }
 
+    // Lugares del modo auto. Sirven parado o acostado: todo se mide desde los bordes de abajo.
+    private boolean wide() { return getWidth() > getHeight(); }
+    private float wheelX() { return 92 * dp; }
+    private float wheelY() { return getHeight() - 112 * dp; }
+    private RectF pedal(boolean g) { float r = getWidth() - (g ? 18 : 92) * dp, b = getHeight() - 34 * dp; box.set(r - 62 * dp, b - (g ? 138 : 104) * dp, r, b); return box; }
+    private float sideX(int i) { return i == 0 ? getWidth() - 123 * dp : wide() ? getWidth() - (44 + 64 * i) * dp : getWidth() - 44 * dp; }   // 0 derrape, 1 cámara, 2 luces, 3 bajar
+    private float sideY(int i) { return i == 0 ? getHeight() - 172 * dp : wide() ? 70 * dp : 140 * dp + (i - 1) * 64 * dp; }
+    private float gaugeX() { return getWidth() / 2f; }
+    private float gaugeY() { return wide() ? getHeight() - 78 * dp : 176 * dp; }
+
+    private boolean carTouch(MotionEvent e, int i, int id) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
+            float x = e.getX(i), y = e.getY(i), s = 26 * dp;
+            if (Math.hypot(x - bx(1), y - by(1)) < br(1) + 8 * dp) { if (onSettings != null) onSettings.run(); }
+            else if (Math.hypot(x - sideX(0), y - sideY(0)) < s + 6 * dp && hand < 0) hand = id;
+            else if (Math.hypot(x - sideX(1), y - sideY(1)) < s + 6 * dp) Native.camera();
+            else if (Math.hypot(x - sideX(2), y - sideY(2)) < s + 6 * dp) Native.lamps();
+            else if (Math.hypot(x - sideX(3), y - sideY(3)) < s + 6 * dp) Native.action();
+            else if (grown(pedal(true), x, y) && gas < 0) gas = id;
+            else if (grown(pedal(false), x, y) && brake < 0) brake = id;
+            else if (x < getWidth() * .5f && y > getHeight() - 230 * dp && wheel < 0) { wheel = id; wx = x; }
+            else if (look < 0) { look = id; lx = x; ly = y; }
+            else if (look2 < 0) { look2 = id; spread = 0; }
+        } else if (a == MotionEvent.ACTION_MOVE) {
+            int w = wheel < 0 ? -1 : e.findPointerIndex(wheel), l = look < 0 ? -1 : e.findPointerIndex(look), m = look2 < 0 ? -1 : e.findPointerIndex(look2);
+            if (w >= 0) { float v = (e.getX(w) - wx) / (64 * dp * stickScale); v = Math.max(-1, Math.min(1, v)); steer = Math.signum(v) * (float) Math.pow(Math.abs(v), 1.35); }
+            // el dedo del acelerador puede deslizarse al freno y volver, sin levantarlo
+            if (gas >= 0 && brake < 0) { int k = e.findPointerIndex(gas); if (k >= 0 && pedal(false).contains(e.getX(k), e.getY(k))) { brake = gas; gas = -1; } }
+            else if (brake >= 0 && gas < 0) { int k = e.findPointerIndex(brake); if (k >= 0 && pedal(true).contains(e.getX(k), e.getY(k))) { gas = brake; brake = -1; } }
+            if (l >= 0 && m >= 0) { float d = (float) Math.hypot(e.getX(l) - e.getX(m), e.getY(l) - e.getY(m)); if (spread > 0 && d > 0) Native.zoom(d / spread); spread = d; lx = e.getX(l); ly = e.getY(l); }
+            else if (l >= 0) { Native.look((e.getX(l) - lx) / dp * lookSpeed, (e.getY(l) - ly) / dp * lookSpeed); lx = e.getX(l); ly = e.getY(l); }
+        } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) { reset(); return true; }
+        else if (a == MotionEvent.ACTION_POINTER_UP) {
+            if (id == wheel) { wheel = -1; steer = 0; }
+            if (id == gas) gas = -1;
+            if (id == brake) brake = -1;
+            if (id == hand) hand = -1;
+            if (id == look || id == look2) { int keep = id == look ? look2 : look; look = keep; look2 = -1; int k = keep < 0 ? -1 : e.findPointerIndex(keep); if (k >= 0) { lx = e.getX(k); ly = e.getY(k); } }
+        }
+        send(); invalidate();
+        return true;
+    }
+    private boolean grown(RectF r, float x, float y) { float m = 6 * dp; return x > r.left - m && x < r.right + m && y > r.top - m && y < r.bottom + 30 * dp; }
+
     @Override public boolean onTouchEvent(MotionEvent e) {
         int i = e.getActionIndex(), id = e.getPointerId(i);
+        if (driving) return carTouch(e, i, id);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: {
                 float x = e.getX(i), y = e.getY(i);
                 int b = button(x, y);
-                if (b == 0) Native.jump(); else if (b == 1) { if (onSettings != null) onSettings.run(); } else if (b == 2) Native.camera();
+                if (near && Math.hypot(x - bx(0), y - (by(0) - 104 * dp)) < 50 * dp) Native.action();
+                else if (b == 0) Native.jump(); else if (b == 1) { if (onSettings != null) onSettings.run(); } else if (b == 2) Native.camera();
                 else if (x < getWidth() * .45f && stick < 0) { stick = id; sx = kx = x; sy = ky = y; }
                 else if (look < 0) { look = id; lx = x; ly = y; }
                 else if (look2 < 0) { look2 = id; spread = 0; }
@@ -85,7 +153,57 @@ final class Controls extends View {
         paint.setStyle(Paint.Style.FILL);
     }
 
+    private void circle(Canvas c, float x, float y, float r, String s, float size, int bg, int fg) {
+        paint.setStyle(Paint.Style.FILL); paint.setTextAlign(Paint.Align.CENTER);
+        paint.setColor(bg); c.drawCircle(x, y, r, paint);
+        paint.setColor(fg); paint.setTextSize(size * dp); c.drawText(s, x, y + size * .36f * dp, paint);
+    }
+
+    private void drawPedal(Canvas c, boolean g, boolean on) {
+        RectF r = pedal(g);
+        paint.setStyle(Paint.Style.FILL); paint.setColor(on ? (g ? 0xCC2BB89A : 0xCCD8455F) : 0x73000000); c.drawRoundRect(r, 14 * dp, 14 * dp, paint);
+        paint.setColor(on ? 0x66FFFFFF : 0x33FFFFFF);
+        for (int k = 0; k < (g ? 5 : 3); k++) { float y = r.top + (g ? 20 : 22) * dp + k * (g ? 17 : 17) * dp; c.drawRoundRect(r.left + 13 * dp, y, r.right - 13 * dp, y + 6 * dp, 3 * dp, 3 * dp, paint); }
+        paint.setColor(0xFFFFFFFF); paint.setTextAlign(Paint.Align.CENTER); paint.setTextSize(12 * dp); c.drawText(g ? "Acelerar" : car[3] == 1 ? "Atrás" : "Freno", r.centerX(), r.bottom - 12 * dp, paint);
+    }
+
+    private void drawCar(Canvas c) {
+        // volante
+        float x = wheelX(), y = wheelY(), r = 62 * dp;
+        c.save(); c.rotate(steer * 100, x, y);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setColor(0x59000000); paint.setStrokeWidth(17 * dp); c.drawCircle(x, y, r, paint);
+        paint.setColor(wheel >= 0 ? 0xF2FFFFFF : 0xB3FFFFFF); paint.setStrokeWidth(9 * dp); c.drawCircle(x, y, r, paint);
+        paint.setStrokeWidth(8 * dp); c.drawLine(x - r, y, x - 18 * dp, y, paint); c.drawLine(x + 18 * dp, y, x + r, y, paint); c.drawLine(x, y + 16 * dp, x, y + r, paint);
+        paint.setStyle(Paint.Style.FILL); paint.setColor(0xE6102226); c.drawCircle(x, y, 20 * dp, paint);
+        paint.setColor(TEAL); paint.setTextAlign(Paint.Align.CENTER); paint.setTextSize(20 * dp); c.drawText("N", x, y + 7 * dp, paint);
+        paint.setColor(ROSE); c.drawCircle(x, y - r, 4 * dp, paint);
+        c.restore();
+        drawPedal(c, false, brake >= 0); drawPedal(c, true, gas >= 0);
+        circle(c, sideX(0), sideY(0), 26 * dp, "Derrape", 10.5f, hand >= 0 ? 0xE6FF7FA8 : 0x73000000, 0xFFFFFFFF);
+        circle(c, sideX(1), sideY(1), 26 * dp, "Cámara", 10.5f, 0x73000000, 0xFFFFFFFF);
+        circle(c, sideX(2), sideY(2), 26 * dp, "Luces", 11, car[4] > 0 ? 0xE64FE0C0 : 0x73000000, car[4] > 0 ? 0xFF0B1A1C : 0xFFFFFFFF);
+        circle(c, sideX(3), sideY(3), 26 * dp, "Bajar", 11, 0x73000000, 0xFFFFFFFF);
+        icon(c);
+        // velocímetro: arco de 0 a 150 y número grande
+        x = gaugeX(); y = gaugeY(); r = 58 * dp;
+        paint.setStyle(Paint.Style.FILL); paint.setColor(0x8C06090C); c.drawCircle(x, y, r + 12 * dp, paint);
+        box.set(x - r, y - r, x + r, y + r);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeCap(Paint.Cap.BUTT); paint.setStrokeWidth(8 * dp);
+        paint.setColor(0x33FFFFFF); c.drawArc(box, 140, 260, false, paint);
+        float f = Math.min(1, shown / 150f);
+        paint.setColor(f > .8f ? ROSE : TEAL); c.drawArc(box, 140, 260 * f, false, paint);
+        paint.setStrokeWidth(2 * dp); paint.setColor(0xB3FFFFFF);
+        for (int k = 0; k <= 5; k++) { double a = Math.toRadians(140 + 52 * k); float u = (float) Math.cos(a), v = (float) Math.sin(a); c.drawLine(x + u * (r - 12 * dp), y + v * (r - 12 * dp), x + u * (r - 6 * dp), y + v * (r - 6 * dp), paint); }
+        paint.setStyle(Paint.Style.FILL); paint.setTextAlign(Paint.Align.CENTER);
+        paint.setColor(0xFFFFFFFF); paint.setTextSize(38 * dp); paint.setFakeBoldText(true); c.drawText(String.valueOf(Math.round(shown)), x, y + 9 * dp, paint); paint.setFakeBoldText(false);
+        paint.setColor(0xB3FFFFFF); paint.setTextSize(11 * dp); c.drawText("km/h", x, y + 25 * dp, paint);
+        String[] g = {"P", "R", "D"};
+        for (int k = 0; k < 3; k++) { paint.setColor(car[3] == k ? TEAL : 0x66FFFFFF); paint.setTextSize((car[3] == k ? 17 : 13) * dp); c.drawText(g[k], x + (k - 1) * 20 * dp, y + 49 * dp, paint); }
+    }
+
     @Override protected void onDraw(Canvas c) {
+        if (driving) { drawCar(c); drawInfo(c); return; }
         float cx = stick >= 0 ? sx : 96 * dp, cy = stick >= 0 ? sy : getHeight() - 120 * dp;
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x33FFFFFF); c.drawCircle(cx, cy, 56 * dp * stickScale, paint);
@@ -97,6 +215,12 @@ final class Controls extends View {
             paint.setColor(0xFFFFFFFF); if (i > 0) paint.setTextSize(11 * dp);
             c.drawText(label[i], bx(i), by(i) + 4 * dp, paint);
         }
+        if (near) { circle(c, bx(0), by(0) - 104 * dp, 42 * dp, "Subir", 15, 0xE64FE0C0, 0xFF0B1A1C); }
+        drawInfo(c);
+    }
+
+    private void drawInfo(Canvas c) {
+        paint.setStyle(Paint.Style.FILL);
         if (showInfo && !info.isEmpty()) {
             paint.setTextAlign(Paint.Align.LEFT); paint.setTextSize(11 * dp); float y = 42 * dp;
             float room = getWidth() - 110 * dp;           // sin meterse debajo de los botones de la derecha

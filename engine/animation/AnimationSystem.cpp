@@ -42,7 +42,7 @@ AnimationSystem::Entry* AnimationSystem::ensureEntry(ObjectId id,Object& o){
     if(sp.cpu&&sp.mesh>=0&&sp.mesh<(int)asset->data.meshes.size()) p.cpuVerts.resize(asset->data.meshes[(size_t)sp.mesh].primitives.size());
     e.parts.push_back(std::move(p)); }
   auto r=entries_.emplace(id,std::move(e)); Entry& en=r.first->second; Entry* ep=&en;
-  if(en.spring||en.face||(o.animator&&!o.animator->controller.empty())) en.an->postProcess=[ep](Pose& p){ if(ep->loco) ep->loco->post(p); if(ep->spring) ep->spring->update(p,ep->root,ep->postDt); if(ep->face) ep->face->update(p,ep->root,ep->postDt); };   // map nodes do not move
+  if(en.spring||en.face||(o.animator&&!o.animator->controller.empty())) en.an->postProcess=[ep,this](Pose& p){ if(poseFor==ep->id&&poseOverride){ BoneXform still=ep->root; still.t={}; poseOverride(p,*ep->rig->rig.skeleton,ep->postDt); if(ep->spring) ep->spring->update(p,still,ep->postDt); if(ep->face) ep->face->update(p,still,ep->postDt); return; } if(ep->loco) ep->loco->post(p); if(ep->spring) ep->spring->update(p,ep->root,ep->postDt); if(ep->face) ep->face->update(p,ep->root,ep->postDt); };   // map nodes do not move
   if(o.animator) applyComponent(en,*o.animator,o); return &en; }
 
 void AnimationSystem::applyComponent(Entry& e,const AnimatorC& c,const Object&){

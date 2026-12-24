@@ -105,7 +105,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 String s = Native.status();
                 if (s.startsWith("error")) { fail(s.substring(6).trim()); return; }
                 if (s.startsWith("ok")) {
-                    if (message.getVisibility() == View.VISIBLE) { message.setVisibility(View.GONE); controls.setVisibility(View.VISIBLE); }
+                    if (message.getVisibility() == View.VISIBLE) { message.setVisibility(View.GONE); controls.setVisibility(View.VISIBLE); controls.start(); }
                     controls.setInfo(s.substring(2).trim());
                 } else message.setText("Nexus Park\n\nCargando el parque…");
             }

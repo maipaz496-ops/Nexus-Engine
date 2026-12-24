@@ -123,6 +123,12 @@ bool Editor::buildNexusPark(std::string* err){
       for(size_t i=0;i<L["trunks"].size();i++){ const Json& s=L["trunks"].items()[i]; const float q=(float)s.items()[2].asNumber()*1.6f; char nm[24]; std::snprintf(nm,sizeof nm,"Arbol %02d",(int)i+1); B.blocker(nm,{(float)s.items()[0].asNumber(),1.5f,(float)s.items()[1].asNumber()},{q,3.f,q}); }
       { ObjectId l=B.lampLight("Luz de local",0,0); if(l){ w.setProperty(l,"Light","intensity",Json(50.f)); w.setProperty(l,"Light","range",Json(17.f)); } }   // one light that PlayHost keeps at the shop window or room nearest to the player
       for(size_t i=0;i<L["lamps"].size();i++){ const Json& s=L["lamps"].items()[i]; char nm[24]; std::snprintf(nm,sizeof nm,"Luz de calle %02d",(int)i+1); B.lampLight(nm,(float)s.items()[2].asNumber(),(float)s.items()[3].asNumber()); B.blocker("Poste",{(float)s.items()[0].asNumber(),1.5f,(float)s.items()[1].asNumber()},{.22f,3.f,.22f}); } } }
+  // ---------------------------------------------------------------- Nube, the park's own electric coupe (assets/models/park/nube.glb: x forward, wheels as separate nodes), parked by the kerb
+  // The game layer (platform/play/Car) places and drives the parts. The two boxes are what the player bumps into while the car is parked.
+  if(modern){ const Vec3 at{207.9f,0.f,252.f}; for(const char* n:{"cuerpo","puerta","volante","rueda_i","rueda_i","rueda_d","rueda_d","freno_i","freno_i","freno_d","freno_d"}){
+      const ObjectId o=B.scenery(std::string("Nube ")+n,std::string("nube_")+n+".glb",.13f,.0f); if(!o) break; Transform t; t.position=at; w.setLocal(o,t); }
+    B.blocker("Nube solido",at+Vec3{0,.50f,0},{4.6f,1.0f,1.92f}); B.blocker("Nube techo",at+Vec3{0,1.05f,0},{2.3f,.38f,1.25f}); }
+
   if(!modern){
   // ---------------------------------------------------------------- street cross: asphalt (top at y=0), raised sidewalks with a curb, dashed centre line
   const float c=kMapSize*.5f, rw=kRoadB-kRoadA, ww=kRoadA-kWalkA;

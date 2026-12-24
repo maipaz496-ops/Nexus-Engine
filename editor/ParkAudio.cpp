@@ -29,11 +29,12 @@ void ParkAudio::step(const Vec3& f,float speed,bool wading){
 void ParkAudio::shutdown(){ audio::AudioMixer& m=ed_.audioSystem().mixer(); for(audio::VoiceId* v:{&wind_,&sea_,&night_}){ if(*v) m.stop(*v); *v=0; } park_=-1; vWind_=vSea_=vNight_=0; t_=0; ground_=true; swim_=false; airT_=0; }
 void ParkAudio::tick(float dt){
   if(park_<0){ park_=0; for(ObjectId id:ed_.world().allIds()){ const Object* o=ed_.world().find(id); if(o&&o->name=="Pasto parque"){ park_=1; break; } } if(park_){ ed_.audioSystem().mixer().setLimiter(true); lastY_=ed_.playerFeet().y; } }
-  if(!park_||!ed_.rig()) return; dt=std::max(1e-4f,std::min(.1f,dt)); t_+=dt; PlayerRig& r=*ed_.rig(); const Vec3 f=r.feet(); const float speed=r.speedNow(), day=ed_.environmentSystem().daylight();
+  if(!park_||!ed_.rig()) return; dt=std::max(1e-4f,std::min(.1f,dt)); t_+=dt; PlayerRig& r=*ed_.rig(); const Vec3 f=r.feet(); const bool ride=r.riding(); const float speed=ride?0.f:r.speedNow(), day=ed_.environmentSystem().daylight();
   float surf=-1e9f; const bool water=ed_.waterSystem().surfaceAny(f.x,f.z,surf); const bool wading=water&&surf-f.y>.06f&&seaDistance(f.x,f.z)<=0.f, swim=r.swimming(), ground=r.grounded(); const float vy=(f.y-lastY_)/dt; lastY_=f.y;
   // ---- player ----
-  if(swim&&!swim_&&t_>1.f){ play("park/splash",.75f,.95f+.1f*rnd()); count.splashes++; strokeT_=.5f; }
-  if(swim){ strokeT_-=dt; if(strokeT_<=0.f&&speed>.4f){ play(rnd()<.5f?"park/swim_1":"park/swim_2",.55f,.9f+.2f*rnd()); count.strokes++; strokeT_=1.05f; } stepT_=.2f; airT_=0; }
+  if(ride){ stepT_=.3f; airT_=0; fall_=0; }
+  else if(swim&&!swim_&&t_>1.f){ play("park/splash",.75f,.95f+.1f*rnd()); count.splashes++; strokeT_=.5f; }
+  if(ride){} else if(swim){ strokeT_-=dt; if(strokeT_<=0.f&&speed>.4f){ play(rnd()<.5f?"park/swim_1":"park/swim_2",.55f,.9f+.2f*rnd()); count.strokes++; strokeT_=1.05f; } stepT_=.2f; airT_=0; }
   else {
     if(!ground){ if(airT_<=0.f&&vy>1.5f&&t_>1.f){ play("park/step_sand_1",.28f,1.35f); count.jumps++; } airT_+=dt; fall_=std::min(fall_,vy); }
     else { if(airT_>.18f&&t_>1.f){ const float hit=std::min(1.f,.45f-fall_*.09f); step(f,4.f*hit+1.f,wading); if(!wading) play("madero/step_wood_2",.35f*hit,.75f); count.landings++; stepT_=.28f; } airT_=0; fall_=0; }

@@ -55,6 +55,8 @@ public:
   bool enabled(ObjectId id)const;
   Locomotion* locomotion(ObjectId id);                                    // null: the character does not use a clip pack
   SpringBones* springs(ObjectId id);                                      // null: no spring_ bones
+  // Seated characters: poses `poseFor` after its clips and instead of its locomotion layer (skeleton space). Hair and soft parts then feel turns, not the ride.
+  std::function<void(Pose&,const Skeleton&,float dt)> poseOverride; ObjectId poseFor=0;
   std::function<void(ObjectId,const AnimEvent&,const std::string& clip)> onEvent;        // animation events of every animator
   uint32_t instanceKeyOf(ObjectId id)const;
   void drawSkeleton(DebugDraw& dd,ObjectId id,Vec3 rgb,float alpha=1.f);   // bones as lines parent->child (+ a cross at every joint), world space
