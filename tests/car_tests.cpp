@@ -5,7 +5,7 @@
 using namespace nx; using namespace nx::play;
 static int fails=0;
 #define CHECK(x) do{ if(!(x)){ std::printf("FAIL %s:%d: %s\n",__FILE__,__LINE__,#x); fails++; } }while(0)
-static CarSim make(float x=0,float z=0){ CarSim c; c.low=-1e5f; c.high=1e5f; c.ground=[](float,float,float,float& y){ y=0; return true; }; c.finish(); c.place({x,0,z},0); return c; }
+static CarSim make(float x=0,float z=0){ CarSim c; c.land=[](float x,float z,Vec3& n,float& d){ const float lo=-1e5f, hi=1e5f, a[4]={lo-x,x-hi,lo-z,z-hi}; const Vec3 v[4]={{1,0,0},{-1,0,0},{0,0,1},{0,0,-1}}; d=0; for(int i=0;i<4;i++) if(a[i]>d){ d=a[i]; n=v[i]; } return d<=0.f; }; c.ground=[](float,float,float,float& y){ y=0; return true; }; c.finish(); c.place({x,0,z},0); return c; }
 int main(){
   for(float fps:{20.f,30.f,60.f,120.f}){ const float dt=1/fps; CarSim c=make(); for(int i=0;i<(int)(2*fps);i++) c.step(dt,{}); CHECK(std::fabs(c.origin().y)<.02f); CHECK(length(c.velocity())<.01f);
     float t=0,t100=0,t150=0,dip=0; while(t<30&&!t150){ c.step(dt,{0,1,0,false}); t+=dt; if(!t100&&c.kmh()>=100) t100=t; if(c.kmh()>=149) t150=t; dip=std::max(dip,std::fabs(c.forward().y)); } const float run=c.position().x; for(int i=0;i<(int)(5*fps);i++) c.step(dt,{0,1,0,false}); const float top=c.kmh();

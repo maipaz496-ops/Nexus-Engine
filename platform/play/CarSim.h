@@ -32,7 +32,8 @@ public:
   int takeShifts(){ const int n=shifts_; shifts_=0; return n; }            // gear changes since the last call
   float takeImpact(){ const float i=impact_; impact_=0; return i; }        // strongest hit (m/s) since the last call
   bool clear(Vec3 at,float r)const;                                        // no solid within r of that point
-  float low=1.5f, high=398.5f;                                             // the land ends here
+  using Land=std::function<bool(float x,float z,Vec3& push,float& depth)>; Land land;   // false: that point is off the drivable ground, with the way back
+  std::vector<Vec3> nearPosts;                                             // x, radius, z of posts that come and go with the player (second city)
 private:
   struct Box { float x0,x1,z0,z1,y0,y1; }; struct Post { float x,z,r,y1; };
   void sub(float dt,const CarInput& in); void collide(); void hit(Vec3 point,Vec3 n,float depth); int cell(float v)const;

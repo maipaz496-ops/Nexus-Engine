@@ -15,8 +15,13 @@ void Zones::create(World& w,Renderer& r,AssetManager& a,editor::Editor& e,const 
 float Zones::distance(const Zone& z,Vec3 p)const{ return std::hypot(std::max(0.f,std::max(z.x0-p.x,p.x-z.x1)),std::max(0.f,std::max(z.z0-p.z,p.z-z.z1))); }
 void Zones::collect(ObjectId id,std::vector<uint32_t>& out)const{ const ModelInstance* m=id?w_->modelInstance(id):nullptr; if(!m) return; for(Entity e:m->nodes) if(e.valid()) out.push_back(e.index); }
 void Zones::visible(Zone& z,bool detail){
-  if(z.known&&z.shown==detail) return; z.known=true; z.shown=detail; std::vector<uint32_t> n, f; collect(z.near,n); collect(z.far,f); n.insert(n.end(),z.trees.begin(),z.trees.end()); const std::unordered_set<uint32_t> near(n.begin(),n.end()), far(f.begin(),f.end());
+  if(away_||(z.known&&z.shown==detail)) return; z.known=true; z.shown=detail; std::vector<uint32_t> n, f; collect(z.near,n); collect(z.far,f); n.insert(n.end(),z.trees.begin(),z.trees.end()); const std::unordered_set<uint32_t> near(n.begin(),n.end()), far(f.begin(),f.end());
   r_->forEachDrawable([&](Drawable& d){ if(near.count(d.entity.index)) d.visible=detail; else if(far.count(d.entity.index)) d.visible=!detail; }); }
+void Zones::away(bool on){
+  if(on==away_||z_.empty()) return; away_=on;
+  if(land_.empty()) for(ObjectId id:w_->allIds()){ const Object* o=w_->find(id); if(o&&o->mesh&&o->name.rfind("Pasto",0)==0&&o->entity.valid()) land_.push_back(o->entity.index); }
+  std::vector<uint32_t> n=land_; collect(city_,n); if(on) for(Zone& z:z_){ collect(z.far,n); collect(z.near,n); n.insert(n.end(),z.trees.begin(),z.trees.end()); }
+  const std::unordered_set<uint32_t> all(n.begin(),n.end()); r_->forEachDrawable([&](Drawable& d){ if(all.count(d.entity.index)) d.visible=!on&&d.mesh.indexCount>3; }); for(Zone& z:z_) z.known=false; }
 std::string Zones::take(Zone& z){ if(z.near) w_->setProperty(z.near,"Model","path",Json("Assets/Models/Park/"+z.file)); w_->sync(); if(z.handle.valid()){ a_->release(z.handle); z.handle={}; } z.in=true; z.known=false; return z.file.substr(0,z.file.rfind('.'))+":"; }   // the model is ready: this only puts it in the scene
 void Zones::drop_(Zone& z){ visible(z,false); if(z.near){ w_->setProperty(z.near,"Model","path",Json("")); w_->sync(); } if(z.handle.valid()){ a_->release(z.handle); z.handle={}; } a_->collectGarbage(); z.in=z.wanted=false; }
 void Zones::settle(Vec3 at){ for(Zone& z:z_) if(!z.in&&distance(z,at)<load){ if(z.near&&!z.file.empty()){ z.handle=a_->loadModel(e_->project().abs("Assets/Models/Park/"+z.file)); if(a_->state(z.handle)!=AssetState::Ready) continue; } take(z); } update(0,at,{}); }

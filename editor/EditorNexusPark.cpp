@@ -84,6 +84,9 @@ bool Editor::buildNexusPark(std::string* err){
   // ---------------------------------------------------------------- ground. No two visible surfaces share a plane: each piece (grass, asphalt, plaza)
   // has its own area, because layers stacked 1-2 cm apart flicker from a distance. One invisible slab carries the player.
   B.blocker("Suelo (colision)",{kMapSize*.5f,-2.f,kMapSize*.5f},{kMapSize,4.f,kMapSize});
+  Json L2; { std::ifstream in(bundledAssetsRoot+"/models/park/ciudad2.json",std::ios::binary); const std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>()); std::string pe; if(!bundledAssetsRoot.empty()&&!text.empty()) Json::parse(text,L2,&pe); }
+  const bool second=L2.isObject()&&L2["solids"].isArray()&&L2["bridge"].isObject()&&B.scenery("Kit ciudad","ciudad2.glb",.0f,.0f)!=0;   // second city and the bridge to it (tools/park_ciudad2.py): the game layer (platform/play/City2) draws it, here are its solid parts
+  constexpr float kX0=1200.f, kX1=3200.f, kZ0=-550.f, kZ1=950.f;
   const Vec3 green{.62f,.62f,.52f};
   auto grass=[&](const char* n,float x0,float x1,float z0,float z1,float top=0.f){
     if(x1-x0>100.f&&z1-z0>100.f){ for(int i=0;i<25;i++){ const float s=(x1-x0)/5.f, r=(z1-z0)/5.f; B.ground(n,{x0+s*(.5f+i%5),-.5f,z0+r*(.5f+i/5)},{s,1.f,r},"grass",s/6.f,green,false); } return; }   // 37 m pieces: each one can be lit by the lamps next to it
@@ -104,11 +107,28 @@ bool Editor::buildNexusPark(std::string* err){
   constexpr float kOceanY=-.45f;               // crests reach about -.24: below the grass, so the city never floods
   const float oceanCx=kMapSize*.5f, oceanCz=kMapSize*.5f;
   if(!B.water("Oceano",{oceanCx,kOceanY,oceanCz},kMapSize+kSwim*2.f,kMapSize+kSwim*2.f,56,true,&e)) return done("oceano: "+e);
+  if(second){   // the sea around both cities, never under the second one, so nothing is drawn twice
+    const float a=-kSwim, b=kMapSize+kSwim, W0=-1300.f, W1=4400.f, N0=-1800.f, N1=2200.f, cw=kX0+14.f, ce=kX1-14.f, cn=kZ0+14.f, cs=kZ1-14.f; int k=0; bool ok=true;
+    auto sea=[&](float x0,float x1,float z0,float z1,int grid,bool live){ char nm[24]; std::snprintf(nm,sizeof nm,"Mar %02d",++k); ok=ok&&B.water(nm,{(x0+x1)*.5f,kOceanY,(z0+z1)*.5f},x1-x0,z1-z0,grid,live,&e); };
+    sea(b,cw,a,b,48,true); sea(W0,a,N0,N1,8,false); sea(a,cw,N0,a,8,false); sea(a,cw,b,N1,8,false); sea(cw,W1,N0,cn,8,false); sea(cw,W1,cs,N1,8,false); sea(ce,W1,cn,cs,8,false); if(!ok) return done("mar: "+e); }
+  else
   { const float in=kMapSize*.5f+kSwim, out=1500.f, mid=(in+out)*.5f, w0=out-in;   // four strips around the near sea (they never overlap it: two see-through surfaces at one height flicker)
     if(!B.water("Horizonte oeste",{oceanCx-mid,kOceanY,oceanCz},w0,out*2.f,8,false,&e)||!B.water("Horizonte este",{oceanCx+mid,kOceanY,oceanCz},w0,out*2.f,8,false,&e)||
        !B.water("Horizonte norte",{oceanCx,kOceanY,oceanCz-mid},in*2.f,w0,8,false,&e)||!B.water("Horizonte sur",{oceanCx,kOceanY,oceanCz+mid},in*2.f,w0,8,false,&e)) return done("oceano horizonte: "+e); }
   // invisible swim-limit walls, out in the water past the swimmable band (not flush with the shore like before)
-  { const float a=-kSwim-1.f, b=kMapSize+kSwim+1.f, span=b-a;
+  if(second){ const float a=-kSwim-1.f, b=kX1+kSwim+1.f, c=kZ0-kSwim-1.f, d=kZ1+kSwim+1.f; B.blocker("Limite oeste",{a,20.f,(c+d)*.5f},{2.f,60.f,d-c}); B.blocker("Limite este",{b,20.f,(c+d)*.5f},{2.f,60.f,d-c}); B.blocker("Limite norte",{(a+b)*.5f,20.f,c},{b-a,60.f,2.f}); B.blocker("Limite sur",{(a+b)*.5f,20.f,d},{b-a,60.f,2.f});
+    for(int i=0;i<12;i++) B.blocker("Suelo (colision) 2",{kX0+250.f+500.f*(float)(i%4),-2.f,kZ0+250.f+500.f*(float)(i/4)},{500.f,4.f,500.f}); const float top=L2["top"].asFloat();
+    for(const Json& q:L2["solids"].items()){ const float x0=q.at(0).asFloat(), x1=q.at(1).asFloat(), z0=q.at(2).asFloat(), z1=q.at(3).asFloat(); B.blocker("Manzana",{(x0+x1)*.5f,top*.5f-.1f,(z0+z1)*.5f},{x1-x0,top+.2f,z1-z0}); }
+    { const float run=16.f, drop=2.6f, g=std::atan2(drop,run), len=std::sqrt(run*run+drop*drop), mx=(kX0+kX1)*.5f, mz=(kZ0+kZ1)*.5f, hx=(kX1-kX0)*.5f, hz=(kZ1-kZ0)*.5f;      // beaches
+      struct Side{ const char* n; Vec3 out; }; const Side sd[4]={{"Playa 2 oeste",{-1,0,0}},{"Playa 2 este",{1,0,0}},{"Playa 2 norte",{0,0,-1}},{"Playa 2 sur",{0,0,1}}};
+      for(const Side& q:sd){ const bool ax=q.out.x!=0.f; const Vec3 mid=Vec3{mx,0,mz}+q.out*((ax?hx:hz)+run*.5f)+Vec3{0,-drop*.5f,0}, size=ax?Vec3{len,1.f,hz*2.f}:Vec3{hx*2.f,1.f,len}; const Quat rot=Quat::fromAxisAngle(ax?Vec3{0,0,1}:Vec3{1,0,0},ax?-q.out.x*g:q.out.z*g); const Vec3 up=rot.rotate({0,1,0});
+        ObjectId o=B.ground(q.n,mid-up*.5f,size,"sand",5.f,{.95f,.90f,.78f},true); if(!o) continue; Transform t; t.position=mid-up*.5f; t.scale=size; t.rotation=rot; w.setLocal(o,t); } }
+    const float step=L2["bridge"]["step"].asFloat();                                             // the deck: straight stretches of 20 m, each with its walkways, barriers and handrails
+    for(const Json& q:L2["bridge"]["spans"].items()){ const float x=q.at(0).asFloat(), ya=q.at(1).asFloat(), yb=q.at(2).asFloat(), g=std::atan2(yb-ya,step), len=std::hypot(step,yb-ya)+.02f; const Quat rot=Quat::fromAxisAngle({0,0,1},g); const Vec3 mid{x+step*.5f,(ya+yb)*.5f,200.f};
+      auto part=[&](const char* n,float z,float w0,float y0,float y1){ const Vec3 c=mid+rot.rotate({0,(y0+y1)*.5f,z}); ObjectId o=B.blocker(n,c,{len,y1-y0,w0}); if(!o) return; Transform t; t.position=c; t.rotation=rot; w.setLocal(o,t); };
+      part("Puente",0,29.2f,-1.7f,0.f); for(float s:{-1.f,1.f}){ part("Puente vereda",s*12.4f,3.9f,-.2f,top); part("Puente guarda",s*10.22f,.45f,0.f,.82f); part("Puente baranda",s*14.4f,.2f,0.f,1.32f); } }
+    for(int i=0;i<36;i++){ char nm[32]; std::snprintf(nm,sizeof nm,"Ciudad poste %02d",i); B.blocker(nm,{0,-90.f,0},{.42f,3.f,.42f}); } }
+  else { const float a=-kSwim-1.f, b=kMapSize+kSwim+1.f, span=b-a;
     B.blocker("Limite oeste",{a,10.f,oceanCz},{2.f,20.f,span});
     B.blocker("Limite este",{b,10.f,oceanCz},{2.f,20.f,span});
     B.blocker("Limite norte",{oceanCx,10.f,a},{span,20.f,2.f});

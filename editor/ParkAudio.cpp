@@ -7,11 +7,13 @@
 namespace nx::editor {
 float ParkAudio::rnd(){ seed_^=seed_<<13; seed_^=seed_>>17; seed_^=seed_<<5; return (float)(seed_&0xFFFFFF)/16777216.f; }
 ParkAudio::Surface ParkAudio::surfaceAt(float x,float z){
+  if(x>=400&&x<=1200&&std::fabs(z-200.f)<15.f) return Surface::Hard;     // bridge
+  if(x>1200&&x<3200&&z>-550&&z<950){ const float u=std::fabs(std::fmod(x-1200.f,100.f)-50.f), v=std::fabs(std::fmod(z+550.f,100.f)-50.f); return u<11.f||v<11.f?Surface::Hard:Surface::Grass; }   // second city: streets every 100 m
   if(x<0||z<0||x>400||z>400) return Surface::Sand;
   if((x>185&&x<215)||(z>185&&z<215)) return Surface::Hard;             // streets and sidewalks
   if(x>10&&x<180&&z>225&&z<390) return Surface::Hard;                  // plaza
   return Surface::Grass; }
-float ParkAudio::seaDistance(float x,float z){ return std::max(0.f,std::min(std::min(x,400.f-x),std::min(z,400.f-z))); }
+float ParkAudio::seaDistance(float x,float z){ auto in=[&](float a,float b,float c,float d){ return std::max(0.f,std::min(std::min(x-a,b-x),std::min(z-c,d-z))); }; return std::max(in(0,400,0,400),in(1200,3200,-550,950)); }
 ParkAudio::Clip ParkAudio::clip(const std::string& file){
   auto it=clips_.find(file); if(it!=clips_.end()) return it->second; Clip out;
   std::ifstream in(ed_.bundledAssetsRoot+"/audio/"+file+".wav",std::ios::binary);

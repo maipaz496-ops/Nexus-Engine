@@ -504,6 +504,7 @@ void Renderer::applyLod(const Camera& cam,const FrameState& fs,size_t& n){
     if(visible_[i]==2){ continue; }
     const LodOverride* ov=d.lodOverride<lodOverrides_.size()&&lodOverrides_[d.lodOverride].second?&lodOverrides_[d.lodOverride].first:nullptr;
     if(!L.enabled||(ov&&!ov->enabled)){ d.lodLevel=0; d.lodFade=1.f; d.mesh=g.levels[0]; stats_.lodLevelCount[0]+=visible_[i]==1; continue; }
+    const bool fresh=d.lodLevel==0xFF; if(fresh&&visible_[i]!=1) continue;                       // added while playing: takes the right level at first sight, without a cross-fade
     if(d.lodLevel>=Lc) d.lodLevel=(uint8_t)(Lc-1);
     uint8_t level=d.lodLevel;
     if(visible_[i]==1){
@@ -521,7 +522,7 @@ void Renderer::applyLod(const Camera& cam,const FrameState& fs,size_t& n){
       const bool xf=ov&&ov->crossFade>=0?ov->crossFade==1:L.crossFade;
       if(d.lodFade<1.f) d.lodFade=std::min(1.f,d.lodFade+fadeStep);
       if(target!=level&&d.lodFade>=1.f){ stats_.lodSwitches++;
-        if(xf){ d.lodPrev=level; d.lodFade=0.f+fadeStep; } else d.lodFade=1.f;
+        if(xf&&!fresh){ d.lodPrev=level; d.lodFade=0.f+fadeStep; } else d.lodFade=1.f;
         d.lodLevel=(uint8_t)target; level=(uint8_t)target; }
       stats_.lodLevelCount[std::min<uint32_t>(level,3u)]++;
     }
@@ -680,8 +681,8 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     if(prevState_[i]!=0){ sc++; prevState_[i]=0; }
     const bool sb=d.skin<skins_.size()&&skins_[d.skin].used&&skins_[d.skin].hasBounds;                    // posed bounds of animated meshes (bind-pose bounds would cull wrongly)
     const Node& nd=scene.get(d.entity); BoundsCache& bc=boundsCache_[i]; AABB wb;
-    if(!sb&&bc.ver==nd.ver&&bc.gen==nd.gen&&std::memcmp(&bc.local,&d.mesh.bounds,sizeof(AABB))==0){ wb=worldBounds_[i]; r++; }
-    else { wb=(sb?skins_[d.skin].bounds:d.mesh.bounds).transformed(nd.world); if(!sb){ bc.ver=nd.ver; bc.gen=nd.gen; bc.local=d.mesh.bounds; } else bc.gen=0xFFFFFFFFu;
+    if(!sb&&bc.node==d.entity.index&&bc.ver==nd.ver&&bc.gen==nd.gen&&std::memcmp(&bc.local,&d.mesh.bounds,sizeof(AABB))==0){ wb=worldBounds_[i]; r++; }
+    else { wb=(sb?skins_[d.skin].bounds:d.mesh.bounds).transformed(nd.world); if(!sb){ bc.node=d.entity.index; bc.ver=nd.ver; bc.gen=nd.gen; bc.local=d.mesh.bounds; } else bc.gen=0xFFFFFFFFu;
            if(std::memcmp(&wb,&worldBounds_[i],sizeof(AABB))!=0) ch++; }
     worldBounds_[i]=wb; if(!useBvh) visible_[i]=fr.intersects(wb)?1:0; }
     reused+=r; changedCount+=ch; stateChanged+=sc; };

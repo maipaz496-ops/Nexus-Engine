@@ -1,4 +1,5 @@
 #include "Car.h"
+#include "City2.h"
 #include "animation/AnimationSystem.h"
 #include "animation/PoseTools.h"
 #include "audio/AudioClip.h"
@@ -34,10 +35,11 @@ void Car::create(World& w,Renderer& r,editor::Editor& e,const std::string& asset
     for(const Json& s:L["trunks"].items()) sim_.addPost(s.at(0).asFloat(),s.at(1).asFloat(),s.at(2).asFloat()*1.15f); for(const Json& s:L["lamps"].items()) sim_.addPost(s.at(0).asFloat(),s.at(1).asFloat(),.12f);
     for(ObjectId id:w.allIds()){ const Object* o=w.find(id); if(o&&o->name.rfind("Banco ",0)==0){ const Vec3 p=w.worldTransform(id).position; sim_.addBox(p.x-.9f,p.x+.9f,p.z-.3f,p.z+.3f,0,.6f); } } sim_.finish(); }
   sim_.ground=[this](float x,float z,float from,float& y){ phys::ScenePhysics* sp=ed_->simulation(); if(!sp) return false; phys::SceneRayHit h; if(!sp->raycast(Ray{{x,from,z},{0,-1,0}},3.f,h,kNotSelf,hero_)) return false; y=from-h.distance; return true; };
+  sim_.land=[](float x,float z,Vec3& n,float& d){ return City2::land(x,z,0.f,n,d); };
   sim_.place({207.9f,0,252.f},kPi*.5f); camYaw_=sim_.yaw();
   { LightDesc l; l.type=LightType::Spot; l.color={.93f,.97f,1.f}; l.intensity=0; l.range=46.f; l.innerConeDeg=13.f; l.outerConeDeg=34.f; l.enabled=false; for(auto& h:head_) h=r.addLight(l); l=LightDesc{}; l.color={1.f,.05f,.04f}; l.range=6.f; l.enabled=false; tail_=r.addLight(l); l.color={.55f,.95f,.90f}; l.range=1.9f; cabin_=r.addLight(l); }
   ok_=true; parts(); solid(true); }
-void Car::placeAt(float x,float z,float yawDeg){ if(!ok_) return; float y=0; sim_.ground(x,z,2.f,y); sim_.place({x,y+.12f,z},yawDeg*kPi/180.f); camYaw_=sim_.yaw(); moved_=true; if(st_==Out) solid(true); }
+void Car::placeAt(float x,float z,float yawDeg){ if(!ok_) return; float y=0; for(float f=20.f;f>1.f;f-=(x>400.f&&x<1200.f?2.5f:18.f)) if((f<3.f||(x>400.f&&x<1200.f))&&sim_.ground(x,z,f,y)) break; sim_.place({x,y+.12f,z},yawDeg*kPi/180.f); camYaw_=sim_.yaw(); moved_=true; if(st_==Out) solid(true); }
 void Car::solid(bool on){ const Vec3 o=sim_.origin(); const Quat q=sim_.rotation(); const struct { ObjectId id; Vec3 c; } B[2]={{box_,{0,.50f,0}},{roof_,{-.35f,1.02f,0}}};
   for(const auto& b:B){ if(!b.id) continue; Transform t=w_->worldTransform(b.id); t.position=on?o+q.rotate(b.c):Vec3{o.x,-70.f,o.z}; t.rotation=on?q:Quat{}; w_->setWorldTransform(b.id,t); } }
 // Everything that moves, from the state of the simulation.
@@ -45,7 +47,7 @@ void Car::parts(){
   const Vec3 o=sim_.origin(); const Quat q=sim_.rotation(); auto put=[&](int i,Vec3 at,Quat r){ Transform t; t.position=o+q.rotate(at); t.rotation=(q*r).normalized(); w_->setWorldTransform(id_[i],t); };
   put(Body,{},{}); put(Door,kHinge,ax({0,1,0},-ease(door_)*1.10f)); put(Wheel,kWheelAt,ax({0,0,1},-kColumn)*ax({1,0,0},handA_));
   for(int i=0;i<4;i++){ const CarWheel& w=sim_.wheel[i]; const Vec3 at{w.at.x,sim_.spec.radius+w.delta,w.at.z}; const Quat s=ax({0,1,0},-w.steer); put(W0+i,at,s*ax({0,0,1},-w.spin)); put(B0+i,at,s); } }
-bool Car::doorway(Vec3& at,int side)const{ at=sim_.origin()+sim_.rotation().rotate({.10f,0,side?1.55f:-1.55f}); float y=0; if(!sim_.ground(at.x,at.z,sim_.origin().y+1.2f,y)) return false; at.y=y; return at.x>1.f&&at.z>1.f&&at.x<399.f&&at.z<399.f&&sim_.clear(at,.35f); }
+bool Car::doorway(Vec3& at,int side)const{ at=sim_.origin()+sim_.rotation().rotate({.10f,0,side?1.55f:-1.55f}); float y=0; if(!sim_.ground(at.x,at.z,sim_.origin().y+1.2f,y)) return false; at.y=y; Vec3 n{}; float d=0; if(!City2::land(at.x,at.z,0.f,n,d)) return false; for(const Vec3& p:sim_.nearPosts) if(p.y>0.f&&std::hypot(p.x-at.x,p.z-at.z)<p.y+.35f) return false; return sim_.clear(at,.35f); }
 void Car::action(){ if(!ok_||!ed_->rig()) return;
   if(st_==Out&&near_){ st_=In; t_=0; doorWant_=1; seated_=false; lookY_=lookP_=0; cam_=0; from_=ed_->rig()->ownCamera(); blend_=0; camYaw_=sim_.yaw(); hero_=ed_->rig()->object(); ed_->rig()->setMove(0,0); shot("auto_puerta",.35f,1.25f); in_={}; }
   else if(st_==Drive) out_=!out_; }                                                            // asked while moving: it brakes to a stop first, the accelerator cancels

@@ -36,7 +36,7 @@ def merge(into, me, n):
         used_, inv = np.unique(I.reshape(-1), return_inverse=True); d = into.part(k); b = len(d['p']); N_ = np.asarray(q['n'], float) @ R.T; T4 = np.asarray(q['t'], float); T4 = np.concatenate([T4[:, :3] @ R.T, T4[:, 3:]], 1); W_ = P @ R.T * n[4] + np.asarray(n[2], float)
         for v in used_: d['p'].append(W_[v]); d['n'].append(N_[v]); d['t'].append(tuple(T4[v])); d['u'].append(q['u'][v])
         d['i'] += (inv + b).tolist()
-ZONES = []
+ZONES = []; FAR1 = {}
 for z in LET:
     build, green = cells[z]
     if not build and not green: print('empty zone', z, len(marks[z])); continue
@@ -48,5 +48,5 @@ for z in LET:
     def lods(ns): return {m: SRC[m] for n in ns for m in (n[1], n[1] + '_LOD1', n[1] + '_LOD2') if m in SRC}
     if build:
         M_ = lods(build); big = max([.5 * float(np.linalg.norm(BB[n[1]][1] - BB[n[1]][0])) for n in build if n[1] + '_LOD1' in SRC] or [0.]); glb(f'{O}/zona_{z.lower()}.glb', lend(ALLM, used(M_)), M_, build); near = [f'zona_{z.lower()}.glb', round(max(.55, big * 1.73 / 58), 3)]
-    fn = f'Lejos{z}_NOLOD'; glb(f'{O}/zona_{z.lower()}_lejos.glb', lend(ALLM, set(far.m)), {fn: far}, [(f'Lejos{z}', fn, (0, 0, 0), 0, 1)]); ZONES.append(dict(id=z, rect=[round(float(v), 1) for v in rect], file=near[0], lod=near[1], far=f'zona_{z.lower()}_lejos.glb'))
+    FAR1[z] = far; fn = f'Lejos{z}_NOLOD'; glb(f'{O}/zona_{z.lower()}_lejos.glb', lend(ALLM, set(far.m)), {fn: far}, [(f'Lejos{z}', fn, (0, 0, 0), 0, 1)]); ZONES.append(dict(id=z, rect=[round(float(v), 1) for v in rect], file=near[0], lod=near[1], far=f'zona_{z.lower()}_lejos.glb'))
 glb(f'{O}/park_arboles.glb', lend(ALLM, used(trees)), trees, tn + L); print('zones', [(q['id'], q['file'], q['lod']) for q in ZONES])

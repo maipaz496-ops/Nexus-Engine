@@ -34,7 +34,7 @@ int main(int argc,char** argv){
       else if(c=="background"){ dev->releaseSurface(); for(int k=0;k<3;k++) host.frame(1.f/30.f); if(!dev->restoreSurface(d.width,d.height)){ std::printf("restoreSurface failed\n"); rc=1; } }
       else if(c=="shot"&&window) std::printf("%s\n",host.stats().c_str());
       else if(c=="shot"||c=="rec"){ std::string name; in>>name; int shots=1, every=0; if(c=="rec") in>>shots>>every;
-        for(int k=0;k<shots;k++){ for(int f=0;f<every;f++) host.frame(1.f/30.f); std::vector<uint8_t> px; uint32_t w=0,h=0; if(!dev->readbackDrawable(px,w,h)){ std::printf("readback failed\n"); rc=1; break; }
+        for(int k=0;k<shots;k++){ for(int f=0;f<every;f++){ const uint64_t t0=nx::cpuClockNs(); host.frame(1.f/30.f); const double ms=(double)(nx::cpuClockNs()-t0)*1e-6; if(ms>worst){ worst=ms; worstAt=host.stats(); } slow+=ms>60; } std::vector<uint8_t> px; uint32_t w=0,h=0; if(!dev->readbackDrawable(px,w,h)){ std::printf("readback failed\n"); rc=1; break; }
         char num[8]=""; if(c=="rec") std::snprintf(num,sizeof num,"_%02d",k);
         std::ofstream o(std::string(argv[4])+name+num+".ppm",std::ios::binary); o<<"P6\n"<<w<<" "<<h<<"\n255\n"; for(size_t k=0;k<(size_t)w*h;k++){ const char t[3]={(char)px[k*4+2],(char)px[k*4+1],(char)px[k*4]}; o.write(t,3); }
         if(k==0||k==shots-1) std::printf("%s: feet %.2f %.2f %.2f swim %d | %s\n",name.c_str(),host.feetX(),host.feetY(),host.feetZ(),(int)host.swimming(),host.stats().c_str()); } } } }

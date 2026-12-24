@@ -246,6 +246,11 @@ bool rayShape(const ShapeDesc& s,const Pose& pose,const Ray& r,float maxT,float&
     case ShapeType::Plane: { Vec3 pn=pose.q.rotate({0,1,0}); float den=dot(r.dir,pn); float h=dot(r.origin-pose.p,pn); if(h<=0){ t=0; n=pn; return true; } if(den>=0) return false; float tt=-h/den; if(tt>maxT) return false; t=tt; n=pn; return true; }
     case ShapeType::Mesh: { Quat qi=pose.q.conjugate(); Vec3 sc=s.meshScale; Vec3 o=qi.rotate(r.origin-pose.p),d=qi.rotate(r.dir); o={o.x/sc.x,o.y/sc.y,o.z/sc.z}; d={d.x/sc.x,d.y/sc.y,d.z/sc.z};
       float tt; Vec3 ln; int tri=s.mesh->raycast(Ray{o,d},maxT,tt,&ln); if(tri<0) return false; t=tt; Vec3 nw=pose.q.rotate({ln.x/sc.x,ln.y/sc.y,ln.z/sc.z}); nw=normalize(nw); if(dot(nw,r.dir)>0) nw=-nw; n=nw; return true; }
+    case ShapeType::Box: {   // exact slab test: the iterative sweep below loses centimetres, and now and then the hit, on boxes hundreds of metres wide
+      const Quat qi=pose.q.conjugate(); const Vec3 o=qi.rotate(r.origin-pose.p), d=qi.rotate(r.dir), e=s.halfExtents; const float O[3]={o.x,o.y,o.z}, D[3]={d.x,d.y,d.z}, E[3]={e.x,e.y,e.z}; float t0=-1e30f, t1=1e30f; int ax=-1; bool miss=false;
+      for(int i=0;i<3&&!miss;i++){ if(std::fabs(D[i])<1e-9f){ miss=std::fabs(O[i])>E[i]; continue; } const float inv=1.f/D[i]; float a=(-E[i]-O[i])*inv, b=(E[i]-O[i])*inv; if(a>b) std::swap(a,b); if(a>t0){ t0=a; ax=i; } t1=std::min(t1,b); miss=t0>t1; }
+      if(miss||t1<0.f||t0>maxT) return false;
+      if(t0>=0.f&&ax>=0){ Vec3 ln{}; const float sg=D[ax]>0?-1.f:1.f; if(ax==0) ln.x=sg; else if(ax==1) ln.y=sg; else ln.z=sg; t=t0; n=pose.q.rotate(ln); return true; } } [[fallthrough]];   // starts inside: as for every other shape
     default: { Convex C; if(!makeConvex(ShapeRef{&s,pose},C)) return false; Convex P; P.kind=Convex::Point; P.v[0]=r.origin; SweepHit h;
       if(!sweepConvexConvex(P,C,r.dir*maxT,1e-4f,h)) return false; t=h.toi*maxT; n=h.normal; return true; } } }
 }

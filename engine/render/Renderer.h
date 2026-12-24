@@ -37,7 +37,7 @@ struct Drawable { GpuMesh mesh; Entity entity; MaterialHandle material; bool cas
                   bool occluder=false; float occluderInset=.85f;
                   // Stage 10.2 LOD: lodGroup = Renderer::createLodGroup id (levels[0] is the mesh the drawable was created with); lodOverride = createLodOverride id.
                   // The remaining fields are runtime state owned by the renderer.
-                  uint32_t lodGroup=0xFFFFFFFFu, lodOverride=0xFFFFFFFFu; uint8_t lodLevel=0, lodPrev=0; float lodFade=1.f;
+                  uint32_t lodGroup=0xFFFFFFFFu, lodOverride=0xFFFFFFFFu; uint8_t lodLevel=0 /*0xFF: just added, no cross-fade the first time*/, lodPrev=0; float lodFade=1.f;
                   uint8_t lodAux=0 /*1 = outgoing cross-fade copy, 2 = shadow-LOD proxy (frame-local)*/, fadeMode=0 /*0 none, 1 fading in, 2 fading out (frame-local)*/; bool noShadow=false; };   // Stage 10.2: occluder=true: rasterised into the software occlusion buffer (box-like meshes only)        // Stage 9.4: vertex-shader sway amount (0 = off, ~1 = a grass blade); needs settings.wind.strength > 0  // Stage 7: dynamic mesh slot (CPU skinning fallback): vb is replaced every frame by the slot's ring buffer
 // visible=false: skipped everywhere (also shadows); invalid material -> M_Default
 // Per-object LOD configuration (Inspector: LodGroup component). Fields at their default/negative value follow RenderSettings::lod.
@@ -186,7 +186,7 @@ private:
   std::unordered_map<uint64_t,rhi::PipelineHandle> meshPipelines_; std::unordered_map<std::string,rhi::PipelineHandle> fsPipelines_;
   uint32_t pipelinesCreated_=0;
   std::vector<Drawable> drawables_; std::vector<uint8_t> visible_; std::vector<AABB> worldBounds_;
-  struct BoundsCache { AABB local{}; uint32_t ver=0, gen=0xFFFFFFFFu; };   // Stage 10.2: world bounds are recomputed only when the node's world matrix (ver) or the mesh bounds changed
+  struct BoundsCache { AABB local{}; uint32_t ver=0, gen=0xFFFFFFFFu, node=0xFFFFFFFFu; };   // Stage 10.2: world bounds are recomputed only when the node's world matrix (ver) or the mesh bounds changed
   struct LodGroupRec { std::vector<GpuMesh> levels; bool used=false; };
   std::vector<LodGroupRec> lodGroups_; std::vector<uint32_t> freeLodGroups_; std::vector<std::pair<LodOverride,bool>> lodOverrides_; std::vector<uint32_t> freeLodOverrides_; size_t lodGhosts_=0; bool suppressFade_=false;
   MemoryBudget memory_; MemoryPressure lastPressure_=MemoryPressure::Normal; std::vector<MaterialHandle> matSeen_; std::vector<float> matDemand_; std::vector<uint32_t> matTouched_;

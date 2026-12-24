@@ -61,7 +61,7 @@ void CarSim::sub(float dt,const CarInput& in){
   v_=v_+F*(dt/c.mass); { const Quat iq=q_.conjugate(); Vec3 tb=iq.rotate(T); tb={tb.x/620.f,tb.y/2350.f,tb.z/2500.f}; w_=w_+q_.rotate(tb)*dt; const float yd=touching?std::exp(-dt*.9f):1.f; const float wy=dot(w_,up); w_=(w_-up*wy)*std::exp(-dt*(touching?1.2f:.5f))+up*(wy*yd); }
   if(touching==4&&idle&&length(v_)<.12f&&std::fabs(w_.y)<.05f){ v_.x=v_.z=0; w_.y=0; }
   p_=p_+v_*dt; { const float a=length(w_)*dt; if(a>1e-7f) q_=(Quat::fromAxisAngle(w_*(dt/a),a)*q_).normalized(); }
-  if(up.y<.45f||p_.y<-6.f){ const float y=yaw(); place({cl(p_.x,low+3,high-3),std::max(0.f,wheel[0].ground),cl(p_.z,low+3,high-3)},y); }        // upside down or fallen: back on its wheels
+  if(up.y<.45f||p_.y<-6.f){ const float y=yaw(); Vec3 at=p_, n{}; float d=0; for(int k=0;k<3&&land&&!land(at.x,at.z,n,d);k++) at=at+n*(d+3.f); place({at.x,std::max(0.f,wheel[0].ground),at.z},y); }        // upside down or fallen: back on its wheels
   collide(); }
 void CarSim::hit(Vec3 pt,Vec3 n,float depth){
   p_=p_+n*depth; const Vec3 r{pt.x-p_.x,0,pt.z-p_.z}; auto cr=[&](Vec3 a){ return r.z*a.x-r.x*a.z; }; const float Iy=2350.f, m=spec.mass;
@@ -71,10 +71,12 @@ void CarSim::hit(Vec3 pt,Vec3 n,float depth){
 void CarSim::collide(){
   const Vec3 f=forward(); const float fl=std::max(.2f,std::hypot(f.x,f.z)); const Vec3 a{f.x/fl,0,f.z/fl}, b{-a.z,0,a.x}; const float hl=spec.halfL, hw=spec.halfW, y=p_.y-spec.com;
   auto corner=[&](int i){ return p_+a*((i&1)?hl:-hl)+b*((i&2)?hw:-hw); };
-  for(int i=0;i<4;i++){ const Vec3 c=corner(i); if(c.x<low) hit(c,{1,0,0},low-c.x); if(c.x>high) hit(c,{-1,0,0},c.x-high); if(c.z<low) hit(c,{0,0,1},low-c.z); if(c.z>high) hit(c,{0,0,-1},c.z-high); }
+  for(int i=0;i<4;i++){ const Vec3 c=corner(i); Vec3 n{}; float d=0; if(land&&!land(c.x,c.z,n,d)) hit(c,n,d); }
+  auto post=[&](float ox,float oz,float r){ const Vec3 d{ox-p_.x,0,oz-p_.z}; const float u=dot(d,a), w=dot(d,b), cu=cl(u,-hl,hl), cw=cl(w,-hw,hw); const Vec3 e=a*(u-cu)+b*(w-cw); const float l=length(e); if(l>=r) return;
+    if(l>1e-4f) hit(p_+a*cu+b*cw,e*(-1.f/l),r-l); else { const float pu=hl-std::fabs(u), pw=hw-std::fabs(w); const Vec3 n=pu<pw?a*(u>0?-1.f:1.f):b*(w>0?-1.f:1.f); hit({ox,p_.y,oz},n,std::min(pu,pw)+r); } };
+  for(const Vec3& o:nearPosts) if(o.y>0.f&&std::fabs(o.x-p_.x)<4.f&&std::fabs(o.z-p_.z)<4.f) post(o.x,o.z,o.y);
   for(uint16_t id:grid_[cell(p_.x)*kN+cell(p_.z)]){
-    if(id&0x8000u){ const Post& o=posts_[id&0x7fffu]; if(o.y1<y+.3f) continue; const Vec3 d{o.x-p_.x,0,o.z-p_.z}; const float u=dot(d,a), w=dot(d,b), cu=cl(u,-hl,hl), cw=cl(w,-hw,hw); Vec3 e=a*(u-cu)+b*(w-cw); const float l=length(e);
-      if(l>=o.r) continue; if(l>1e-4f) hit(p_+a*cu+b*cw,e*(-1.f/l),o.r-l); else { const float pu=hl-std::fabs(u), pw=hw-std::fabs(w); const Vec3 n=pu<pw?a*(u>0?-1.f:1.f):b*(w>0?-1.f:1.f); hit({o.x,p_.y,o.z},n,std::min(pu,pw)+o.r); } continue; }
+    if(id&0x8000u){ const Post& o=posts_[id&0x7fffu]; if(o.y1>=y+.3f) post(o.x,o.z,o.r); continue; }
     const Box& o=boxes_[id]; if(o.y1<y+.32f||o.y0>y+1.2f) continue; const float cx=(o.x0+o.x1)*.5f, cz=(o.z0+o.z1)*.5f, ex=(o.x1-o.x0)*.5f, ez=(o.z1-o.z0)*.5f; const Vec3 d{p_.x-cx,0,p_.z-cz};
     float best=1e9f; Vec3 n{}; bool apart=false; const Vec3 ax[4]={{1,0,0},{0,0,1},a,b};
     for(int i=0;i<4&&!apart;i++){ const Vec3 u=ax[i]; const float ra=hl*std::fabs(dot(a,u))+hw*std::fabs(dot(b,u)), rb=ex*std::fabs(u.x)+ez*std::fabs(u.z), s=dot(d,u), pen=ra+rb-std::fabs(s); if(pen<=0.f) apart=true; else if(pen<best){ best=pen; n=s<0?u*-1.f:u; } }

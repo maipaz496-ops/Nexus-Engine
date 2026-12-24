@@ -493,6 +493,7 @@ for d in np.arange(20, 400, 40):
 lamps += [(float(x), float(z), yaw) for x, z, yaw in LAMPS2]
 L = [(f'Farol{k}', 'Farol', (x, 0, z), yaw, 1) for k, (x, z, yaw) in enumerate(lamps)]
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'park_zonas.py')).read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'park_ciudad2.py')).read())
 # what the game needs besides the pictures: solid boxes, trunks and lamp heads
 with open(f'{O}/park_layout.json', 'w') as f: json.dump(dict(solids=[[round(float(v), 2) for v in s] for s in solids + CSOL], rooms=ROOMS + CROOMS, zones=ZONES, walks=[[round(float(v), 2) for v in w] for w in WALKS], grass=GRASS, places=PLACES, storeys=MODS, lift=dict(half=PP.LIFT[0], depth=PP.LIFT[1], z=-PP.CW, door=PP.DW), trunks=[[round(float(x), 2), round(float(z), 2), q] for x, z, q in tr], lamps=[[float(x), float(z), round(float(x + 1.7 * math.cos(a)), 2), round(float(z - 1.7 * math.sin(a)), 2)] for x, z, a in lamps]), f)
 print(len(tn), 'trees', len(L), 'lamps', len(solids), 'solids')
