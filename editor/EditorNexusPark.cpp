@@ -135,6 +135,7 @@ bool Editor::buildNexusPark(std::string* err){
       std::snprintf(nm,sizeof nm,"Luz de calle %02d",++i); B.lamp(nm,218.f,d); } }
 
   // ---------------------------------------------------------------- weather + day/night
+  w.settings.sky.sunDiskSize=6.f;            // the real angular size looks like a dot on a phone screen
   { ObjectId env=w.create("Ambiente (clima y hora)"); B.objects++;
     if(!addEnvironment(env,&e)) return done("environment: "+e);
     setProperty(env,"Environment","timeOfDay",Json(10.f),&e);
