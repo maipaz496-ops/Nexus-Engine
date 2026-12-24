@@ -1,6 +1,6 @@
 name: iOS Nexus Park
 # Unsigned IPA of the game for iPhone (platform/ios/Park). Signing happens on the phone, with the owner's Apple ID.
-# Everything runs on macos-15-intel, in one job: the owner asked for that machine only.
+# Everything runs on macos-26-intel, in one job: the owner asked for that machine only.
 on:
   workflow_dispatch:
   push:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   ipa:
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
