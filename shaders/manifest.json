@@ -243,6 +243,284 @@
    "spv": "spv/fs_fxaa.spv",
    "stage": "fragment"
   },
+  "fs_fxaa_lite": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tTex",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/post_lite.frag",
+   "specialization": [],
+   "spv": "spv/fs_fxaa_lite.spv",
+   "stage": "fragment"
+  },
+  "fs_lite": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 3,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 5,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 6,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tBase",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tNormal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 2,
+     "name": "tMetal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 5,
+     "name": "tEmissive",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 7,
+     "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 2,
+     "name": "cmp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/scene_lite.frag",
+   "specialization": [],
+   "spv": "spv/fs_lite.spv",
+   "stage": "fragment"
+  },
+  "fs_lite_blend": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 3,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 5,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 6,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tBase",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tNormal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 2,
+     "name": "tMetal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 5,
+     "name": "tEmissive",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 7,
+     "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 2,
+     "name": "cmp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_TRANSLUCENT"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene_lite.frag",
+   "specialization": [],
+   "spv": "spv/fs_lite_blend.spv",
+   "stage": "fragment"
+  },
+  "fs_lite_masked": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 3,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 5,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 6,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tBase",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tNormal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 2,
+     "name": "tMetal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 5,
+     "name": "tEmissive",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 7,
+     "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 2,
+     "name": "cmp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_MASKED"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene_lite.frag",
+   "specialization": [],
+   "spv": "spv/fs_lite_masked.spv",
+   "stage": "fragment"
+  },
   "fs_masked": {
    "bindings": [
     {
@@ -1059,6 +1337,36 @@
    "spv": "spv/fs_sky_capture.spv",
    "stage": "fragment"
   },
+  "fs_sky_lite": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 11,
+     "name": "tSkyMap",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "sSky",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_LITE"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/sky.frag",
+   "specialization": [],
+   "spv": "spv/fs_sky_lite.spv",
+   "stage": "fragment"
+  },
   "fs_ssao": {
    "bindings": [
     {
@@ -1211,6 +1519,36 @@
    "source": "shaders/glsl/tonemap.frag",
    "specialization": [],
    "spv": "spv/fs_tonemap.spv",
+   "stage": "fragment"
+  },
+  "fs_tonemap_lite": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "p",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tHdr",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_TONE"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/post_lite.frag",
+   "specialization": [],
+   "spv": "spv/fs_tonemap_lite.spv",
    "stage": "fragment"
   },
   "fs_translucent": {

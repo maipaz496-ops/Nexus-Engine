@@ -24,12 +24,13 @@ PlayHost::PlayHost():i_(std::make_unique<Impl>()){}
 PlayHost::~PlayHost(){ if(i_->ed&&i_->ed->isPlaying()) i_->ed->stop(); }
 static RenderSettings phoneSettings(Quality q,bool fixedRes){
   RenderSettings s=RenderSettings::preset(q==Quality::Low?QualityLevel::Low:QualityLevel::Medium);
-  s.shadows.enabled=true; s.shadows.filter=ShadowFilter::PCF3x3; s.shadows.maxDistance=q==Quality::Low?30.f:45.f; s.shadows.cascadeCount=2; s.shadows.cascadeResolution=q==Quality::Low?768:1024; s.shadows.atlasSize=2048;
+  const bool low=q==Quality::Low; s.lite=low;
+  s.shadows.enabled=true; s.shadows.filter=ShadowFilter::PCF3x3; s.shadows.maxDistance=low?22.f:45.f; s.shadows.cascadeCount=2; s.shadows.cascadeResolution=low?512:1024; s.shadows.atlasSize=low?1024:2048;
   s.shadows.maxShadowedLocalLights=0; s.ssao.enabled=false;      // 30 street lamps: no point shadows on budget GPUs
+  s.probes.enabled=!low; s.bloom.enabled=!low;                   // the moving sun would re-capture and re-filter the sky probe all the time
   s.probes.localResolution=64; s.probes.facesPerFrame=1; s.maxLightsPerObject=4;
-  if(q==Quality::Low) s.water.planarReflection=false;            // a second render of the scene
   // Full resolution whenever the GPU can hold 30 fps, never below 70 %: lower looks smeared. FXAA stays light and the final pass sharpens.
-  s.renderScale=1.f; s.aaQuality=AaQuality::Low; s.sharpness=.7f; auto& d=s.dynamicResolution; d.enabled=!fixedRes; d.targetFrameMs=30.f; d.minScale=.7f; d.maxScale=1.f; d.step=.05f; d.settleFrames=20;
+  s.renderScale=1.f; s.aaQuality=AaQuality::Low; s.sharpness=.7f; auto& d=s.dynamicResolution; d.enabled=!fixedRes; d.targetFrameMs=26.f;   /* leaves room for the final pass, which the timer does not see */ d.minScale=.7f; d.maxScale=1.f; d.step=.05f; d.settleFrames=20;
   return s; }
 bool PlayHost::start(rhi::IRenderDevice& device,const HostDesc& d,std::string* error){
   Impl& m=*i_; m.device=&device; setModelTextureLimit(1024);

@@ -1,0 +1,107 @@
+#version 450
+#extension GL_GOOGLE_include_directive : require
+precision highp float; precision highp int;
+// Scene shading for small mobile GPUs (RenderSettings::lite). Same inputs and look as scene.frag at a fraction of the cost:
+//   one or two directional lights (sun / moon) with a single 4-tap shadow lookup, Lambert street lamps, analytic sky ambient (no probes, DFG table, SSAO, planar copy),
+//   textures only when the material really has them, 16-bit maths (mediump) for colours, and no `discard` in the opaque variant so tile GPUs can reject hidden pixels.
+//   fs_lite (opaque) | fs_lite_masked (-DNX_MASKED, also LOD cross-fades) | fs_lite_blend (-DNX_TRANSLUCENT, water included)
+#include "nx_types.glsl"
+layout(location = 0) in vec3 vWorldPos;
+layout(location = 1) in mediump vec3 vNormal;
+layout(location = 2) in mediump vec4 vTangent;
+layout(location = 3) in vec2 vUV;
+layout(location = 4) in vec2 vUV1;
+layout(location = 5) in float vViewDepth;
+layout(location = 6) flat in uint vInstance;
+layout(location = 0) out vec4 outColor;
+layout(std430, set = 1, binding = 2) readonly buffer NxInstances { InstanceGPU inst[]; };
+layout(std430, set = 1, binding = 3) readonly buffer NxMaterials { MaterialParams materials[]; };
+layout(std430, set = 1, binding = 5) readonly buffer NxLights { LightGPU lights[]; };
+layout(std430, set = 1, binding = 6) readonly buffer NxShadowViews { ShadowViewGPU views[]; };
+layout(set = 2, binding = 0) uniform mediump texture2D tBase;
+layout(set = 2, binding = 1) uniform mediump texture2D tNormal;
+layout(set = 2, binding = 2) uniform mediump texture2D tMetal;
+layout(set = 2, binding = 5) uniform mediump texture2D tEmissive;
+layout(set = 2, binding = 7) uniform texture2D tAtlas;
+layout(set = 3, binding = 0) uniform sampler smp;
+layout(set = 3, binding = 2) uniform samplerShadow cmp;
+#define TEX(t, uv) texture(sampler2D(t, smp), uv)
+
+mediump float sunShadow(uint li, vec3 N) {
+  int first = int(lights[li].color.w); uint count = uint(lights[li].shadow.z);
+  if (first < 0 || count == 0u || f.counts.z == 0u) return 1.0;
+  float fade = saturate((f.shadowParams.w - vViewDepth) * 0.25); if (fade <= 0.0) return 1.0;   // soft end of the shadow range
+  uint vi = uint(first); if (count > 1u && vViewDepth > f.cascadeSplits.x) vi++;
+  vec3 P = vWorldPos + N * (lights[li].shadow.x * views[vi].params.x); vec4 c = views[vi].viewProj * vec4(P, 1.0);
+  vec2 uv = c.xy * vec2(0.5, -0.5) + 0.5; if (any(greaterThan(abs(uv - 0.5), vec2(0.5))) || c.z > 1.0) return 1.0;
+  vec4 r = views[vi].atlasRect; float t = f.shadowParams.x; uv = clamp(r.xy + uv * r.zw, r.xy + 2.0 * t, r.xy + r.zw - 2.0 * t);
+  mediump float s = 0.0;                                   // 4 bilinear comparisons = a smooth 3x3 texel kernel
+  s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-0.5, -0.5) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(0.5, -0.5) * t, c.z));
+  s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-0.5, 0.5) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(0.5, 0.5) * t, c.z));
+  return mix(1.0, s * 0.25, fade * lights[li].spot.w);
+}
+mediump vec3 skyAt(mediump vec3 d) { return mix(f.groundColor.rgb, mix(f.skyHorizon.rgb, f.skyZenith.rgb, saturate(d.y)), saturate(0.5 + d.y * 2.0)) * f.skyZenith.w; }
+
+void main() {
+  uint mi = inst[vInstance].meta.x, flags = materials[mi].flags.x, uvSets = materials[mi].flags.y;
+#ifdef NX_MASKED
+  uint fw = inst[vInstance].meta.w;
+  if ((fw & 4u) != 0u) { float t = float(fw >> 24) * (1.0 / 255.0), n = ign(gl_FragCoord.xy); if (((fw & 8u) != 0u) ? (n < t) : (n >= t)) discard; }
+#endif
+  vec4 xf = materials[mi].uvTransform; vec2 uv0 = vUV * xf.xy + xf.zw, uv1 = vUV1 * xf.xy + xf.zw;
+  #define UV(slot) (((uvSets >> (slot)) & 1u) != 0u ? uv1 : uv0)
+  mediump vec4 base = TEX(tBase, UV(kSlotBase)) * materials[mi].baseColor;
+#ifdef NX_MASKED
+  if (base.a < materials[mi].aoClip.y) discard;
+#endif
+  mediump vec4 mr = materials[mi].mrsn; mediump float metallic = mr.x, rough = mr.y;
+  if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec2 gb = TEX(tMetal, UV(kSlotMetal)).gb; rough *= gb.x; metallic *= gb.y; }
+  mediump vec3 emissive = vec3(0.0); vec4 em = materials[mi].emissive; if (em.w * (em.x + em.y + em.z) > 0.0) emissive = TEX(tEmissive, UV(kSlotEmissive)).rgb * em.rgb * em.w;
+  mediump vec3 N = normalize(vNormal); if (!gl_FrontFacing) N = -N;
+  vec3 toEye = f.cameraPos.xyz - vWorldPos; float dist = length(toEye); mediump vec3 V = toEye / dist;
+  if ((flags & kHasNormalMap) != 0u) {
+    mediump vec3 nt = TEX(tNormal, UV(kSlotNormal)).xyz * 2.0 - 1.0; if ((flags & kNormalGreenDown) == 0u) nt.y = -nt.y; nt.xy *= mr.w;
+    mediump vec3 T = normalize(vTangent.xyz - N * dot(N, vTangent.xyz)); N = normalize(T * nt.x + cross(N, T) * (vTangent.w * nt.y) + N * nt.z); }
+#ifdef NX_TRANSLUCENT
+  bool water = (flags & kWater) != 0u; float nearF = 1.0;
+  if (water) {
+    nearF = 1.0 - saturate((dist - 8.0) / 80.0); float tm = f.cameraParams.y; vec2 w1 = vWorldPos.xz * 0.9 + tm * vec2(0.7, 0.4), w2 = vWorldPos.xz * 2.1 - tm * vec2(0.5, -0.8);
+    mediump vec2 rip = vec2(cos(w1.x + w1.y * 0.6) * 0.6 + cos(w2.x * 1.3 - w2.y) * 0.35, cos(w1.y - w1.x * 0.5) * 0.6 + cos(w2.y * 1.1 + w2.x * 0.7) * 0.35);
+    N = normalize(N + vec3(rip.x, 0.0, rip.y) * (0.03 + 0.06 * nearF)); rough = 0.12; metallic = 0.0; }
+#endif
+  if ((flags & kUnlit) != 0u) { outColor = vec4(base.rgb + emissive, 1.0); return; }
+  rough = clamp(rough, 0.08, 1.0); metallic = saturate(metallic);
+  mediump vec3 diffuse = base.rgb * (1.0 - metallic), f0 = mix(vec3(0.08 * mr.z), base.rgb, metallic);
+  mediump float NoV = saturate(dot(N, V)), fr = 1.0 - NoV; fr *= fr; fr *= fr;
+  mediump vec3 lit = vec3(0.0), spec = vec3(0.0);
+  uint dirs = min(f.counts.x, 2u);
+  for (uint i = 0u; i < dirs; i++) {
+    mediump vec3 L = -lights[i].directionType.xyz; mediump float NoL = dot(N, L); if (NoL <= 0.0) continue;
+    mediump vec3 rad = lights[i].color.rgb * (NoL * sunShadow(i, vNormal)); lit += rad * (1.0 / kPI);
+    if (rough < 0.8) {   // GGX with the cheap visibility term of Karis (mobile); highp where the lobe is sharp
+      vec3 H = normalize(V + L); float NoH = saturate(dot(N, H)), VoH = saturate(dot(V, H)), a = max(rough * rough, 0.012), d = (NoH * a * a - NoH) * NoH + 1.0;
+      spec += (f0 + (1.0 - f0) * pow(1.0 - VoH, 5.0)) * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad; }
+  }
+  uint n = inst[vInstance].meta.z & 255u;
+  for (uint k = 0u; k < n; k++) {
+    uint li = (inst[vInstance].lights[k >> 2] >> ((k & 3u) * 8u)) & 255u; vec3 d = lights[li].positionRange.xyz - vWorldPos; float d2 = dot(d, d), rg = lights[li].positionRange.w;
+    if (d2 >= rg * rg) continue; float x = d2 / (rg * rg), w = 1.0 - x * x, att = w * w / (d2 + 1.0) * saturate(dot(N, d) * inversesqrt(d2));
+    if (uint(lights[li].directionType.w) == 2u) att *= spotAttenuation(dot(-d * inversesqrt(d2), lights[li].directionType.xyz), lights[li].spot.x, lights[li].spot.y);
+    lit += lights[li].color.rgb * (att * (1.0 / kPI)); }
+  mediump vec3 amb = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.5 + 0.5 * N.y) * f.skyZenith.w;
+  mediump vec3 col = diffuse * (lit + amb) + spec + emissive; mediump float alpha = 1.0;
+  if (rough >= 0.6) col += amb * (f0 * 0.8 + fr * (1.0 - rough) * 0.5 * (1.0 - f0));   // rough surfaces: blurred sky
+  else { mediump vec3 R = reflect(-V, N); col += skyAt(R) * (f0 + (1.0 - f0) * fr * (1.0 - rough)); }
+#ifdef NX_TRANSLUCENT
+  alpha = base.a;
+  if (water) { alpha = mix(alpha, 1.0, fr); mediump vec3 R = reflect(-V, N); R.y = abs(R.y);
+    col = diffuse * (lit + amb) * alpha * (1.0 - 0.85 * fr) + spec + skyAt(R) * mix(0.02, 0.85, fr); }
+  else col = diffuse * (lit + amb) * alpha + (col - diffuse * (lit + amb));
+#endif
+  // fog: same height integral as nx_fog.glsl
+  float dens = f.fogColor.w, fd = dist - f.fogParams.z;
+  if (dens > 0.0 && fd > 0.0) { float k = max(f.fogParams.x, 1e-4), h0 = f.cameraPos.y - f.fogParams.y, dh = k * (vWorldPos.y - f.cameraPos.y), e0 = exp(-k * h0);
+    float fh = abs(dh) > 1e-3 ? e0 * (1.0 - exp(-dh)) / dh : e0; mediump float amount = min(1.0 - exp(-dens * fd * max(fh, 0.0)), f.fogParams.w);
+    mediump float s = saturate(-dot(V, f.sunDir.xyz)); s *= s; s *= s; s *= s; col = mix(col, (f.fogColor.rgb + f.sunColor.rgb * s * 0.15) * alpha, amount); }
+  outColor = vec4(col, alpha);
+}

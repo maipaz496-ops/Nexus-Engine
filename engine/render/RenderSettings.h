@@ -87,6 +87,7 @@ struct RenderSettings {
   uint32_t maxLightsPerObject=16;   // local lights per draw (directional lights always apply)
   AntiAliasing antiAliasing=AntiAliasing::FXAA;
   AaQuality aaQuality=AaQuality::Medium;
+  bool lite=false;                     // cheap shading and post chain for small mobile GPUs (scene_lite.frag, post_lite.frag). Vulkan only; ignored when a G-buffer is needed
   float sharpness=0.f;                 // 0..1: contrast adaptive sharpening inside the FXAA / upscale pass (0 = off, no cost)
   ShadowSettings shadows; SSAOSettings ssao; BloomSettings bloom; DepthOfFieldSettings dof; MotionBlurSettings motionBlur;
   SSRSettings ssr; ColorSettings color; FogSettings fog; VolumetricFogSettings volFog; WaterRenderSettings water; SkySettings sky; DynamicResolutionSettings dynamicResolution; ProbeSettings probes; WindSettings wind; VisibilitySettings visibility; LodSettings lod; MemorySettings memory;

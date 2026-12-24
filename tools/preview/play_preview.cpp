@@ -21,6 +21,7 @@ int main(int argc,char** argv){
       else if(c=="wav"){ std::string name; in>>name; std::ofstream o(std::string(argv[4])+name+".f32",std::ios::binary); o.write((const char*)pcm.data(),(std::streamsize)(pcm.size()*4)); std::printf("%s: %.1f s | %s\n",name.c_str(),(double)pcm.size()/96000.0,host.audioReport().c_str()); pcm.clear(); }
       else if(c=="move"){ in>>x>>y; host.move(x,y); } else if(c=="look"){ in>>x>>y; host.look(x,y); } else if(c=="jump") host.jump(); else if(c=="camera") host.cycleCamera(); else if(c=="zoom"){ in>>x; host.zoom(x); }
       else if(c=="hour"){ in>>x; host.setTimeOfDay(x); } else if(c=="tp"){ in>>x>>y>>z; host.teleport(x,y,z); }
+      else if(c=="passes"){ for(auto& t:dev->passTimes()) std::printf("%s %.1f | ",t.name.c_str(),t.ms); std::printf("%s\n",host.stats().c_str()); }
       else if(c=="background"){ dev->releaseSurface(); for(int k=0;k<3;k++) host.frame(1.f/30.f); if(!dev->restoreSurface(d.width,d.height)){ std::printf("restoreSurface failed\n"); rc=1; } }
       else if(c=="shot"&&window) std::printf("%s\n",host.stats().c_str());
       else if(c=="shot"){ std::string name; in>>name; std::vector<uint8_t> px; uint32_t w=0,h=0; if(!dev->readbackDrawable(px,w,h)){ std::printf("readback failed\n"); rc=1; continue; }

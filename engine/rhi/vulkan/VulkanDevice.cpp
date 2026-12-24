@@ -13,6 +13,7 @@ namespace nx::rhi {
 namespace {
 using namespace vk;
 constexpr uint32_t kBindVertex=0, kBindFragment=16, kBindTexture=32, kBindSampler=48, kSlots=16, kBindings=64;   // see VulkanDevice.h
+constexpr uint32_t kTimedPasses=16, kQueries=2+2*kTimedPasses;   // 0,1 = frame; then begin / end of each offscreen pass
 constexpr VkImageLayout kShaderRead=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 VkFormat toVk(PixelFormat f,VkFormat drawable){
   switch(f){
@@ -98,7 +99,7 @@ struct SlotBuf { VkBuffer buffer=VK_NULL_HANDLE; VkDeviceSize offset=0, range=0;
 struct RingBlock { VkBuffer buffer=VK_NULL_HANDLE; MemAlloc mem; size_t size=0, used=0; };
 struct Frame {
   VkCommandPool pool=VK_NULL_HANDLE; VkCommandBuffer cmd=VK_NULL_HANDLE, cmdPresent=VK_NULL_HANDLE; VkFence fence=VK_NULL_HANDLE; VkSemaphore acquireSem=VK_NULL_HANDLE; VkQueryPool queries=VK_NULL_HANDLE;
-  std::vector<VkDescriptorPool> dpools; size_t dpoolIdx=0; std::vector<RingBlock> ring; size_t ringIdx=0; std::vector<std::function<void()>> graveyard; bool submitted=false;
+  std::vector<VkDescriptorPool> dpools; size_t dpoolIdx=0; std::vector<RingBlock> ring; size_t ringIdx=0; std::vector<std::function<void()>> graveyard; bool submitted=false; std::vector<std::string> passNames;
 };
 struct EndAtt { VkImage image; VkImageAspectFlags aspect; uint32_t level, slice; bool depth; };
 uint32_t parseLocalSizeX(const std::vector<uint32_t>& w,uint32_t out[3]){   // OpExecutionMode LocalSize (op 16, mode 17); returns 1 when found
@@ -124,7 +125,7 @@ public:
       VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO}; ai.commandPool=f.pool; ai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount=1; vkAllocateCommandBuffers(dev_,&ai,&f.cmd); vkAllocateCommandBuffers(dev_,&ai,&f.cmdPresent);
       VkFenceCreateInfo sf{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO}; sf.flags=VK_FENCE_CREATE_SIGNALED_BIT; vkCreateFence(dev_,&sf,nullptr,&f.fence);
       VkSemaphoreCreateInfo si{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO}; vkCreateSemaphore(dev_,&si,nullptr,&f.acquireSem);
-      if(timestamps_){ VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO}; qi.queryType=VK_QUERY_TYPE_TIMESTAMP; qi.queryCount=2; vkCreateQueryPool(dev_,&qi,nullptr,&f.queries); }
+      if(timestamps_){ VkQueryPoolCreateInfo qi{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO}; qi.queryType=VK_QUERY_TYPE_TIMESTAMP; qi.queryCount=kQueries; vkCreateQueryPool(dev_,&qi,nullptr,&f.queries); }
     }
     if(!createDummies()) { if(err&&err->empty()) *err="resource setup failed"; return false; }
     if(desc.surface){ if(!createSwapchain(desc.width,desc.height)){ if(err) *err="swapchain creation failed"; return false; } }
@@ -143,6 +144,7 @@ public:
   size_t allocatedBytes()const override{ return mem_.liveBytes(); }
   float lastGpuFrameMs()const override{ return gpuMs_.load(); }
   std::vector<std::string> diagnostics()const override{ std::lock_guard<std::mutex> l(diagMu_); return diag_; }
+  std::vector<PassTime> passTimes()const override{ return passTimes_; }
   size_t validationErrorCount()const override{ return validationErrors_.load(); }
   void noteValidation(bool error,const char* msg){ if(error) validationErrors_++; std::lock_guard<std::mutex> l(diagMu_); diag_.push_back(std::string(error?"validation error: ":"validation: ")+msg); }
 
@@ -259,12 +261,14 @@ public:
   void beginFrame() override{
     if(frameActive_) return; const uint32_t slot=nextSlot_; Frame& f=frames_[slot]; nextSlot_=(nextSlot_+1)%nFrames_; curSlot_=slot;
     vkWaitForFences(dev_,1,&f.fence,VK_TRUE,UINT64_MAX);
-    if(f.submitted&&f.queries){ uint64_t ts[2]; if(vkGetQueryPoolResults(dev_,f.queries,0,2,sizeof(ts),ts,8,VK_QUERY_RESULT_64_BIT)==VK_SUCCESS&&ts[1]>ts[0]) gpuMs_.store((float)((double)(ts[1]-ts[0])*props_.limits.timestampPeriod*1e-6)); }
+    if(f.submitted&&f.queries){ uint64_t ts[2]; if(vkGetQueryPoolResults(dev_,f.queries,0,2,sizeof(ts),ts,8,VK_QUERY_RESULT_64_BIT)==VK_SUCCESS&&ts[1]>ts[0]) gpuMs_.store((float)((double)(ts[1]-ts[0])*props_.limits.timestampPeriod*1e-6));
+      std::vector<PassTime> pt; for(size_t i=0;i<f.passNames.size();i++) if(vkGetQueryPoolResults(dev_,f.queries,2+2*(uint32_t)i,2,sizeof(ts),ts,8,VK_QUERY_RESULT_64_BIT)==VK_SUCCESS&&ts[1]>=ts[0]) pt.push_back({f.passNames[i],(float)((double)(ts[1]-ts[0])*props_.limits.timestampPeriod*1e-6)});
+      passTimes_=std::move(pt); } f.passNames.clear();
     vkResetFences(dev_,1,&f.fence); f.submitted=false;
     for(auto& fn:f.graveyard) fn(); f.graveyard.clear();
     vkResetCommandPool(dev_,f.pool,0); for(VkDescriptorPool p:f.dpools) vkResetDescriptorPool(dev_,p,0); f.dpoolIdx=0; for(auto& r:f.ring) r.used=0; f.ringIdx=0;
     VkCommandBufferBeginInfo bi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO}; bi.flags=VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT; vkBeginCommandBuffer(f.cmd,&bi); cmd_=f.cmd;
-    if(f.queries){ vkCmdResetQueryPool(cmd_,f.queries,0,2); vkCmdWriteTimestamp(cmd_,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,f.queries,0); }
+    if(f.queries){ vkCmdResetQueryPool(cmd_,f.queries,0,kQueries); vkCmdWriteTimestamp(cmd_,VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,f.queries,0); }
     frameActive_=true; drawableAcquired_=false; split_=false; imageIndex_=0;
   }
   // Everything before the first pass on the screen is submitted on its own, without waiting for a free screen image. In one submission that wait (up to a whole refresh)
@@ -301,6 +305,7 @@ public:
     const VkRenderPass pass=renderPass(pf,lo,so,hasDepth?&lo[na-1]:nullptr); if(!pass) return;
     VkFramebufferCreateInfo fbi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO}; fbi.renderPass=pass; fbi.attachmentCount=na; fbi.pAttachments=views; fbi.width=ext.width; fbi.height=ext.height; fbi.layers=1; VkFramebuffer fb=VK_NULL_HANDLE;
     if(vkCreateFramebuffer(dev_,&fbi,nullptr,&fb)!=VK_SUCCESS){ note("vkCreateFramebuffer failed"); return; } defer([this,fb]{ vkDestroyFramebuffer(dev_,fb,nullptr); });
+    timed_=-1; { Frame& fr=frames_[curSlot_]; if(!rp.toDrawable&&fr.queries&&fr.passNames.size()<kTimedPasses){ timed_=(int)fr.passNames.size(); fr.passNames.push_back(rp.debugName?rp.debugName:"pass"); vkCmdWriteTimestamp(cmd_,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,fr.queries,2+2*(uint32_t)timed_); } }
     VkRenderPassBeginInfo rb{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO}; rb.renderPass=pass; rb.framebuffer=fb; rb.renderArea={{0,0},ext}; rb.clearValueCount=na; rb.pClearValues=clr; vkCmdBeginRenderPass(cmd_,&rb,VK_SUBPASS_CONTENTS_INLINE);
     passFormats_=pf; passClockwise_=rp.frontFaceClockwise;
     passExt_=ext; inPass_=true; curPipe_=nullptr; resetBindings(); VkRect2D sc{{0,0},ext}; vkCmdSetScissor(cmd_,0,1,&sc); setViewport(Viewport{0,0,(float)ext.width,(float)ext.height});
@@ -321,7 +326,7 @@ public:
     Buf* b=buf(ib); if(!b||!prepareDraw()) return; vkCmdBindIndexBuffer(cmd_,b->buffer,0,idx32?VK_INDEX_TYPE_UINT32:VK_INDEX_TYPE_UINT16); vkCmdDrawIndexed(cmd_,count,std::max(1u,instances),0,0,base); }
   void draw(uint32_t vertexCount,uint32_t instances) override{ if(prepareDraw()) vkCmdDraw(cmd_,vertexCount,std::max(1u,instances),0,0); }
   void endRenderPass() override{
-    if(!inPass_) return; vkCmdEndRenderPass(cmd_); inPass_=false; std::vector<VkImageMemoryBarrier2> post;
+    if(!inPass_) return; vkCmdEndRenderPass(cmd_); inPass_=false; if(timed_>=0) vkCmdWriteTimestamp(cmd_,VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,frames_[curSlot_].queries,3+2*(uint32_t)timed_); std::vector<VkImageMemoryBarrier2> post;
     for(const EndAtt& e:ends_) post.push_back(imageBarrier(e.image,e.aspect,e.level,1,e.slice,1,e.depth?VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL:VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,e.depth?VK_IMAGE_LAYOUT_DEPTH_STENCIL_READ_ONLY_OPTIMAL:kShaderRead));
     barriers(cmd_,post.data(),(uint32_t)post.size()); ends_.clear(); curPipe_=nullptr;
   }
@@ -582,7 +587,7 @@ private:
   }
 
   VulkanDeviceDesc desc_; uint32_t nFrames_=2, family_=0; VkInstance instance_=VK_NULL_HANDLE; VkDebugUtilsMessengerEXT messenger_=VK_NULL_HANDLE; bool debugUtils_=false; VkPhysicalDevice phys_=VK_NULL_HANDLE; VkPhysicalDeviceProperties props_{}; VkPhysicalDeviceFeatures features_{};
-  VkDevice dev_=VK_NULL_HANDLE; VkQueue queue_=VK_NULL_HANDLE; bool timestamps_=false, anisotropy_=false; MemoryAllocator mem_; ShaderLibrary shaders_; std::unordered_map<std::string,std::unique_ptr<ShaderMod>> modules_; std::vector<Layout> layouts_; std::unordered_map<std::string,uint32_t> layoutIndex_; std::unordered_map<std::string,VkRenderPass> passes_; PassFormats passFormats_; bool passClockwise_=false, split_=false;
+  VkDevice dev_=VK_NULL_HANDLE; VkQueue queue_=VK_NULL_HANDLE; bool timestamps_=false, anisotropy_=false; MemoryAllocator mem_; ShaderLibrary shaders_; std::unordered_map<std::string,std::unique_ptr<ShaderMod>> modules_; std::vector<Layout> layouts_; std::unordered_map<std::string,uint32_t> layoutIndex_; std::unordered_map<std::string,VkRenderPass> passes_; PassFormats passFormats_; bool passClockwise_=false, split_=false; int timed_=-1; std::vector<PassTime> passTimes_;
   VkCommandPool oneShotPool_=VK_NULL_HANDLE; VkFence oneShotFence_=VK_NULL_HANDLE; std::mutex queueMu_;
   Slots<Buf> buffers_; Slots<Tex> textures_; Slots<Samp> samplers_; Slots<Pipe> pipes_; std::vector<Frame> frames_; uint32_t nextSlot_=0, curSlot_=0; bool frameActive_=false, inPass_=false, inCompute_=false; VkCommandBuffer cmd_=VK_NULL_HANDLE;
   VkBuffer dummyBuf_=VK_NULL_HANDLE; MemAlloc dummyMem_; VkSampler dummySampler_=VK_NULL_HANDLE; VkImageView dummyView_=VK_NULL_HANDLE, dummyCubeView_=VK_NULL_HANDLE; TextureHandle dummyTex_[2];

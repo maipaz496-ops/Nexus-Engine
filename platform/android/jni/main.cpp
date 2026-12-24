@@ -50,7 +50,7 @@ void run(){
     host->move(mx,my); if(lx!=0||ly!=0) host->look(lx,ly); if(zoom!=1) host->zoom(zoom); if(jump) host->jump(); if(cam) host->cycleCamera(); if(night){ isNight=!isNight; host->setTimeOfDay(isNight?21.5f:10.f); }
     const auto now=std::chrono::steady_clock::now(); const float dt=std::chrono::duration<float>(now-last).count(); last=now;
     host->frame(dt>0.f?dt:.016f); (void)win;
-    if(frames++%20==0){ std::string s="ok\n"+dev->deviceName()+"\n"+host->stats(); const auto di=dev->diagnostics(); if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; setStatus(s); }
+    if(frames++%20==0){ std::string s="ok\n"+dev->deviceName()+"\n"+host->stats(); { s+="\n"; for(const auto& t:dev->passTimes()){ char b[48]; std::snprintf(b,sizeof b,"%s %.1f  ",t.name.c_str(),t.ms); s+=b; } } const auto di=dev->diagnostics(); if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; setStatus(s); }
   }
 }
 }

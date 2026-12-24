@@ -36,6 +36,8 @@ public:
   virtual bool readbackBuffer(BufferHandle,size_t offset,size_t size,void* out)=0;
   virtual std::vector<std::string> diagnostics()const=0;                                                                  // validation / creation errors collected so far
   virtual size_t validationErrorCount()const=0;
+  struct PassTime { std::string name; float ms=0; };
+  virtual std::vector<PassTime> passTimes()const=0;                 // offscreen passes of the most recent finished frame (same thread as beginFrame)
   // Window surfaces come and go on Android (background / foreground). Both outside a frame; frames in between draw nothing to the screen.
   virtual void releaseSurface()=0;
   virtual bool restoreSurface(uint32_t width,uint32_t height)=0;   // asks VulkanDeviceDesc::surface again

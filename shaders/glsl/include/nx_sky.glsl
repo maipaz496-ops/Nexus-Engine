@@ -12,8 +12,12 @@ float hash21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.3
 float vnoise2(vec2 p) { vec2 i = floor(p), fr = fract(p); fr = fr * fr * (3.0 - 2.0 * fr);
   return mix(mix(hash21(i), hash21(i + vec2(1, 0)), fr.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), fr.x), fr.y); }
 float cloudDensity(vec2 p, float coverage) {
+#ifdef NX_LITE   // two octaves with the weight of four
+  float m = 0.62 * vnoise2(p) + 0.3175 * vnoise2(p * 2.03 + 17.0), th = 1.0 - coverage; return smoothstep(th - 0.08, th + 0.22, m);
+#else
   float n = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { n += a * vnoise2(p); p = p * 2.03 + 17.0; a *= 0.5; }
   float thr = 1.0 - coverage; return smoothstep(thr - 0.08, thr + 0.22, n);
+#endif
 }
 // Moon disc: orthographic view of a sphere lit by the sun (phase from the real sun direction, nudged towards full so it lights the night), with dark seas, two sizes of craters and a soft glow.
 float moonCraters(vec2 p, float scale, float seed) {   // > 0 bright rim, < 0 darker floor
@@ -67,6 +71,9 @@ vec3 sunLayer(vec3 d, float t, bool withDisc) {
   float x = length(cross(d, f.sunDir.xyz)) / R;
   float cloud = f.cloudParams.x;
   vec3 warm = vec3(1.0, 0.80, 0.58);
+#ifdef NX_LITE   // far from the disc only the wide halo is left
+  if (x > 30.0) return f.sunColor.rgb * warm * (0.30 / (1.0 + (x * x) * 0.035) * (1.0 - 0.6 * cloud) * smoothstep(-0.0015, 0.0015, t));
+#endif
   vec3 sun = vec3(0.0);
   float glow = exp(-x * 0.9) * 0.55 + exp(-x * 0.18) * 0.16;
   float halo = 0.30 / (1.0 + (x * x) * 0.035);
@@ -90,7 +97,7 @@ vec3 skyRadiance(vec3 d, bool withSun) {
                    : mix(f.skyHorizon.rgb, f.groundColor.rgb, saturate(-t * 4.0));
     float cosT = dot(d, f.sunDir.xyz);
     const float g = 0.76;
-    float mie = (1.0 - g * g) / (4.0 * kPI * pow(max(1e-4, 1.0 + g * g - 2.0 * g * cosT), 1.5));
+    float mb = max(1e-4, 1.0 + g * g - 2.0 * g * cosT), mie = (1.0 - g * g) / (4.0 * kPI * mb * sqrt(mb));
     col += f.sunColor.rgb * mie * 0.025 * saturate(t * 8.0 + 1.0);
     col += sunLayer(d, t, withSun);
     col = skyLayers(d, col, withSun);
