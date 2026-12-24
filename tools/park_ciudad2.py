@@ -113,9 +113,26 @@ def corner(sig):
         for a in np.arange(3) * 2 * math.pi / 3:
             c, s_ = math.cos(a), math.sin(a); beam(me, 'white', (5 * c, 0, 5 * s_), (1.2 * math.cos(a + 1.9), 22, 1.2 * math.sin(a + 1.9)), .9, .45)
             if not lod: beam(me, 'led', (5.5 * c, .2, 5.5 * s_), (1.75 * math.cos(a + 1.9), 21, 1.75 * math.sin(a + 1.9)), .12, .12)
+    def cables(me, win):
+        """narrow streets: cables with small lamps from wall to wall, and yellow posts where the crossings begin"""
+        for f, k, h, o, qa, qb in ((w, 'w', hh, hv, 0, 2), (e, 'e', hh, hv, 1, 3), (n, 'n', hv, hh, 0, 1), (s, 's', hv, hh, 2, 3)):
+            if not f: continue
+            if h == 5 and not ring and Q[qa] == Q[qb] == 'L':
+                for d, y_ in ((33., 9.2), (43.5, 8.3)):
+                    if not win.contains(Point(*side(k, d, .01))): continue
+                    P_ = [(t, y_ - 1.5 * (1 - (t / 15.6) ** 2)) for t in np.linspace(-15.6, 15.6, 9)]
+                    for (a, ya), (b, yb) in zip(P_, P_[1:]): p, q = side(k, d, a), side(k, d, b); beam(me, 'fin', (p[0], ya, p[1]), (q[0], yb, q[1]), .035, .035)
+                    for a, ya in P_[1:-1]: p = side(k, d, a); me.box('led', V(p[0] - .09, ya - .30, p[1] - .09), V(p[0] + .09, ya - .04, p[1] + .09), 'xXzZy')
+            r1 = 34.5 if ring else o + RC * .55
+            for sg in (-1, 1):
+                if Q[qa if sg < 0 else qb] != 'L': continue
+                for d in (r1 + 4.6, r1 + 6.2, r1 + 7.8):
+                    p = side(k, d, sg * (h + .5))
+                    if win.contains(Point(*p)): me.box('yellow', V(p[0] - .07, YB, p[1] - .07), V(p[0] + .07, YB + .85, p[1] + .07), 'xXzZY')
     for win in (sbox(-50, -50, 0, 0), sbox(0, -50, 50, 0), sbox(-50, 0, 0, 50), sbox(0, 0, 50, 50)):
         me = Mesh(); paint(me, up + [(None, road)], YB, win); edge(me, win)
         if A_: paint(me, [('asphalt', road)] + [(m, g.intersection(road)) for m, g in marks], 0., road.intersection(win)); kerbs(me, road, win)
+        cables(me, win)
         if ring and win.bounds[0] < 0 and win.bounds[1] < 0: sculpture(me, 0)
         near.append(me)
     F_ = Mesh(); keep = [(m, g.simplify(.15)) for m, g in far_up if m != 'kerb']; rf = road.simplify(.12); paint(F_, keep + [(None, rf)], YB, cell); edge(F_, sbox(-51, -51, 51, 51))

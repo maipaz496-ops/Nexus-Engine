@@ -11,8 +11,10 @@ vec3 toLinear(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.0125
 #ifdef NX_TONE
 layout(std140, set = 1, binding = 0) uniform NxToneMapParams { float exposure, brightness, contrast, saturation; float gamma, vignette, bloomIntensity; uint toneMapper; vec4 whiteBalance; vec4 colorFilter; vec4 texel; uint outputLinear, writeLuma; uvec2 pad; } p;
 layout(set = 2, binding = 0) uniform texture2D tHdr;
+layout(set = 2, binding = 1) uniform mediump texture2D tBloom;
 void main() {
-  vec3 x = SAMP(tHdr, vUV).rgb * (p.exposure * p.whiteBalance.rgb * p.colorFilter.rgb); x = max(x, vec3(0.0));
+  vec3 x = SAMP(tHdr, vUV).rgb; if (p.bloomIntensity > 0.0) x += SAMP(tBloom, vUV).rgb * p.bloomIntensity;
+  x *= (p.exposure * p.whiteBalance.rgb * p.colorFilter.rgb); x = max(x, vec3(0.0));
   mediump vec3 c = saturate((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)) * p.brightness;
   mediump vec3 e = toSrgb(saturate(c)); e = saturate((e - 0.5) * p.contrast + 0.5); mediump float l = dot(e, vec3(0.2126, 0.7152, 0.0722)); e = saturate(mix(vec3(l), e, p.saturation));
   mediump vec2 v = vUV - 0.5; e *= 1.0 - p.vignette * dot(v, v) * 1.6;

@@ -23,7 +23,7 @@ vec3 down13(vec2 uv, vec2 tx, bool karis) {
 }
 void main() {
 #if defined(NX_PREFILTER)
-  vec3 c = min(down13(vUV, p.texel.xy, true), vec3(6.0e4));
+  vec3 c = min(down13(vUV, p.texel.xy, true), vec3(p.scatter < 0.0 ? -p.scatter : 6.0e4));   // phones pass a ceiling: a lamp next to the camera must not flood the picture
   float br = max(c.r, max(c.g, c.b));
   float rq = clamp(br - p.threshold + p.knee, 0.0, 2.0 * p.knee); rq = rq * rq / (4.0 * p.knee + 1e-5);
   outColor = vec4(c * max(rq, br - p.threshold) / max(br, 1e-5), 1.0);

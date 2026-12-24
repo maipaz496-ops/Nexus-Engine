@@ -45,7 +45,7 @@ struct LightGPU { vec4 positionRange, directionType, color, spot, shadow; };
 struct ShadowViewGPU { mat4 viewProj; vec4 atlasRect; vec4 params; };
 struct ProbeGPU { vec4 position, boxMin, boxMax; };
 
-const uint kPackedORM = 1u, kNormalGreenDown = 2u, kUnlit = 4u, kHasNormalMap = 8u, kMetalRoughGB = 128u, kWater = 256u, kSplat = 512u, kRooms = 1024u;
+const uint kPackedORM = 1u, kNormalGreenDown = 2u, kUnlit = 4u, kHasNormalMap = 8u, kMetalRoughGB = 128u, kWater = 256u, kSplat = 512u, kRooms = 1024u, kFacade = 2048u, kStreet = 4096u;
 const uint kSlotBase = 0u, kSlotNormal = 1u, kSlotMetal = 2u, kSlotRough = 3u, kSlotAO = 4u, kSlotEmissive = 5u;
 const float kPI = 3.14159265358979;
 const float kMinRoughness = 0.045;

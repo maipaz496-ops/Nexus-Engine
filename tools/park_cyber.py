@@ -3,7 +3,7 @@
 CM2 = {f'fach_{k}': dict(tex=f'fach_{k}.jpg', emisTex=f'fach_{k}_e.jpg', emis=(1, 1, 1), power=0, rough=q, **x) for k, q, x in (('vidrio', .14, dict(ior=1.9)), ('panel', .85, {}), ('banda', .24, dict(ior=1.7)), ('celda', .85, {}))}
 CM2.update(hormigon=dict(tex='hormigon.jpg', normal='hormigon_n.jpg', base=(.80, .80, .84), rough=.78), zocalo=dict(tex='zocalo.jpg', emisTex='zocalo_e.jpg', emis=(1, 1, 1), power=0, rough=.82), neon=dict(tex='neon.jpg', emisTex='neon.jpg', base=(.16, .16, .16), emis=(1, 1, 1), power=1, rough=.85), acero=dict(base=(.17, .175, .20), rough=.82, metal=.1), oscuro=dict(base=(.075, .078, .092), rough=.85))
 CY, MA, AM, VI = range(4); SIZE['hormigon'] = 4.
-KIT = {**{n: (k * 256, 0, 256, 320) for k, n in enumerate(('ramen', 'arcade', 'ropa', 'farma'))}, **{n: (k * 256, 320, 256, 320) for k, n in enumerate(('nox', '404', 'lobby', 'puerta'))}, 'ac': (0, 768, 128, 96), 'maq0': (128, 768, 128, 256), 'maq1': (256, 768, 128, 256), **{n: (384 + k % 4 * 64, 768 + k // 4 * 64, 64, 64) for k, n in enumerate(('piso', 'calido', 'frio', 'violeta', 'verde', 'negro', 'rojo', 'blanco'))}, **{n: (640 + k * 64, 896, 64, 64) for k, n in enumerate(('farol', 'gris', 'vino', 'azul'))}, 'chapa': (0, 706, 1024, 56), 'p07': (640, 768, 192, 128), 'zona3': (832, 768, 192, 128)}
+KIT = {**{n: (k * 256, 0, 256, 320) for k, n in enumerate(('ramen', 'arcade', 'ropa', 'farma'))}, **{n: (k * 256, 320, 256, 320) for k, n in enumerate(('nox', '404', 'lobby', 'puerta'))}, 'ac': (0, 768, 128, 96), 'maq0': (128, 768, 128, 256), 'maq1': (256, 768, 128, 256), **{n: (384 + k % 4 * 64, 768 + k // 4 * 64, 64, 64) for k, n in enumerate(('piso', 'calido', 'frio', 'violeta', 'verde', 'negro', 'rojo', 'blanco'))}, **{n: (640 + k * 64, 896, 64, 64) for k, n in enumerate(('farol', 'gris', 'vino', 'azul'))}, 'lisa': (384, 896, 256, 128), 'chapa': (0, 706, 1024, 56), 'p07': (640, 768, 192, 128), 'zona3': (832, 768, 192, 128)}
 TONE = dict(ramen='calido', arcade='violeta', ropa='frio', farma='verde')
 def rectp(x0, x1, z0, z1): return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
 def ngon(n, rad, a0=0., cx_=0., cz_=0.): return [(cx_ + rad * math.cos(a0 + 2 * math.pi * k / n), cz_ + rad * math.sin(a0 + 2 * math.pi * k / n)) for k in range(n)]
@@ -21,8 +21,9 @@ class Cyber:
             if L_ < .05: continue
             N_ = np.cross(Q[1] - Q[0], Q[3] - Q[0]); N_ = unit(N_); mid = V((a[0] + b[0]) / 2 - c[0], 0, (a[1] + b[1]) / 2 - c[1]); N_ = N_ if N_ @ mid > 0 else -N_
             m = max(1, round(L_ / cell)); u0 = (uo + k * 3) / 8; u1 = u0 + m / 8; v0 = -round(y0 / fl) / 16; v1 = v0 - (y1 - y0) / fl / 16
-            if N_ @ np.cross(unit(Q[1] - Q[0]), V(0, 1, 0)) < 0: u0, u1 = u1, u0                     # letters and numbers read the right way round
-            s.me.quad(mat, Q, N_, unit(Q[1] - Q[0]), [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+            tg = unit(Q[1] - Q[0])
+            if N_ @ np.cross(tg, V(0, 1, 0)) < 0: u0, u1 = u1, u0; tg = -tg                     # letters and numbers read the right way round
+            s.me.quad(mat, Q, N_, tg, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
         if cap: s.lid(B_, y1)
     def lid(s, P_, y, mat='oscuro'): fill(s.me, mat, Polygon([(x + s.ox, z + s.oz) for x, z in P_]), y)
     def box(s, mat, x0, x1, y0, y1, z0, z1, f='xXzZY'): s.me.box(mat, s.P(x0, y0, z0), s.P(x1, y1, z1), f)
@@ -84,7 +85,7 @@ class Cyber:
         for f in s.faces(P_):
             L_ = f[3]; n = max(1, round(L_ / 4.3)); w = L_ / n; bag = []
             for k in range(n):
-                if not bag: bag = [str(v) for v in q.permutation(['ramen', 'nox', 'arcade', 'ropa', 'puerta', 'farma', '404', 'lobby'])]
+                if not bag: bag = [str(v) for v in q.permutation(['ramen', 'lisa', 'arcade', 'ropa', 'puerta', 'farma', 'lisa', 'lobby', str(q.choice(['nox', '404', 'lisa', 'ropa', 'ramen']))])]
                 kind_ = bag.pop(); a, b = k * w + .38, (k + 1) * w - .38; shop = kind_ in TONE
                 if s.lod: s.fq(f, 'zocalo', a, b, 0, H_, 0, kind_); continue
                 dp = -1.15 if shop else -.24; y0 = .42 if shop else 0.; s.fq(f, 'zocalo', a, b, y0, H_, dp, kind_)
@@ -246,7 +247,7 @@ def tower(b, h, mat, form, col):
         for x in (-10, 10): b.box('acero', x - .3, x + .3, h, h + 9, 12, 12.5)
         b.screen(('w0', 'w1')[q % 2], (0, h + 6, 12.6), (0, 0, 1), 24, 12); [b.screen(f's{(q + k) % 8}', (-9.5 + k * 9.5, 9 + (k % 2) * 4.2, 13), (0, 0, 1), 8.6, 3.3) for k in range(3)]
     if form != 'baja':
-        s_ = -1 if q % 2 else 1; b.screen(f's{q}', (0, 8.6, 13.1), (0, 0, 1), 8.6, 3.2)
+        s_ = -1 if q % 2 else 1
         if h > 60: b.screen(f'p{q % 3}', (-4 if form == 'ele' else 0, min(h * .42, 60), 13 if form not in ('pilas', 'aguja') else 13.4), (0, 0, 1), 11, 22, .6 if form != 'pilas' else 1.2)
         if form in ('recta', 'ele', 'chaflan') and not b.lod: b.blade(f'v{q % 2}', s_ * W_ if form != 'ele' else -W_, 20, 7 if s_ < 0 else -9, s_ if form != 'ele' else -1, 3.4, 13.6)
         b.pipes(W_ if form == 'recta' else -W_, -12, 12, 6, h * .5 if form == 'ele' else h, 1 if form == 'recta' else -1, 4) if form in ('recta', 'ele') else None

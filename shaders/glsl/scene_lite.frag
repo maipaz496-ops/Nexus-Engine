@@ -6,12 +6,16 @@ precision highp float; precision highp int;
 //   textures only when the material really has them, 16-bit maths (mediump) for colours, and no `discard` in the opaque variant so tile GPUs can reject hidden pixels.
 //   Characters (-DNX_CHAR, picked by MaterialSwitch, the city never pays for it): fs_lite_char (clothes) | fs_lite_skin (+NX_SKIN) | fs_lite_hair (+NX_HAIR) | fs_lite_hair_masked (+NX_HAIR NX_MASKED).
 //   They add a camera-side fill and a rim (f.aoParams.w, follows the time of day) and drop windows, rooms and unlit.
+//   fs_lite_city (-DNX_CITY): walls, glass and streets of the neon city (nx_city.glsl)
 //   fs_lite (opaque) | fs_lite_masked (-DNX_MASKED, also LOD cross-fades) | fs_lite_blend (-DNX_TRANSLUCENT, water included)
 #if defined(NX_MASKED) && !defined(NX_HAIR)
 #define NX_LEAVES
 #endif
 #include "nx_types.glsl"
 #include "nx_rooms.glsl"
+#ifdef NX_CITY
+#include "nx_city.glsl"
+#endif
 layout(location = 0) in vec3 vWorldPos;
 layout(location = 1) in mediump vec3 vNormal;
 layout(location = 2) in mediump vec4 vTangent;
@@ -90,6 +94,20 @@ void main() {
 #endif
 #ifndef NX_CHAR
   if ((flags & kUnlit) != 0u) { outColor = vec4(base.rgb + emissive, 1.0); if (vUV1.y > 0.0) outColor.rgb = nxInterior(base.rgb, vTangent.xyz, vUV1, rough, vWorldPos, toEye / dist, mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w); return; }   // furnished rooms carry their light
+#ifdef NX_CITY
+  if ((flags & kFacade) != 0u) {
+    float night = saturate(em.w), y0 = max(vWorldPos.y - 5.0, 0.0); vec3 T = normalize(vTangent.xyz), sky0 = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w; float seed = ch1(floor(inst[vInstance].model[3].xz * 0.1));
+    Facade w = cityFacade(tEmissive, smp, uv0, vWorldPos, N, T, V, seed, mr.x, mr.z, night, sky0); float glint = 0.0;
+    vec3 li = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.5 + 0.5 * N.y) * f.skyZenith.w, R = reflect(-V, w.N); for (uint i = 0u; i < min(f.counts.x, 2u); i++) li += lights[i].color.rgb * (saturate(-dot(N, lights[i].directionType.xyz)) * (1.0 / kPI));
+    float NoV = saturate(dot(N, V)), fr = 1.0 - NoV; fr = fr * fr * fr * fr * fr; float F = w.f0 + (1.0 - w.f0) * fr; vec3 skyR = mix(f.skyHorizon.rgb, f.skyZenith.rgb, saturate(R.y)) * f.skyZenith.w; float sg = saturate(dot(R, f.sunDir.xyz)); sg *= sg; sg *= sg; sg *= sg; skyR += f.sunColor.rgb * (0.05 * sg + 0.55 * pow(sg, 40.0));
+    vec3 mirror = dist < 420.0 ? cityMirror(vWorldPos, R, night, skyR, sky0, smoothstep(30.0, 200.0, dist)) : mix(skyR, sky0 * 0.4, 0.45 * saturate(1.0 - R.y * 2.0));
+    vec3 tube = cityNeon(ch1(vec2(seed * 31.0, 4.0))); vec3 wall = base.rgb * (li + tube * (night * 0.42 * exp(-y0 * 0.085))) + skyAt(R) * (0.04 + 0.5 * fr) * 0.35;
+    float strip = TEX(tEmissive, uv0).b; vec3 col = mix(wall, w.color * (1.0 - F) + mirror * F * mix(vec3(0.80, 0.93, 1.0), vec3(1.0), fr), w.glass) + tube * strip * mix(0.06, 0.85, night);
+    float dens = f.fogColor.w, fd = dist - f.fogParams.z;
+    if (dens > 0.0 && fd > 0.0) { float k = max(f.fogParams.x, 1e-4), dh = k * (vWorldPos.y - f.cameraPos.y), e0 = exp(-k * (f.cameraPos.y - f.fogParams.y)), fh = abs(dh) > 1e-3 ? e0 * (1.0 - exp(-dh)) / dh : e0;
+      mediump float s = saturate(-dot(V, f.sunDir.xyz)); s *= s; s *= s; s *= s; col = mix(col, f.fogColor.rgb + f.sunColor.rgb * s * 0.15, min(1.0 - exp(-dens * fd * max(fh, 0.0)), f.fogParams.w)); }
+    outColor = vec4(col, 1.0); return; }
+#endif
   bool glass = rough < 0.1;
 #ifndef NX_MASKED
 #ifndef NX_TRANSLUCENT
@@ -108,6 +126,14 @@ void main() {
 #endif
 #if !defined(NX_MASKED) && !defined(NX_CHAR)
   if ((flags & kRooms) != 0u) { vec2 tilt; vec3 T = normalize(vTangent.xyz), W = normalize(vNormal); emissive = nxRoom(tBase, smp, uv0, W, T, toEye / dist, em.w, mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w, materials[mi].baseColor.rgb, tilt); base.rgb = vec3(0.0); N = normalize(W + T * tilt.x + vec3(0.0, tilt.y, 0.0)); }
+#endif
+#ifdef NX_CITY
+  float cnight = saturate((em.w - 0.6) * 2.5), wet = 0.0; vec3 bounce = vec3(0.0);
+  { vec4 foot = dist < 160.0 && vWorldPos.y < 9.0 && vWorldPos.y > -1.0 ? cityFoot(vWorldPos, cnight) : vec4(0.0, 0.0, 0.0, 1.0); bool flat_ = vNormal.y > 0.7;
+    if (flat_) { bounce = foot.rgb * 0.62; base.rgb *= mix(1.0, foot.a, 0.75);
+      if (dist < 200.0) { vec2 q = vWorldPos.xz; float n = cnoise(q * 0.13) + 0.45 * cnoise(q * 0.47 + 9.0) + 0.16 * cnoise(q * 1.9); wet = smoothstep(0.80, 0.98, n) * mix(0.55, 1.0, cnight) * (1.0 - smoothstep(120.0, 200.0, dist));   // puddles, on a film of water at night
+        N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.94 * wet)); base.rgb *= 1.0 - 0.45 * wet - 0.12 * cnight; } }
+    else bounce = cityNeon(ch1(floor(vWorldPos.xz * 0.02) + 3.0)) * (cnight * 0.20 * exp(-abs(vWorldPos.y - 5.0) * 0.22)); }
 #endif
   rough = clamp(rough, 0.08, 1.0); metallic = saturate(metallic);
   mediump vec3 diffuse = base.rgb * (1.0 - metallic), f0 = mix(vec3(0.08 * mr.z), base.rgb, metallic);
@@ -162,6 +188,9 @@ void main() {
 #ifdef NX_LEAVES
     att *= 0.4;   // the lamp hangs among the leaves: at full strength the crown turns neon
 #endif
+#ifdef NX_CITY
+    if (vNormal.y > 0.7) { vec3 R = reflect(-V, N), Ld = d * inversesqrt(d2); float a = max(dot(normalize(vec3(R.x, R.y * 0.35, R.z)), normalize(vec3(Ld.x, Ld.y * 0.35, Ld.z))), 0.0); a *= a; a *= a; a *= a; a *= a; a *= a; a *= a; a *= a; a *= a; spec += lights[li].color.rgb * (0.0022 * w * w / (1.0 + d2 * 0.02) * a * (0.25 * cnight + wet)); }   // lamps drawn out on wet ground
+#endif
     lit += lights[li].color.rgb * (att * (1.0 / kPI)); }
   mediump vec3 amb = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.5 + 0.5 * N.y) * f.skyZenith.w;
 #ifdef NX_HAIR   // the underside of a lock is lit through the thin hair above it
@@ -170,7 +199,16 @@ void main() {
 #ifdef NX_CHAR   // never a black cut-out: a soft light from the camera where no other light falls, and a rim from the sky behind
   mediump vec3 rim = (amb * 0.35 + f.aoParams.w * 1.5) * (fr * (0.6 + 0.4 * N.y)); amb += f.aoParams.w * (0.35 + 0.65 * NoV) * saturate(1.0 - 2.0 * lit.g);
 #endif
+#ifdef NX_CITY
+  lit += bounce;
+#endif
   mediump vec3 col = diffuse * (lit + amb) + spec + emissive; mediump float alpha = 1.0;
+#ifdef NX_CITY   // mirrors: puddles and the wet film; the panes of the shops (the lit pictures of the street atlas lie behind glass)
+  { bool ground = vNormal.y > 0.7, pane = !ground && em.x > 0.0 && (uv0.y < 0.3125 || (uv0.y < 0.625 && uv0.x > 0.5 && uv0.x < 0.75) || (uv0.y > 0.75 && uv0.y < 0.875 && uv0.x > 0.4375 && uv0.x < 0.625)) && dist < 70.0;
+    float film = ground ? max(wet, 0.30 * cnight) : 0.0; if (pane || (film > 0.02 && dist < 170.0)) {
+      vec3 M = ground ? normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.75)) : normalize(vNormal), R = reflect(-V, M); R.y = ground ? max(R.y, 0.02) : R.y; float c = 1.0 - saturate(dot(M, V)), c2 = c * c, F = (ground ? 0.03 : 0.045) + 0.95 * c2 * c2 * c; vec3 sky0 = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w;
+      vec3 seen = cityMirror(vWorldPos + M * 0.05, R, cnight, skyAt(R), sky0, ground ? mix(1.0, 0.25, wet) : 0.0); F *= ground ? film : 1.0; col = col * (1.0 - F) + seen * F; } }
+#endif
 #ifdef NX_HAIR
   { mediump float il = inversesqrt(2.0 + 2.0 * abs(V.y)), b = (S.y + SoV) * il + (N.y + NoV) * il * (0.10 - jit); b = saturate(1.0 - b * b); b *= b; b *= b; b *= b; col += (amb * b * 0.28 + rim) * base.rgb; }   // the sky's own soft ring; no mirror
 #else

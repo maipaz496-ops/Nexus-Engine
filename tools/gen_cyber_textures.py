@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Facades, neon signs and screens of the second city (original names and artwork, no brands). usage: gen_cyber_textures.py <texture dir>
-fach_<k>.jpg + _e.jpg   four facades, 8 windows x 16 floors each (what the sun sees / what glows at night)
+fach_<k>.jpg + _e.jpg   four facades, 8 windows x 16 floors each: colour, and a mask for the shader (glass, what is in the rooms, bands of light)
 zocalo.jpg + _e.jpg     street level atlas: four shops, shutters, lobby, door, louvres, air conditioners, vending machines
 hormigon.jpg + _n.jpg   dark cast concrete with joints and its relief
 neon.jpg                1024 x 1024 atlas: 3 portrait screens, 2 vertical signs, 2 wide screens, 8 signs, 4 tubes with their halo"""
@@ -11,51 +11,44 @@ def grain(img, s): return np.clip(img + r.normal(0, s, img.shape[:2])[..., None]
 def blur(a, k): return cv2.GaussianBlur(a, (0, 0), k)
 def save(n, a, q=88): cv2.imwrite(f'{O}/{n}.jpg', np.clip(a, 0, 255).astype(np.uint8)[..., ::-1], [1, q])
 LIT = np.array([(255, 214, 150), (255, 236, 205), (190, 232, 255), (120, 220, 255), (255, 130, 210), (170, 140, 255)], float); PL = [.27, .13, .15, .20, .15, .10]
-def cells(share, clumps=True):
-    """which windows are lit: whole stretches of a floor belong to one office or flat"""
-    out = np.zeros((16, 8), int) - 1
-    for j in range(16):
-        i = 0
-        while i < 8:
-            n = r.integers(1, 5) if clumps else 1; v = r.choice(6, p=PL) if r.random() < share else -1; out[j, i:i + n] = v; i += n
-    return out
-def facade(name, base, share, win, frame, extra=None):
-    a = np.zeros((H, W, 3)) + base; e = np.zeros((H, W, 3)); L = cells(share)
-    big = blur(r.normal(0, 1, (H, W)), 40); a *= (1 + .9 * big / np.abs(big).max() * .25)[..., None]
+def facade(name, base, win, frame, extra=None):
+    """_e.jpg is a mask, not a picture (nx_city.glsl): red = glass, green = what stands in the room against the light, blue = bands of light"""
+    a = np.zeros((H, W, 3)) + base; e = np.zeros((H, W, 3)); big = blur(r.normal(0, 1, (H, W)), 40); a *= (1 + .9 * big / np.abs(big).max() * .25)[..., None]; e[..., 1] = 225
     for j in range(16):
         for i in range(8):
             x, y = i * C, j * C
-            for (x0, x1, y0, y1) in win(i, j):
-                g = np.linspace(1.25, .75, y1 - y0)[:, None, None]; a[y + y0:y + y1, x + x0:x + x1] = np.array(frame) * g * r.uniform(.8, 1.2)
-                if L[j, i] >= 0:
-                    c = LIT[L[j, i]] * r.uniform(.18, .85) ** 1.3; room = np.ones((y1 - y0, x1 - x0, 1)) * np.linspace(1.15, .55, y1 - y0)[:, None, None]
-                    for _ in range(r.integers(0, 4)): u = r.integers(0, max(1, x1 - x0 - 8)); h = r.integers(4, max(5, (y1 - y0) // 2)); room[-h:, u:u + r.integers(4, 12)] *= .35      # furniture against the light
-                    if r.random() < .25: room[:int((y1 - y0) * r.uniform(.2, .7))] *= .45                                                                                               # a blind half down
-                    e[y + y0:y + y1, x + x0:x + x1] = c * room
+            for (x0, x1, y0, y1) in win(i, j): a[y + y0:y + y1, x + x0:x + x1] = np.array(frame) * np.linspace(1.25, .75, y1 - y0)[:, None, None]; e[y + y0:y + y1, x + x0:x + x1, 0] = 255
+            g = np.full((C, C), 235.); g *= np.linspace(1., .72, C)[:, None]
+            for _ in range(r.integers(1, 5)): u = r.integers(0, C - 10); h = r.integers(8, 34); g[-h:, u:u + r.integers(5, 16)] *= r.uniform(.25, .6)
+            if r.random() < .35: u = r.integers(8, C - 14); cv2.circle(g, (int(u), 30), 5, 50, -1); g[34:64, u - 6:u + 7] *= .3                     # somebody
+            e[y:y + C, x:x + C, 1] = g
     if extra: extra(a, e)
-    e = e + .30 * blur(e, 5); save(f'fach_{name}', grain(a, 3)); save(f'fach_{name}_e', cv2.resize(e, (W // 2, H // 2), interpolation=cv2.INTER_AREA) * 1.05)
+    save(f'fach_{name}', grain(a, 3)); save(f'fach_{name}_e', e, 92)
 def lines(a, step, off, w, c, axis):
     for v in range(off, a.shape[axis], step):
         if axis == 0: a[v:v + w] = c
         else: a[:, v:v + w] = c
-def glass(a, e): lines(a, C, 0, 9, (24, 28, 36), 0); lines(a, C, 9, 2, (92, 104, 122), 0); lines(a, C, 0, 3, (70, 80, 96), 1); lines(a, 256, 128, 16, (16, 19, 25), 0); e[128:144] = (10, 60, 76); e[640:656] = (10, 60, 76)
-facade('vidrio', (34, 46, 62), .30, lambda i, j: [(3, 64, 11, 64)], (46, 66, 88), glass)
+def frames(e, step, off, w, axis):
+    for v in range(off, e.shape[axis], step):
+        if axis == 0: e[v:v + w, :, 0] = 0
+        else: e[:, v:v + w, 0] = 0
+def glass(a, e): lines(a, C, 0, 9, (24, 28, 36), 0); lines(a, C, 9, 2, (92, 104, 122), 0); lines(a, C, 0, 3, (60, 68, 82), 1); frames(e, C, 0, 11, 0); frames(e, C, 0, 3, 1); frames(e, C, 31, 1, 1); e[128:142, :, 2] = 255; e[640:654, :, 2] = 255; e[128:142, :, 0] = 0; e[640:654, :, 0] = 0
+facade('vidrio', (34, 46, 62), lambda i, j: [(2, 64, 9, 64)], (30, 44, 60), glass)
 def panel(a, e):
     lines(a, 128, 0, 3, (22, 23, 28), 0); lines(a, 128, 0, 3, (22, 23, 28), 1); lines(a, 128, 3, 1, (96, 98, 108), 0)
-    for _ in range(34): x, y = r.integers(0, W - 30), r.integers(0, H - 30); w, h = r.integers(8, 26), r.integers(6, 22); a[y:y + h, x:x + w] = r.uniform(30, 80); a[y + h - 2:y + h, x:x + w] = 18
-    for x in (120, 376): a[:, x:x + 9] = (40, 42, 50); a[:, x + 9:x + 12] = (14, 15, 18); a[:, x + 2:x + 4] = (88, 92, 104)
-    for y in range(40, H, 256): a[y:y + 10, 300:420] = (150, 118, 26); a[y:y + 10, 300:420:24] = 20
-    streak = blur(r.normal(0, 1, (H // 16, W)), 1.2); streak = cv2.resize(streak, (W, H)); a *= (1 - .16 * np.clip(streak, 0, 2))[..., None]
-facade('panel', (62, 63, 72), .34, lambda i, j: [(14, 50, 20, 50)] if (i * 5 + j * 3) % 7 else [(8, 28, 22, 48), (36, 56, 22, 48)], (24, 30, 40), panel)
-def band(a, e): lines(a, C, 0, 22, (72, 76, 88), 0); lines(a, C, 20, 3, (18, 20, 26), 0); lines(a, C, 0, 2, (118, 124, 140), 0); lines(a, 128, 62, 3, (30, 33, 40), 1); [e.__setitem__(slice(y, y + 3), (20, 150, 190)) for y in range(21, H, 256)]
-facade('banda', (30, 36, 46), .32, lambda i, j: [(0, 64, 23, 64)], (34, 46, 60), band)
+    for _ in range(34):
+        x, y = r.integers(0, W - 30), r.integers(0, H - 30); w, h = r.integers(8, 26), r.integers(6, 22)
+        if e[y:y + h, x:x + w, 0].max() == 0: a[y:y + h, x:x + w] = r.uniform(30, 80); a[y + h - 2:y + h, x:x + w] = 18
+    for x in (120, 376): a[:, x:x + 9] = (40, 42, 50); a[:, x + 9:x + 12] = (14, 15, 18); a[:, x + 2:x + 4] = (88, 92, 104); e[:, x:x + 12, 0] = 0
+    streak = blur(r.normal(0, 1, (H // 16, W)), 1.2); streak = cv2.resize(streak, (W, H)); a *= (1 - .16 * np.clip(streak, 0, 2))[..., None]; frames(e, C, 31, 2, 1)
+facade('panel', (62, 63, 72), lambda i, j: [(10, 54, 14, 54)] if (i * 5 + j * 3) % 7 else [(8, 29, 16, 52), (35, 56, 16, 52)], (24, 30, 40), panel)
+def band(a, e): lines(a, C, 0, 18, (72, 76, 88), 0); lines(a, C, 16, 3, (18, 20, 26), 0); lines(a, C, 0, 2, (118, 124, 140), 0); lines(a, C, 62, 2, (30, 33, 40), 1); frames(e, C, 0, 19, 0); frames(e, C, 62, 2, 1); [e.__setitem__((slice(y, y + 4), slice(None), 2), 210) for y in range(18, H, 256)]
+facade('banda', (30, 36, 46), lambda i, j: [(0, 64, 19, 64)], (34, 46, 60), band)
 def cellx(a, e):
     for j in range(16):
         for i in range(8):
-            x, y = i * C, j * C; a = np.ascontiguousarray(a); cv2.rectangle(a, (x + 1, y + 1), (x + 62, y + 62), (r.uniform(84, 104),) * 3, 2); a[y + 58:y + 64, x:x + 64] = (26, 27, 32)
-            if r.random() < .5: a[y + 44:y + 58, x + 40:x + 60] = (128, 130, 136); cv2.circle(a, (x + 50, y + 51), 5, (40, 42, 46), -1)                  # air conditioner
-            if r.random() < .16: c = [(255, 60, 160), (40, 220, 255), (255, 170, 40)][r.integers(3)]; e[y + 8:y + 40, x + 3:x + 7] = c; a[y + 8:y + 40, x + 3:x + 7] = np.array(c) * .5
-facade('celda', (70, 71, 78), .42, lambda i, j: [(10, 38 if (i + j) % 3 else 54, 12, 40)], (26, 32, 42), cellx)
+            x, y = i * C, j * C; a = np.ascontiguousarray(a); cv2.rectangle(a, (x + 1, y + 1), (x + 62, y + 62), (r.uniform(84, 104),) * 3, 2); a[y + 58:y + 64, x:x + 64] = (26, 27, 32); e[y + 24:y + 26, x:x + 64, 0] = 0; e[y:y + 64, x + 30:x + 32, 0] = 0
+facade('celda', (70, 71, 78), lambda i, j: [(8, 56, 10, 50)], (26, 32, 42), cellx)
 # ---- neon atlas (SVG)
 J = "font-family='Noto Sans CJK JP'"; F = "font-family='Poppins,Montserrat,DejaVu Sans'"; g = []
 def t(x, y, s, z, c='#fff', w=800, f=F, ls=0, a='middle'): return f"<text x='{x}' y='{y}' font-size='{z}' fill='{c}' text-anchor='{a}' font-weight='{w}' letter-spacing='{ls}' {f}>{s}</text>"
@@ -103,6 +96,7 @@ zat(0, 768, 128, 96, '#000', ac)
 for k, (c, d) in enumerate((('#d4175e', '#ffd6e6'), ('#0f7fb8', '#d6f6ff'))): zat(128 + k * 128, 768, 128, 256, c, f"<rect x='10' y='12' width='84' height='150' fill='{d}'/>" + ''.join(f"<rect x='{15 + i * 13}' y='{18 + j * 28}' width='9' height='19' rx='3' fill='{['#ff3b5c', '#22b8e0', '#ffb52e', '#37c26a', '#7a4bff'][(i * 2 + j + k) % 5]}'/>" for i in range(6) for j in range(5)) + "<rect x='101' y='40' width='19' height='34' fill='#0b0c12'/><rect x='104' y='44' width='13' height='9' fill='#7dff9a'/><rect x='18' y='196' width='68' height='30' fill='#0b0c12'/>" + t(52, 188, '自販機', 20, '#fff', 800, J))
 SW = {'piso': '#16151b', 'calido': '#8a5a34', 'frio': '#3f7f96', 'violeta': '#4d2a8a', 'verde': '#4f9a7c', 'negro': '#08090c', 'rojo': '#ff2010', 'blanco': '#ffffff'}
 for k, (n_, c) in enumerate(SW.items()): zat(384 + k % 4 * 64, 768 + k // 4 * 64, 64, 64, c, '')
+zat(384, 896, 256, 128, '#343843', ''.join(f"<rect y='{y}' width='256' height='3' fill='#545966'/><rect y='{y + 3}' width='256' height='1.5' fill='#191b22'/>" for y in range(0, 122, 5)) + "<rect y='121' width='256' height='7' fill='#5a5f6d'/><rect x='118' y='112' width='20' height='6' fill='#c9c9d2'/>")
 zat(640, 768, 384, 128, '#23262f', ''.join(f"<rect x='{x}' y='0' width='192' height='128' fill='{c}'/><path d='M{x} 0L{x + 192} 128' stroke='#0006'/>" for x, c in ((0, '#23262f'), (192, '#23262f'))) + t(96, 88, 'P-07', 64, '#e8d23a', 900) + t(288, 88, 'ZONA 3', 44, '#e8e8ee', 900))
 for k, c in enumerate(('#fff6e0', '#8f939e', '#6d1526', '#1d3f78')): zat(640 + k * 64, 896, 64, 64, c, '')
 # what glows: the shops whole, letters, lamps, screens

@@ -49,14 +49,15 @@ class BloomEffect:public PostEffect {
 public: BloomEffect():PostEffect("Bloom",900){}
   bool enabled(const RenderSettings& s)const override{ return active&&s.bloom.enabled&&s.bloom.intensity>0; }
   void execute(PostContext& ctx)override{
-    const BloomSettings& s=ctx.settings().bloom; uint32_t L=post::bloomLevels(ctx.width(),ctx.height(),s.levels); if(!L) return;
+    const BloomSettings& s=ctx.settings().bloom; const bool lite=ctx.settings().lite; uint32_t L=post::bloomLevels(ctx.width(),ctx.height(),s.levels); if(!L) return; if(lite) L=std::min(L,4u);   // phones: from a quarter of the size, four steps
     std::vector<rhi::TextureHandle> down(L); std::vector<uint32_t> W(L),H(L);
     uint32_t w=ctx.width(),h=ctx.height();
+    if(lite){ w=std::max(1u,w/2); h=std::max(1u,h/2); }
     for(uint32_t i=0;i<L;i++){ w=std::max(1u,w/2); h=std::max(1u,h/2); W[i]=w; H[i]=h;
       down[i]=ctx.target("BloomDown"+std::to_string(i),w,h,rhi::PixelFormat::RGBA16Float); }
     BloomParams p{}; p.threshold=s.threshold; p.knee=std::max(1e-4f,s.knee); p.scatter=s.scatter; p.intensity=s.intensity;
-    texel(p.texel,ctx.width(),ctx.height(),W[0],H[0]);
-    ctx.fullscreen("fs_bloom_prefilter",down[0],{ctx.color()},&p,sizeof p);   // soft threshold + 13-tap downsample
+    texel(p.texel,lite?ctx.width()/2:ctx.width(),lite?ctx.height()/2:ctx.height(),W[0],H[0]);
+    { BloomParams q=p; if(lite) q.scatter=-2.4f; ctx.fullscreen("fs_bloom_prefilter",down[0],{ctx.color()},&q,sizeof q); }   // soft threshold + 13-tap downsample
     for(uint32_t i=1;i<L;i++){ texel(p.texel,W[i-1],H[i-1],W[i],H[i]); ctx.fullscreen("fs_bloom_down",down[i],{down[i-1]},&p,sizeof p); }
     rhi::TextureHandle cur=down[L-1];
     for(int i=(int)L-2;i>=0;i--){                                  // tent upsample, mixed with the level above
