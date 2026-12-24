@@ -1,5 +1,6 @@
 #include "AssetManager.h"
 #include "MeshOptimizer.h"
+#include <cctype>
 #include <algorithm>
 #include <cstring>
 #include <cstdio>
@@ -204,6 +205,10 @@ bool AssetManager::upload(Entry& e,ModelData&& data,std::string& err){
 
   for(const ModelMesh& mesh:data.meshes){
     std::vector<GpuPrimitive> prims;
+    // Authored levels: meshes "<name>_LOD1", "_LOD2".. (not used by any node) are the coarser versions of "<name>", matched by material. "<name>_NOLOD": never simplified.
+    std::vector<const ModelMesh*> authored; for(int l=1;l<=3&&!mesh.name.empty();l++){ const std::string want=mesh.name+"_LOD"+std::to_string(l); const ModelMesh* f=nullptr; for(const ModelMesh& o:data.meshes) if(o.name==want){ f=&o; break; } if(!f) break; authored.push_back(f); }
+    const bool fixedDetail=mesh.name.size()>6&&mesh.name.compare(mesh.name.size()-6,6,"_NOLOD")==0, isLevel=mesh.name.size()>5&&mesh.name.compare(mesh.name.size()-5,4,"_LOD")==0&&std::isdigit((unsigned char)mesh.name.back());
+    if(isLevel){ a.meshes.push_back(std::move(prims)); continue; }     // uploaded with its main mesh
     for(const ModelPrimitive& p:mesh.primitives){
       GpuPrimitive gp; gp.bounds=p.mesh.bounds;
       gp.material= (p.material>=0&&p.material<(int)a.materials.size())?a.materials[p.material]:a.defaultMaterial;
@@ -211,7 +216,13 @@ bool AssetManager::upload(Entry& e,ModelData&& data,std::string& err){
         gp.mesh=renderer_.uploadMesh(p.mesh);
         if(!gp.mesh.vb.valid()||!gp.mesh.ib.valid()){ a.meshes.push_back(std::move(prims)); err="GPU buffer allocation failed"; return false; }
         a.meshBytes+=p.mesh.vertices.size()*sizeof(Vertex)+p.mesh.indices.size()*sizeof(uint32_t);
-        if(desc_.autoLod.enabled&&p.mesh.skin.empty()&&p.mesh.indices.size()/3>=desc_.autoLod.minTriangles){
+        if(!authored.empty()&&p.mesh.skin.empty()){
+          std::vector<GpuMesh> levels{gp.mesh};
+          for(const ModelMesh* L:authored){ const ModelPrimitive* q=nullptr; for(const ModelPrimitive& c:L->primitives) if(c.material==p.material&&!c.mesh.indices.empty()){ q=&c; break; } if(!q) break;
+            MeshData c=q->mesh; c.bounds=p.mesh.bounds; GpuMesh g=renderer_.uploadMesh(c); if(!g.vb.valid()||!g.ib.valid()){ renderer_.releaseMesh(g); break; } gp.lods.push_back(g); levels.push_back(g);
+            a.meshBytes+=c.vertices.size()*sizeof(Vertex)+c.indices.size()*sizeof(uint32_t); }
+          if(levels.size()>=2) gp.lodGroup=renderer_.createLodGroup(levels); }
+        else if(!fixedDetail&&desc_.autoLod.enabled&&p.mesh.skin.empty()&&p.mesh.indices.size()/3>=desc_.autoLod.minTriangles){
           std::vector<MeshData> chain=generateLodChain(p.mesh,desc_.autoLod.ratios,std::max<uint32_t>(24u,desc_.autoLod.minTriangles/10u));
           if(!chain.empty()&&chain.size()<=3){ std::vector<GpuMesh> levels{gp.mesh};
             for(MeshData& c:chain){ c.bounds=p.mesh.bounds; GpuMesh g=renderer_.uploadMesh(c); if(!g.vb.valid()||!g.ib.valid()){ renderer_.releaseMesh(g); break; } gp.lods.push_back(g); levels.push_back(g);

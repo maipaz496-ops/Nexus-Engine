@@ -13,6 +13,11 @@ namespace nx::rhi {
 namespace {
 using namespace vk;
 constexpr uint32_t kBindVertex=0, kBindFragment=16, kBindTexture=32, kBindSampler=48, kSlots=16, kBindings=64;   // see VulkanDevice.h
+#ifdef __ANDROID__
+constexpr uint32_t kMaxAniso=4u;    // each extra tap is real time on small mobile GPUs
+#else
+constexpr uint32_t kMaxAniso=16u;
+#endif
 constexpr uint32_t kTimedPasses=16, kQueries=2+2*kTimedPasses;   // 0,1 = frame; then begin / end of each offscreen pass
 constexpr VkImageLayout kShaderRead=VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
 VkFormat toVk(PixelFormat f,VkFormat drawable){
@@ -137,7 +142,7 @@ public:
   bool isSoftwareDevice()const override{ return props_.deviceType==VK_PHYSICAL_DEVICE_TYPE_CPU; }
   bool headless()const override{ return !desc_.surface; }
   DeviceCaps caps()const override{
-    DeviceCaps c; c.maxAnisotropy=anisotropy_?std::min(16u,(uint32_t)props_.limits.maxSamplerAnisotropy):1u; c.framesInFlight=nFrames_; c.sRGBTextures=true;
+    DeviceCaps c; c.maxAnisotropy=anisotropy_?std::min(kMaxAniso,(uint32_t)props_.limits.maxSamplerAnisotropy):1u; c.framesInFlight=nFrames_; c.sRGBTextures=true;
     c.maxColorAttachments=std::min(kMaxColorAttachments,props_.limits.maxColorAttachments); c.baseInstance=true; c.gpuSkinning=true; c.compute=true;
     c.maxTextureSize=props_.limits.maxImageDimension2D; c.etc2=features_.textureCompressionETC2; c.astc=features_.textureCompressionASTC_LDR; return c;
   }

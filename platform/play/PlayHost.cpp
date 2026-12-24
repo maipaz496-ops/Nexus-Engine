@@ -16,9 +16,14 @@ namespace nx::play {
 // Declaration order = reverse destruction order: editor, world, scene, assets, renderer, jobs. The device outlives the host.
 struct PlayHost::Impl {
   rhi::IRenderDevice* device=nullptr; std::unique_ptr<JobSystem> jobs; std::unique_ptr<Renderer> renderer; std::unique_ptr<AssetManager> assets;
-  std::unique_ptr<Scene> scene; std::unique_ptr<World> world; std::unique_ptr<editor::Editor> ed; RenderStats last; float fps=0.f; int lit=-1; bool fixedRes=false;
+  std::unique_ptr<Scene> scene; std::unique_ptr<World> world; std::unique_ptr<editor::Editor> ed; RenderStats last; float fps=0.f; int lit=-1; size_t tuned=0; bool fixedRes=false;
   void lamps(){   // street lamps only at night: also saves the light cost during the day
-    const bool on=ed->environmentSystem().daylight()<.35f; if(lit==(int)on) return; lit=on; for(ObjectId id:world->allIds()){ Object* o=world->find(id); if(o&&o->light&&o->name.rfind("Luz de calle",0)==0) o->visible=on; } world->touch(); }
+    const bool on=ed->environmentSystem().daylight()<.35f; if(lit==(int)on) return; lit=on; tuned=0; for(ObjectId id:world->allIds()){ Object* o=world->find(id); if(o&&o->light&&o->name.rfind("Luz de calle",0)==0) o->visible=on; } world->touch(); }
+  void scenery(){  // per-material touches the model file cannot carry: leaves sway, flat ground casts no shadow, windows and lamp heads glow at night
+    size_t n=0; renderer->forEachDrawable([&](const Drawable&){ n++; }); if(n==tuned) return; tuned=n; MaterialLibrary& M=renderer->materials();
+    renderer->forEachDrawable([&](Drawable& d){ if(!M.alive(d.material)) return; const std::string& full=M.name(d.material); const size_t k=full.rfind(':'); if(k==std::string::npos) return; const std::string m=full.substr(k+1);
+      if(m.rfind("hojas_",0)==0) d.wind=.35f; for(const char* g:{"asphalt","paint","yellow","manhole","pavers","band","kerb","tactile","soil","gravel","solar","led","rail"}) if(m==g) d.castShadows=false;
+      const bool glass=m=="windows"||m=="office"||m=="lobby"; if(glass||m=="led") M.setScalar(d.material,"EmissiveIntensity",lit==1?(m=="led"?6.f:m=="lobby"?.9f:.55f):0.f); }); }
 };
 PlayHost::PlayHost():i_(std::make_unique<Impl>()){}
 PlayHost::~PlayHost(){ if(i_->ed&&i_->ed->isPlaying()) i_->ed->stop(); }
@@ -47,7 +52,7 @@ bool PlayHost::start(rhi::IRenderDevice& device,const HostDesc& d,std::string* e
   if(!m.ed->play(&e)||!m.ed->playerActive()){ if(error) *error="play: "+e; return false; }
   return true; }
 void PlayHost::resize(uint32_t w,uint32_t h){ if(i_->ed&&w&&h) i_->ed->resizeViewport(w,h); }
-void PlayHost::frame(float dt){ Impl& m=*i_; if(!m.ed) return; if(dt>0.f) m.fps=m.fps>0.f?m.fps*.95f+.05f/dt:1.f/dt; m.ed->setGpuMs(m.device->lastGpuFrameMs()); m.lamps(); m.last=m.ed->frame(std::min(dt,.1f)); }
+void PlayHost::frame(float dt){ Impl& m=*i_; if(!m.ed) return; if(dt>0.f) m.fps=m.fps>0.f?m.fps*.95f+.05f/dt:1.f/dt; m.ed->setGpuMs(m.device->lastGpuFrameMs()); m.lamps(); m.scenery(); m.last=m.ed->frame(std::min(dt,.1f)); }
 void PlayHost::move(float x,float y){ if(i_->ed) i_->ed->playerMove(x,y); }
 void PlayHost::look(float dx,float dy){ if(i_->ed) i_->ed->playerLook(dx,dy); }
 void PlayHost::zoom(float f){ if(i_->ed) i_->ed->playerZoom(f); }

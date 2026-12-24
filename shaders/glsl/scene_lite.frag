@@ -52,6 +52,8 @@ void main() {
   #define UV(slot) (((uvSets >> (slot)) & 1u) != 0u ? uv1 : uv0)
   mediump vec4 base = TEX(tBase, UV(kSlotBase)) * materials[mi].baseColor;
 #ifdef NX_MASKED
+  base.a *= 1.0 + 0.30 * max(0.0, textureQueryLod(sampler2D(tBase, smp), uv0).x);   // the averaged alpha of the small mips would eat distant leaves
+  { vec3 gn = cross(dFdx(vWorldPos), dFdy(vWorldPos)); float e = dot(gn, f.cameraPos.xyz - vWorldPos); base.a *= smoothstep(0.004, 0.06, e * e / max(dot(gn, gn) * dot(f.cameraPos.xyz - vWorldPos, f.cameraPos.xyz - vWorldPos), 1e-20)); }   // cards seen edge-on would show as streaks
   if (base.a < materials[mi].aoClip.y) discard;
 #endif
   mediump vec4 mr = materials[mi].mrsn; mediump float metallic = mr.x, rough = mr.y;
@@ -73,10 +75,17 @@ void main() {
   rough = clamp(rough, 0.08, 1.0); metallic = saturate(metallic);
   mediump vec3 diffuse = base.rgb * (1.0 - metallic), f0 = mix(vec3(0.08 * mr.z), base.rgb, metallic);
   mediump float NoV = saturate(dot(N, V)), fr = 1.0 - NoV; fr *= fr; fr *= fr;
+#ifdef NX_MASKED
+  fr = 0.0;   // the soft normals of foliage are not real surfaces: no rim reflection
+#endif
   mediump vec3 lit = vec3(0.0), spec = vec3(0.0);
   uint dirs = min(f.counts.x, 2u);
   for (uint i = 0u; i < dirs; i++) {
-    mediump vec3 L = -lights[i].directionType.xyz; mediump float NoL = dot(N, L); if (NoL <= 0.0) continue;
+    mediump vec3 L = -lights[i].directionType.xyz; mediump float NoL = dot(N, L);
+#ifdef NX_MASKED   // foliage: light wraps around the crown and glows through the leaves when the sun is behind them
+    mediump float sh = sunShadow(i, vNormal), back = saturate(-dot(V, L)); back *= back; lit += lights[i].color.rgb * (sh * (saturate(NoL * 0.65 + 0.35) + 0.45 * back * back) * (1.0 / kPI)); continue;
+#endif
+    if (NoL <= 0.0) continue;
     mediump vec3 rad = lights[i].color.rgb * (NoL * sunShadow(i, vNormal)); lit += rad * (1.0 / kPI);
     if (rough < 0.8) {   // GGX with the cheap visibility term of Karis (mobile); highp where the lobe is sharp
       vec3 H = normalize(V + L); float NoH = saturate(dot(N, H)), VoH = saturate(dot(V, H)), a = max(rough * rough, 0.012), d = (NoH * a * a - NoH) * NoH + 1.0;

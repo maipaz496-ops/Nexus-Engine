@@ -9,6 +9,8 @@
 #include <array>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 namespace nx::editor {
@@ -54,11 +56,19 @@ struct Builder {
     // calm bay: the "sea" preset has waves of about 1 m, which would wash over the city
     ed.setProperty(o,"Water","wave1Amplitude",Json(.12f),err); ed.setProperty(o,"Water","wave2Amplitude",Json(.06f),err); ed.setProperty(o,"Water","wave3Amplitude",Json(.03f),err);
     if(!animate) ed.setProperty(o,"Water","animate",Json(false),err); return o; }
+  // Bundled scenery model (assets/models/park): "" / 0 when this build does not ship it.
+  ObjectId scenery(const std::string& name,const std::string& file,float lod1,float lod2){
+    namespace fs=std::filesystem; const std::string src=ed.bundledAssetsRoot+"/models/park/"+file, rel="Assets/Models/Park/"+file; std::error_code ec; if(ed.bundledAssetsRoot.empty()||!fs::is_regular_file(src,ec)) return 0;
+    fs::create_directories(ed.project().abs("Assets/Models/Park"),ec); fs::copy_file(src,ed.project().abs(rel),fs::copy_options::overwrite_existing,ec); if(ec) return 0;
+    ObjectId o=w.create(name); if(!o) return 0; objects++; w.addComponent(o,"Model"); w.setProperty(o,"Model","path",Json(rel));
+    collider(o,{.1f,.1f,.1f},{0,-3.f,0});          // buried crumb: without a Collider, Play mode would wrap the whole map in one automatic box
+    if(w.addComponent(o,"LodGroup")){ w.setProperty(o,"LodGroup","customThresholds",Json(true)); w.setProperty(o,"LodGroup","screen1",Json(lod1)); w.setProperty(o,"LodGroup","screen2",Json(lod2)); w.setProperty(o,"LodGroup","screen3",Json(lod2*.3f)); } return o; }
   ObjectId tree(const std::string& name,float x,float z){
     box(name+" - tronco",{x,.9f,z},{.5f,1.8f,.5f},"trunk");
     return box(name,{x,2.6f,z},{3.2f,3.2f,3.2f},"leaf",false,0.f,true); }
   ObjectId lamp(const std::string& name,float x,float z){
-    box(name+" - poste",{x,2.2f,z},{.16f,4.4f,.16f},"pole"); box(name+" - foco",{x,4.5f,z},{.5f,.4f,.5f},"bulb",false,0.f,true);
+    box(name+" - poste",{x,2.2f,z},{.16f,4.4f,.16f},"pole"); box(name+" - foco",{x,4.5f,z},{.5f,.4f,.5f},"bulb",false,0.f,true); return lampLight(name,x,z); }
+  ObjectId lampLight(const std::string& name,float x,float z){
     ObjectId l=ed.createLight(LightType::Point); if(l){ Transform t; t.position={x,4.1f,z}; w.setLocal(l,t); ed.rename(l,name); w.setProperty(l,"Light","intensity",Json(70.f)); w.setProperty(l,"Light","range",Json(22.f)); w.setProperty(l,"Light","castShadows",Json(false)); w.setProperty(l,"Light","color",v3(1.f,.82f,.55f)); objects++; }
     return l; }
 };
@@ -73,7 +83,7 @@ bool Editor::buildNexusPark(std::string* err){
   // ---------------------------------------------------------------- ground. No two visible surfaces share a plane: each piece (grass, asphalt, plaza)
   // has its own area, because layers stacked 1-2 cm apart flicker from a distance. One invisible slab carries the player.
   B.blocker("Suelo (colision)",{kMapSize*.5f,-2.f,kMapSize*.5f},{kMapSize,4.f,kMapSize});
-  const Vec3 green{.62f,.72f,.55f};
+  const Vec3 green{.62f,.62f,.52f};
   auto grass=[&](const char* n,float x0,float x1,float z0,float z1){ B.ground(n,{(x0+x1)*.5f,-.5f,(z0+z1)*.5f},{x1-x0,1.f,z1-z0},"grass",6.f,green,false); };
   grass("Pasto parque",0,kWalkA,0,kWalkA); grass("Pasto noreste",kWalkB,kMapSize,0,kWalkA); grass("Pasto sureste",kWalkB,kMapSize,kWalkB,kMapSize);
   grass("Pasto plaza oeste",0,10,kWalkB,kMapSize); grass("Pasto plaza este",180,kWalkA,kWalkB,kMapSize); grass("Pasto plaza norte",10,180,kWalkB,225); grass("Pasto plaza sur",10,180,390,kMapSize);
@@ -99,6 +109,18 @@ bool Editor::buildNexusPark(std::string* err){
     B.blocker("Limite norte",{oceanCx,10.f,a},{span,20.f,2.f});
     B.blocker("Limite sur",{oceanCx,10.f,b},{span,20.f,2.f}); }
 
+  // ---------------------------------------------------------------- modern scenery: streets, buildings, trees and lamps come from two models built by tools/gen_park_models.py;
+  // park_layout.json has their solid parts. The plain boxes below are the fallback for builds without those files.
+  bool modern=false;
+  { const std::string dir=bundledAssetsRoot+"/models/park/"; std::ifstream in(dir+"park_layout.json",std::ios::binary); const std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>()); Json L; std::string pe;
+    if(!bundledAssetsRoot.empty()&&!text.empty()) Json::parse(text,L,&pe);
+    if(L.isObject()&&L["solids"].isArray()&&L["trunks"].isArray()&&L["lamps"].isArray()&&B.scenery("Ciudad","park_city.glb",.55f,.05f)&&B.scenery("Arboleda y faroles","park_trees.glb",.42f,.17f)){ modern=true; const float hy=0.f, ht=.24f, lo=kRoadA*.5f, hi=(kRoadB+kMapSize)*.5f, ww=kRoadA-kWalkA;
+      for(float z:{(kWalkA+kRoadA)*.5f,(kRoadB+kWalkB)*.5f}){ B.blocker("Vereda",{lo,hy,z},{kRoadA,ht,ww}); B.blocker("Vereda",{hi,hy,z},{kRoadA,ht,ww}); }
+      for(float x:{(kWalkA+kRoadA)*.5f,(kRoadB+kWalkB)*.5f}){ B.blocker("Vereda",{x,hy,kWalkA*.5f},{ww,ht,kWalkA}); B.blocker("Vereda",{x,hy,(kWalkB+kMapSize)*.5f},{ww,ht,kWalkA}); }
+      for(size_t i=0;i<L["solids"].size();i++){ const Json& s=L["solids"].items()[i]; float v[6]; for(int k=0;k<6;k++) v[k]=(float)s.items()[k].asNumber(); B.blocker("Edificio",{(v[0]+v[1])*.5f,(v[2]+v[3])*.5f,(v[4]+v[5])*.5f},{v[1]-v[0],v[3]-v[2],v[5]-v[4]}); }
+      for(size_t i=0;i<L["trunks"].size();i++){ const Json& s=L["trunks"].items()[i]; const float q=(float)s.items()[2].asNumber()*1.6f; char nm[24]; std::snprintf(nm,sizeof nm,"Arbol %02d",(int)i+1); B.blocker(nm,{(float)s.items()[0].asNumber(),1.5f,(float)s.items()[1].asNumber()},{q,3.f,q}); }
+      for(size_t i=0;i<L["lamps"].size();i++){ const Json& s=L["lamps"].items()[i]; char nm[24]; std::snprintf(nm,sizeof nm,"Luz de calle %02d",(int)i+1); B.lampLight(nm,(float)s.items()[2].asNumber(),(float)s.items()[3].asNumber()); B.blocker("Poste",{(float)s.items()[0].asNumber(),1.5f,(float)s.items()[1].asNumber()},{.22f,3.f,.22f}); } } }
+  if(!modern){
   // ---------------------------------------------------------------- street cross: asphalt (top at y=0), raised sidewalks with a curb, dashed centre line
   const float c=kMapSize*.5f, rw=kRoadB-kRoadA, ww=kRoadA-kWalkA;
   B.box("Calle horizontal",{c,-.5f,c},{kMapSize,1.f,rw},"asphalt");
@@ -108,11 +130,13 @@ bool Editor::buildNexusPark(std::string* err){
     for(float z:{wa,wb}){ B.box("Vereda",{lo,hy,z},{ln,ht,ww},"sidewalk",true); B.box("Vereda",{hi,hy,z},{ln,ht,ww},"sidewalk",true); }
     for(float x:{wa,wb}){ B.box("Vereda",{x,hy,vlo},{ww,ht,vl},"sidewalk",true); B.box("Vereda",{x,hy,vhi},{ww,ht,vl},"sidewalk",true); } }
 
+  }
   // ---------------------------------------------------------------- plaza (paved, south-west quadrant)
   B.ground("Plaza",{95.f,-.5f,307.5f},{170.f,1.f,165.f},"tiles",4.f,{.86f,.80f,.70f},false);
   { static const float bx[6][2]={{40,250},{150,250},{40,365},{150,365},{95,230},{95,385}};
     for(int i=0;i<6;i++){ char nm[32]; std::snprintf(nm,sizeof nm,"Banco %02d",i+1); B.box(nm,{bx[i][0],.3f,bx[i][1]},{1.8f,.5f,.6f},"bench"); } }
 
+  if(!modern){
   // ---------------------------------------------------------------- buildings (north-east and south-east quadrants, solid)
   { struct Bd{ float x,z,sx,sz,h; const char* m; }; static const Bd bd[]={
       {270,45,60,50,22,"building"}, {350,45,55,70,30,"building2"}, {275,135,70,55,16,"building"},
@@ -134,6 +158,7 @@ bool Editor::buildNexusPark(std::string* err){
       std::snprintf(nm,sizeof nm,"Luz de calle %02d",++i); B.lamp(nm,182.f,d);
       std::snprintf(nm,sizeof nm,"Luz de calle %02d",++i); B.lamp(nm,218.f,d); } }
 
+  }
   // ---------------------------------------------------------------- weather + day/night
   w.settings.sky.sunDiskSize=6.f;            // the real angular size looks like a dot on a phone screen
   { ObjectId env=w.create("Ambiente (clima y hora)"); B.objects++;
@@ -141,7 +166,7 @@ bool Editor::buildNexusPark(std::string* err){
     setProperty(env,"Environment","timeOfDay",Json(10.f),&e);
     setProperty(env,"Environment","dayLengthMinutes",Json(20.f),&e);   // 20 real min = 24 in-game hours, so night comes within one play session
     setProperty(env,"Environment","latitude",Json(-34.6f),&e); setProperty(env,"Environment","dayOfYear",Json(350.f),&e);   // December: southern summer
-    setProperty(env,"Environment","fogScale",Json(.35f),&e); setProperty(env,"Environment","nightAmbient",Json(.8f),&e);   // see across the park; nights you can still walk in
+    setProperty(env,"Environment","fogScale",Json(.35f),&e); setProperty(env,"Environment","nightAmbient",Json(2.2f),&e);   // see across the park; nights you can still walk in
     setProperty(env,"Environment","weather",Json("clear"),&e);
     setProperty(env,"Environment","lightning",Json(false),&e); }
 
