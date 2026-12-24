@@ -4,7 +4,8 @@
 #include "AppleAudioBackend.h"
 #include "PlayHost.h"
 #include "rhi/vulkan/VulkanDevice.h"
-#include <atomic>
+#include <algorithm>
+#include <cstdio>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>

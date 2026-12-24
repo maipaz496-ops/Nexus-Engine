@@ -5,7 +5,8 @@ final class ParkControls: UIView {
   static let teal = UIColor(red: 0x4F/255, green: 0xE0/255, blue: 0xC0/255, alpha: 1), rose = UIColor(red: 1, green: 0x7F/255, blue: 0xA8/255, alpha: 1), ink = UIColor(red: 0x0B/255, green: 0x1A/255, blue: 0x1C/255, alpha: 1)
   var onSettings: (() -> Void)?
   var showInfo = true { didSet { setNeedsDisplay() } }
-  var lookSpeed: CGFloat = 1, stickScale: CGFloat = 1 { didSet { setNeedsDisplay() } }
+  var lookSpeed: CGFloat = 1
+  var stickScale: CGFloat = 1 { didSet { setNeedsDisplay() } }
   var info = "" { didSet { if info != oldValue { setNeedsDisplay() } } }
   private var stick: UITouch?, look: UITouch?, look2: UITouch?, wheel: UITouch?, gas: UITouch?, brake: UITouch?, hand: UITouch?
   private var s0 = CGPoint.zero, knob = CGPoint.zero, last = CGPoint.zero, spread: CGFloat = 0, wheelX0: CGFloat = 0, steer: CGFloat = 0
@@ -22,7 +23,7 @@ final class ParkControls: UIView {
   func reset() { stick = nil; look = nil; look2 = nil; wheel = nil; gas = nil; brake = nil; hand = nil; steer = 0; up = false; down = false; NXPark.moveX(0, y: 0); send(); setNeedsDisplay() }
   private func tick() {
     var c = car, p = place; for i in 0..<9 { c[i] = NXPark.car(Int32(i)) }; for i in 0..<6 { p[i] = NXPark.place(Int32(i)) }
-    let same = p == place && c[0] == car[0] && c[3] == car[3] && c[4] == car[4] && c[7] == car[7] && c[8] == car[8]; car = c; place = p
+    var same = p == place; for i in [0, 3, 4, 7, 8] where c[i] != car[i] { same = false }; car = c; place = p
     if (c[1] > 0) != driving { driving = c[1] > 0; reset() } else if !same { setNeedsDisplay() }
   }
   private func send() { NXPark.driveSteer(Float(steer), gas: gas != nil ? 1 : 0, brake: brake != nil ? 1 : 0, hand: hand != nil) }
@@ -33,14 +34,16 @@ final class ParkControls: UIView {
   private var H: CGFloat { bounds.height - safeAreaInsets.bottom * 0.5 }
   private var T: CGFloat { safeAreaInsets.top * 0.8 }
   private var wide: Bool { bounds.width > bounds.height }
-  private func spot(_ i: Int) -> CGPoint { i == 0 ? CGPoint(x: W - 72, y: H - 96) : CGPoint(x: W - 44, y: T + 70 + CGFloat(i - 1) * 70) }        // 0 jump, 1 settings, 2 camera
+  private func spot(_ i: Int) -> CGPoint { if i == 0 { return CGPoint(x: W - 72, y: H - 96) }; let y: CGFloat = CGFloat(i) * 70; return CGPoint(x: W - 44, y: T + y) }        // 0 jump, 1 settings, 2 camera
   private func radius(_ i: Int) -> CGFloat { i == 0 ? 42 : 28 }
   private var act: CGPoint { CGPoint(x: spot(0).x, y: spot(0).y - 104) }
   private var wheelC: CGPoint { CGPoint(x: L + 92, y: H - 112) }
-  private func pedal(_ g: Bool) -> CGRect { let h: CGFloat = g ? 138 : 104; return CGRect(x: W - (g ? 18 : 92) - 62, y: H - 34 - h, width: 62, height: h) }
+  private func pedal(_ g: Bool) -> CGRect { let h: CGFloat = g ? 138 : 104, right: CGFloat = g ? 80 : 154; return CGRect(x: W - right, y: H - 34 - h, width: 62, height: h) }
   private func side(_ i: Int) -> CGPoint {   // 0 handbrake, 1 camera, 2 lights, 3 get out
     if i == 0 { return CGPoint(x: W - 123, y: H - 172) }
-    return wide ? CGPoint(x: i == 1 ? W - 108 : L + (i == 2 ? 154 : 92), y: T + 70) : CGPoint(x: W - 44, y: T + 140 + CGFloat(i - 1) * 64) }
+    if !wide { let y: CGFloat = 140 + CGFloat(i - 1) * 64; return CGPoint(x: W - 44, y: T + y) }
+    let x: CGFloat = i == 1 ? W - 108 : i == 2 ? L + 154 : L + 92
+    return CGPoint(x: x, y: T + 70) }
   private func gear(_ k: CGFloat) -> CGPoint { CGPoint(x: wheelC.x + k * 62, y: H - 220) }
   private func hit(_ p: CGPoint, _ c: CGPoint, _ r: CGFloat) -> Bool { hypot(p.x - c.x, p.y - c.y) < r }
 
@@ -49,8 +52,12 @@ final class ParkControls: UIView {
   private var cols: Int { wide ? 6 : 4 }
   private var levels: Int { Int(place[3]) + 2 }
   private var rows: Int { (levels + cols - 1) / cols }
-  private var panelR: CGRect { let w = CGFloat(cols) * 58 + 20; return CGRect(x: (bounds.width - w) / 2 - (wide ? 0 : 22), y: wide ? T + 16 : T + 150, width: w, height: place[2] > 0 ? 52 : CGFloat(rows) * 58 + 52) }
-  private func level(_ i: Int) -> CGPoint { let r = panelR; return CGPoint(x: r.minX + 10 + (CGFloat(i % cols) + 0.5) * 58, y: r.minY + 42 + (CGFloat(rows - 1 - i / cols) + 0.5) * 58) }
+  private var panelR: CGRect {
+    let w: CGFloat = CGFloat(cols) * 58 + 20, full: CGFloat = CGFloat(rows) * 58 + 52, h: CGFloat = place[2] > 0 ? 52 : full, off: CGFloat = wide ? 0 : 22, y: CGFloat = wide ? 16 : 150
+    return CGRect(x: (bounds.width - w) / 2 - off, y: T + y, width: w, height: h) }
+  private func level(_ i: Int) -> CGPoint {
+    let r = panelR, cx: CGFloat = CGFloat(i % cols) * 58 + 39, cy: CGFloat = CGFloat(rows - 1 - i / cols) * 58 + 71
+    return CGPoint(x: r.minX + cx, y: r.minY + cy) }
   private func levelTouch(_ p: CGPoint) -> Bool {
     guard panel else { return false }
     if place[2] == 0 { for i in 0..<levels where hit(p, level(i), 29) { if i != Int(place[4]) { NXPark.go(toFloor: Int32(i)) }; return true } }
@@ -112,7 +119,7 @@ final class ParkControls: UIView {
   private func button(_ c: CGPoint, _ r: CGFloat, _ s: String, _ size: CGFloat, _ bg: UIColor, _ fg: UIColor = .white) { disc(c, r, bg); text(s, c, size, fg) }
   private let shade = UIColor(white: 0, alpha: 0.45)
   private func icon() {
-    let c = spot(1), hex = UIBezierPath(); for k in 0..<6 { let a = CGFloat.pi / 3 * CGFloat(k) - .pi / 2, p = CGPoint(x: c.x + 27 * cos(a), y: c.y + 27 * sin(a)); k == 0 ? hex.move(to: p) : hex.addLine(to: p) }; hex.close()
+    let c = spot(1), hex = UIBezierPath(); for k in 0..<6 { let a = CGFloat.pi / 3 * CGFloat(k) - .pi / 2, p = CGPoint(x: c.x + 27 * cos(a), y: c.y + 27 * sin(a)); if k == 0 { hex.move(to: p) } else { hex.addLine(to: p) } }; hex.close()
     UIColor(red: 0x06/255, green: 0x20/255, blue: 0x24/255, alpha: 0.8).setFill(); hex.fill(); hex.lineWidth = 3; hex.lineJoinStyle = .round; Self.teal.setStroke(); hex.stroke()
     let n = UIBezierPath(); n.move(to: CGPoint(x: c.x - 7.5, y: c.y + 9.5)); n.addLine(to: CGPoint(x: c.x - 7.5, y: c.y - 9.5)); n.addLine(to: CGPoint(x: c.x + 7.5, y: c.y + 9.5)); n.addLine(to: CGPoint(x: c.x + 7.5, y: c.y - 9.5)); n.lineWidth = 4; n.lineCapStyle = .round; n.lineJoinStyle = .round; UIColor.white.setStroke(); n.stroke() }
 
@@ -121,30 +128,43 @@ final class ParkControls: UIView {
       let c = stick != nil ? s0 : CGPoint(x: L + 96, y: H - 120); disc(c, 56 * stickScale, UIColor(white: 1, alpha: 0.2)); disc(stick != nil ? knob : c, 24 * stickScale, UIColor(white: 1, alpha: 0.6))
       button(spot(0), 42, "Saltar", 13, UIColor(white: 0, alpha: 0.4)); button(spot(2), 28, "Cámara", 11, UIColor(white: 0, alpha: 0.4)); icon()
       if near { button(act, 42, "Subir", 15, Self.teal.withAlphaComponent(0.9), Self.ink) }
-      else if place[0] >= 1 { let q = Int(place[0]); button(act, 42, q == 1 ? "Abrir" : q == 2 ? "Cerrar" : q == 3 ? "Ascensor" : "Ya viene", q > 2 ? 13.5 : 15, q == 4 ? UIColor(white: 0, alpha: 0.6) : Self.teal.withAlphaComponent(0.9), q == 4 ? .white : Self.ink) }
+      else if place[0] >= 1 {
+        let q = min(4, Int(place[0])), name = ["", "Abrir", "Cerrar", "Ascensor", "Ya viene"][q], size: CGFloat = q > 2 ? 13.5 : 15
+        let back: UIColor = q == 4 ? UIColor(white: 0, alpha: 0.6) : Self.teal.withAlphaComponent(0.9), front: UIColor = q == 4 ? .white : Self.ink
+        button(act, 42, name, size, back, front) }
       if panel { drawPanel() } }
     if showInfo, !info.isEmpty {
-      let x = driving && wide ? L + 192 : L + 16, room = (driving && wide ? bounds.width * 0.5 : W - 94) - x, sh = NSShadow(); sh.shadowColor = UIColor(white: 0, alpha: 0.7); sh.shadowOffset = CGSize(width: 1, height: 1)
+      let inCar = driving && wide, x: CGFloat = inCar ? L + 192 : L + 16, end: CGFloat = inCar ? bounds.width * 0.5 : W - 94, room: CGFloat = end - x, sh = NSShadow(); sh.shadowColor = UIColor(white: 0, alpha: 0.7); sh.shadowOffset = CGSize(width: 1, height: 1)
       (info as NSString).draw(with: CGRect(x: x, y: T + 28, width: max(60, room), height: 200), options: .usesLineFragmentOrigin, attributes: [.font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.white, .shadow: sh], context: nil) }
   }
   private func drawPanel() {
     let r = panelR, go = place[2] > 0; UIColor(red: 0x08/255, green: 0x10/255, blue: 0x13/255, alpha: 0.8).setFill(); UIBezierPath(roundedRect: r, cornerRadius: 18).fill()
-    let to = place[5] > place[3] ? "la terraza" : place[5] == 0 ? "planta baja" : "piso \(Int(place[5]))"
-    text(go ? (place[5] > place[4] ? "Subiendo a " : place[5] < place[4] ? "Bajando a " : "Llegando a ") + to : "¿A qué piso vas?", CGPoint(x: r.midX, y: r.minY + 25), 16, .white); if go { return }
-    for i in 0..<levels { let here = i == Int(place[4]), end = i == 0 || i > Int(place[3]); button(level(i), 25, i == 0 ? "PB" : i > Int(place[3]) ? "T" : "\(i)", end ? 17 : 19, here ? Self.teal : UIColor(red: 0x1C/255, green: 0x2B/255, blue: 0x31/255, alpha: 1), here ? Self.ink : .white) } }
+    let to: String = place[5] > place[3] ? "la terraza" : place[5] == 0 ? "planta baja" : "piso \(Int(place[5]))"
+    let verb: String = place[5] > place[4] ? "Subiendo a " : place[5] < place[4] ? "Bajando a " : "Llegando a "
+    text(go ? verb + to : "¿A qué piso vas?", CGPoint(x: r.midX, y: r.minY + 25), 16, .white); if go { return }
+    let plain = UIColor(red: 0.11, green: 0.17, blue: 0.19, alpha: 1), roof = Int(place[3])
+    for i in 0..<levels {
+      let here = i == Int(place[4]), size: CGFloat = i == 0 || i > roof ? 17 : 19, name: String = i == 0 ? "PB" : i > roof ? "T" : "\(i)"
+      let back: UIColor = here ? Self.teal : plain, front: UIColor = here ? Self.ink : .white
+      button(level(i), 25, name, size, back, front) } }
   private func drawPedal(_ g: Bool, _ on: Bool) {
-    let r = pedal(g); (on ? (g ? UIColor(red: 0x2B/255, green: 0xB8/255, blue: 0x9A/255, alpha: 0.8) : UIColor(red: 0xD8/255, green: 0x45/255, blue: 0x5F/255, alpha: 0.8)) : shade).setFill(); UIBezierPath(roundedRect: r, cornerRadius: 14).fill()
-    UIColor(white: 1, alpha: on ? 0.4 : 0.2).setFill(); for k in 0..<(g ? 5 : 3) { UIBezierPath(roundedRect: CGRect(x: r.minX + 13, y: r.minY + (g ? 20 : 22) + CGFloat(k) * 17, width: r.width - 26, height: 6), cornerRadius: 3).fill() }
-    text(g ? "Acelerar" : car[3] == 1 ? "Atrás" : "Freno", CGPoint(x: r.midX, y: r.maxY - 16), 12, .white) }
+    let r = pedal(g), green = UIColor(red: 0.17, green: 0.72, blue: 0.60, alpha: 0.8), red = UIColor(red: 0.85, green: 0.27, blue: 0.37, alpha: 0.8)
+    let back: UIColor = !on ? shade : g ? green : red; back.setFill(); UIBezierPath(roundedRect: r, cornerRadius: 14).fill()
+    UIColor(white: 1, alpha: on ? 0.4 : 0.2).setFill(); let top: CGFloat = g ? 20 : 22, bars = g ? 5 : 3
+    for k in 0..<bars { let y: CGFloat = r.minY + top + CGFloat(k) * 17; UIBezierPath(roundedRect: CGRect(x: r.minX + 13, y: y, width: r.width - 26, height: 6), cornerRadius: 3).fill() }
+    let name: String = g ? "Acelerar" : car[3] == 1 ? "Atrás" : "Freno"; text(name, CGPoint(x: r.midX, y: r.maxY - 16), 12, .white) }
   private func drawCar() {
     guard let c = UIGraphicsGetCurrentContext() else { return }
     c.saveGState(); c.translateBy(x: wheelC.x, y: wheelC.y); c.rotate(by: steer * 100 * .pi / 180); c.setLineCap(.round); let ring = CGRect(x: -62, y: -62, width: 124, height: 124), white = UIColor(white: 1, alpha: wheel != nil ? 0.95 : 0.7)
     c.setStrokeColor(UIColor(white: 0, alpha: 0.35).cgColor); c.setLineWidth(17); c.strokeEllipse(in: ring); c.setStrokeColor(white.cgColor); c.setLineWidth(9); c.strokeEllipse(in: ring); c.setLineWidth(8)
-    for (a, b) in [(CGPoint(x: -62, y: 0), CGPoint(x: -18, y: 0)), (CGPoint(x: 18, y: 0), CGPoint(x: 62, y: 0)), (CGPoint(x: 0, y: 16), CGPoint(x: 0, y: 62))] { c.move(to: a); c.addLine(to: b); c.strokePath() }
+    let spokes: [CGPoint] = [CGPoint(x: -62, y: 0), CGPoint(x: -18, y: 0), CGPoint(x: 18, y: 0), CGPoint(x: 62, y: 0), CGPoint(x: 0, y: 16), CGPoint(x: 0, y: 62)]
+    for k in stride(from: 0, to: 6, by: 2) { c.move(to: spokes[k]); c.addLine(to: spokes[k + 1]); c.strokePath() }
     disc(.zero, 20, UIColor(red: 0x10/255, green: 0x22/255, blue: 0x26/255, alpha: 0.9)); text("N", .zero, 20, Self.teal, bold: true); disc(CGPoint(x: 0, y: -62), 4, Self.rose); c.restoreGState()
     drawPedal(false, brake != nil); drawPedal(true, gas != nil)
-    button(side(0), 26, "Derrape", 10.5, hand != nil ? Self.rose.withAlphaComponent(0.9) : shade); button(side(1), 26, "Cámara", 10.5, shade); button(side(2), 26, "Luces", 11, car[4] > 0 ? Self.teal.withAlphaComponent(0.9) : shade, car[4] > 0 ? Self.ink : .white); button(side(3), 26, "Bajar", 11, shade); icon()
-    button(gear(-1), 26, "−", 28, down ? Self.teal.withAlphaComponent(0.9) : shade); button(gear(1), 26, "+", 28, up ? Self.teal.withAlphaComponent(0.9) : shade)
+    let bright = Self.teal.withAlphaComponent(0.9), lit = car[4] > 0, skid: UIColor = hand != nil ? Self.rose.withAlphaComponent(0.9) : shade
+    button(side(0), 26, "Derrape", 10.5, skid); button(side(1), 26, "Cámara", 10.5, shade); button(side(2), 26, "Luces", 11, lit ? bright : shade, lit ? Self.ink : .white); button(side(3), 26, "Bajar", 11, shade); icon()
+    button(gear(-1), 26, "−", 28, down ? bright : shade); button(gear(1), 26, "+", 28, up ? bright : shade)
     let m = gear(0), man = car[8] > 0; UIColor(red: 0x06/255, green: 0x0B/255, blue: 0x0E/255, alpha: 0.6).setFill(); UIBezierPath(roundedRect: CGRect(x: m.x - 27, y: m.y - 26, width: 54, height: 52), cornerRadius: 12).fill()
-    text(car[3] == 0 ? "P" : car[3] == 1 ? "R" : "\(Int(car[7]))", CGPoint(x: m.x, y: m.y - 6), 23, .white, bold: true); text(man ? "Manual" : "Auto", CGPoint(x: m.x, y: m.y + 15), 10.5, man ? Self.rose : Self.teal) }
+    let number: String = car[3] == 0 ? "P" : car[3] == 1 ? "R" : "\(Int(car[7]))"
+    text(number, CGPoint(x: m.x, y: m.y - 6), 23, .white, bold: true); text(man ? "Manual" : "Auto", CGPoint(x: m.x, y: m.y + 15), 10.5, man ? Self.rose : Self.teal) }
 }
