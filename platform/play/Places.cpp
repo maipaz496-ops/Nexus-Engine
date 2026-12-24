@@ -55,9 +55,9 @@ void Places::update(float dt,bool night,bool away){
     int best=-1; float bd=26.f; for(size_t i=0;i<places_.size();i++){ const Place& p=places_[i]; const Storey& s=kinds_[p.kind]; const Vec3 l=in(p,feet_); const float d=std::hypot(std::max(0.f,std::fabs(l.x)-s.w),std::max(0.f,std::fabs(l.z)-s.d)); if(d<bd){ bd=d; best=(int)i; } }
     cur_=best; level_=0; onRoof_=false; if(best>=0){ const Place& p=places_[(size_t)best]; float e=1e9f; for(int l=0;l<=(p.floors?p.floors+1:0);l++){ const float d=std::fabs(feet_.y-levelY(p,l)); if(d<e){ e=d; level_=l; } } onRoof_=p.floors&&level_>p.floors; }
     lay(best,level_); }
+  if(lift_==Closed&&(cabPlace_!=cur_||cabLevel_!=level_)&&(cur_<0||places_[(size_t)cur_].floors)){ cabPlace_=cur_; cabLevel_=level_; number(cur_<0?0:level_>places_[(size_t)cur_].floors?30:level_); }
   inCab_=atLift_=false;
-  if(cur_>=0&&places_[(size_t)cur_].floors){ const Place& p=places_[(size_t)cur_]; const Vec3 l=in(p,feet_); inCab_=std::fabs(l.x)<half_&&l.z<liftZ_-.12f&&l.z>liftZ_-depth_-.1f&&(lift_==Moving||std::fabs(feet_.y-levelY(p,cabLevel_))<1.2f); atLift_=!inCab_&&std::fabs(l.x)<1.7f&&l.z>=liftZ_-.12f&&l.z<liftZ_+2.2f&&std::fabs(feet_.y-levelY(p,level_))<1.f; }
-  if(lift_==Closed&&!inCab_&&(cabPlace_!=cur_||cabLevel_!=level_)&&(cur_<0||places_[(size_t)cur_].floors)){ cabPlace_=cur_; cabLevel_=level_; number(cur_<0?0:level_>places_[(size_t)cur_].floors?30:level_); }
+  if(cur_>=0&&cabPlace_==cur_&&places_[(size_t)cur_].floors){ const Place& p=places_[(size_t)cur_]; const Vec3 l=in(p,feet_); inCab_=std::fabs(l.x)<half_&&l.z<liftZ_-.12f&&l.z>liftZ_-depth_-.1f&&(lift_==Moving||std::fabs(feet_.y-levelY(p,cabLevel_))<1.2f); atLift_=!inCab_&&std::fabs(l.x)<1.7f&&l.z>=liftZ_-.12f&&l.z<liftZ_+2.2f&&std::fabs(feet_.y-levelY(p,level_))<1.f; }
   switch(lift_){
     case Closed: if(inCab_&&t_>.5f){ lift_=Opening; t_=0; } break;                                                      // nobody stays locked in
     case Called: if(t_>.9f){ lift_=Opening; t_=0; shot("ascensor_llega",.5f); shot("ascensor_puerta",.35f); } break;

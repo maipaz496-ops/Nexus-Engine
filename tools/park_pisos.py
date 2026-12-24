@@ -165,7 +165,7 @@ def house(W, D, H, seed):
     for a0, a1, d in ((-Z, -1.3, -2.45), (-1.3, 1.1, -.45), (1.1, Z, 1.5)): zwall(s, x1, a0, a1, d)
     s.wall('x', -1.3, x1, X); s.wall('x', 1.1, x1, X)
     # outer walls: windows where the facade has them (see house() in park_centro.py)
-    s.glass('x', Z, -5.9, -1.6, 1.45, 0., 2.5); s.box('plaster:white', -W + .1, -5.9, 0, H, Z - .05, Z + .05, 'zZxX'); s.box('plaster:white', -1.6, -.04, 0, H, Z - .05, Z + .05, 'zxX'); s.box('plaster:white', .96, x1, 0, H, Z - .05, Z + .05, 'zxX'); s.box('plaster:white', -.04, .96, DH + .02, H, Z - .05, Z + .05, 'zy'); s.box('plaster:white', x1, 2.6, 0, H, Z - .05, Z + .05, 'zxX'); s.glass('x', Z, 2.6, 5.4, 1.4, .7, 2.3); s.box('plaster:white', 5.4, X, 0, H, Z - .05, Z + .05, 'zxX')
+    s.glass('x', Z, -5.9, -1.6, 1.45, 0., 2.5); s.box('plaster:white', -W + .1, -5.9, 0, H, Z - .05, Z + .05, 'zZxX'); s.box('plaster:white', -1.6, -.04, 0, H, Z - .05, Z + .05, 'zxX'); s.box('plaster:white', .90, x1, 0, H, Z - .05, Z + .05, 'zxX'); s.box('plaster:white', -.04, .90, DH + .02, H, Z - .05, Z + .05, 'zy'); s.box('plaster:white', x1, 2.6, 0, H, Z - .05, Z + .05, 'zxX'); s.glass('x', Z, 2.6, 5.4, 1.4, .7, 2.3); s.box('plaster:white', 5.4, X, 0, H, Z - .05, Z + .05, 'zxX')
     s.glass('x', -Z, -5.9, -.2, 1.45, 0., 2.5); s.box('plaster:white', -W + .1, -5.9, 0, H, -Z - .05, -Z + .05, 'ZxX'); s.box('plaster:white', -.2, 2.6, 0, H, -Z - .05, -Z + .05, 'ZxX'); s.glass('x', -Z, 2.6, 5.4, 1.4, .7, 2.3); s.box('plaster:white', 5.4, X, 0, H, -Z - .05, -Z + .05, 'ZxX')
     s.box('plaster:sand', -X - .05, -X + .05, 0, H, -Z, Z, 'X'); s.box('plaster:white', X - .05, X + .05, 0, H, -Z, Z, 'x')
     s.ceil(-X, x1, -Z, Z); [s.ceil(x1, X, a, b) for a, b in ((-Z, -1.3), (-1.3, 1.1), (1.1, Z))]
