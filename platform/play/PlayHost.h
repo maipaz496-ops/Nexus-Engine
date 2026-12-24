@@ -12,7 +12,7 @@ enum class Quality:uint8_t { Low, Medium };
 enum class Detail:uint8_t { Smooth, Balanced, Sharp, Full };
 struct GraphicsOptions { Detail detail=Detail::Balanced; bool shadows=true; float sharpness=.7f; };
 // The electric car. near: its driver can get in; gear: 'P', 'D' or 'R'.
-struct CarState { bool near=false, driving=false, lights=false, inside=false, braking=false; float kmh=0; char gear='P'; };
+struct CarState { bool near=false, driving=false, lights=false, inside=false, braking=false; float kmh=0, height=0; char gear='P'; };
 struct HostDesc { std::string assetsRoot, projectDir; uint32_t width=720,height=1600; uint64_t deviceMemory=0; Quality quality=Quality::Low; bool backgroundLoading=true, fixedResolution=false; };
 class PlayHost {
 public:

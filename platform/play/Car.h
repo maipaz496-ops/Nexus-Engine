@@ -25,7 +25,7 @@ private:
   void parts(); void dash(bool night); void lamps(bool night,float dt); void sounds(float dt); void pose(anim::Pose& p,const anim::Skeleton& sk,float dt); Camera camera(float dt); bool doorway(Vec3& at,int side)const; void solid(bool on);
   std::shared_ptr<const audio::AudioClip> clip(const std::string& n); void loop(audio::VoiceId& v,const std::string& n,float vol,float pitch); void shot(const std::string& n,float vol,float pitch=1.f);
   World* w_=nullptr; Renderer* r_=nullptr; editor::Editor* ed_=nullptr; std::string assets_; ObjectId id_[kParts]{}, box_=0, roof_=0, hero_=0; bool ok_=false;
-  CarSim sim_; CarInput in_; St st_=Out; float t_=0, door_=0, doorWant_=0, blend_=0; bool seated_=false, near_=false, moved_=true;
+  CarSim sim_; CarInput in_; St st_=Out; float t_=0, door_=0, doorWant_=0, blend_=0; bool seated_=false, near_=false, moved_=true; float rest_=0;
   int cam_=0; float aspect_=.45f, lookY_=0, lookP_=0, lookT_=0, dist_=1.f, camYaw_=0, camPitch_=0, fov_=0, sway_=0; Camera from_{}, last_{};
   bool lights_=false, lightsAuto_=true, mats_=false; float brakeGlow_=0; LightHandle head_[2], tail_, cabin_;
   struct Lamp { MaterialHandle m; int what=0; int index=0; }; std::vector<Lamp> lamp_; int shown_=-1, arc_=-1; float handA_=0; bool out_=false, hide_=false; size_t hideN_=0;

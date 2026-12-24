@@ -12,7 +12,8 @@
 #include <iterator>
 namespace nx::play {
 namespace {   // measured on the model (tools/car): x forward, y up, z right
-const Vec3 kHinge{.86f,0.f,-.90f}, kWheelAt{.055f,.700f,-.37f}, kHip{-.34f,.385f,-.37f}, kEye{-.30f,1.000f,-.37f}; constexpr float kColumn=22.f*kPi/180.f, kHipUp=.95f, kRim=.172f;
+const Vec3 kHinge{.86f,0.f,-.90f}, kWheelAt{.055f,.700f,-.37f}, kHip{-.34f,.385f,-.37f}, kEye{-.30f,1.000f,-.37f}; constexpr int kBoxLayer=9; constexpr uint32_t kNotSelf=~(1u<<kBoxLayer);   // the parked car's own boxes stop the player, never its wheels or its camera
+constexpr float kColumn=22.f*kPi/180.f, kHipUp=.95f, kRim=.172f;
 float cl(float v,float a,float b){ return std::max(a,std::min(b,v)); } float ease(float t){ t=cl(t,0,1); return t*t*(3-2*t); } float wrap(float a){ while(a>kPi) a-=2*kPi; while(a<-kPi) a+=2*kPi; return a; }
 Quat ax(Vec3 a,float r){ return Quat::fromAxisAngle(a,r); }
 }
@@ -27,15 +28,16 @@ void Car::create(World& w,Renderer& r,editor::Editor& e,const std::string& asset
     if(n=="Nube cuerpo") id_[Body]=id; else if(n=="Nube puerta") id_[Door]=id; else if(n=="Nube volante") id_[Wheel]=id; else if(n.rfind("Nube rueda_i",0)==0) id_[W0+2*wi++]=id; else if(n.rfind("Nube rueda_d",0)==0) id_[W0+1+2*wd++]=id;
     else if(n.rfind("Nube freno_i",0)==0) id_[B0+2*bi++]=id; else if(n.rfind("Nube freno_d",0)==0) id_[B0+1+2*bd++]=id; else if(n=="Nube solido") box_=id; else if(n=="Nube techo") roof_=id; }
   for(ObjectId i:id_) if(!i) return;
+  for(ObjectId b:{box_,roof_}) if(b) w.setProperty(b,"Collider","layer",Json(kBoxLayer));
   { std::ifstream in(assets+"/models/park/park_layout.json",std::ios::binary); const std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>()); Json L; std::string pe; if(!Json::parse(text,L,&pe)) return;
     for(const Json& s:L["solids"].items()) sim_.addBox(s.at(0).asFloat(),s.at(1).asFloat(),s.at(4).asFloat(),s.at(5).asFloat(),s.at(2).asFloat(),s.at(3).asFloat());
     for(const Json& s:L["trunks"].items()) sim_.addPost(s.at(0).asFloat(),s.at(1).asFloat(),s.at(2).asFloat()*1.15f); for(const Json& s:L["lamps"].items()) sim_.addPost(s.at(0).asFloat(),s.at(1).asFloat(),.12f);
     for(ObjectId id:w.allIds()){ const Object* o=w.find(id); if(o&&o->name.rfind("Banco ",0)==0){ const Vec3 p=w.worldTransform(id).position; sim_.addBox(p.x-.9f,p.x+.9f,p.z-.3f,p.z+.3f,0,.6f); } } sim_.finish(); }
-  sim_.ground=[this](float x,float z,float from,float& y){ phys::ScenePhysics* sp=ed_->simulation(); if(!sp) return false; phys::SceneRayHit h; if(!sp->raycast(Ray{{x,from,z},{0,-1,0}},3.f,h,0xFFFFFFFFu,hero_)) return false; y=from-h.distance; return true; };
+  sim_.ground=[this](float x,float z,float from,float& y){ phys::ScenePhysics* sp=ed_->simulation(); if(!sp) return false; phys::SceneRayHit h; if(!sp->raycast(Ray{{x,from,z},{0,-1,0}},3.f,h,kNotSelf,hero_)) return false; y=from-h.distance; return true; };
   sim_.place({207.9f,0,252.f},kPi*.5f); camYaw_=sim_.yaw();
   { LightDesc l; l.type=LightType::Spot; l.color={.93f,.97f,1.f}; l.intensity=0; l.range=46.f; l.innerConeDeg=13.f; l.outerConeDeg=34.f; l.enabled=false; for(auto& h:head_) h=r.addLight(l); l=LightDesc{}; l.color={1.f,.05f,.04f}; l.range=6.f; l.enabled=false; tail_=r.addLight(l); l.color={.55f,.95f,.90f}; l.range=1.9f; cabin_=r.addLight(l); }
   ok_=true; parts(); solid(true); }
-void Car::placeAt(float x,float z,float yawDeg){ if(!ok_) return; float y=0; sim_.ground(x,z,2.f,y); sim_.place({x,y,z},yawDeg*kPi/180.f); camYaw_=sim_.yaw(); moved_=true; if(st_==Out) solid(true); }
+void Car::placeAt(float x,float z,float yawDeg){ if(!ok_) return; float y=0; sim_.ground(x,z,2.f,y); sim_.place({x,y+.12f,z},yawDeg*kPi/180.f); camYaw_=sim_.yaw(); moved_=true; if(st_==Out) solid(true); }
 void Car::solid(bool on){ const Vec3 o=sim_.origin(); const Quat q=sim_.rotation(); const struct { ObjectId id; Vec3 c; } B[2]={{box_,{0,.50f,0}},{roof_,{-.35f,1.02f,0}}};
   for(const auto& b:B){ if(!b.id) continue; Transform t=w_->worldTransform(b.id); t.position=on?o+q.rotate(b.c):Vec3{o.x,-70.f,o.z}; t.rotation=on?q:Quat{}; w_->setWorldTransform(b.id,t); } }
 // Everything that moves, from the state of the simulation.
@@ -49,7 +51,7 @@ void Car::action(){ if(!ok_||!ed_->rig()) return;
   else if(st_==Drive) out_=!out_; }                                                            // asked while moving: it brakes to a stop first, the accelerator cancels
 void Car::look(float dx,float dy){ lookY_=wrap(lookY_-dx*.0045f); lookP_=cl(lookP_-dy*.0045f,-.7f,.6f); if(cam_==1) lookY_=cl(lookY_,-1.35f,1.35f); lookT_=1.4f; }
 void Car::zoom(float f){ if(f>0&&std::isfinite(f)) dist_=cl(dist_/f,.65f,2.f); }
-CarState Car::state()const{ CarState s; if(!ok_) return s; s.near=near_&&st_==Out; s.driving=st_==Drive||st_==In; s.inside=st_!=Out&&cam_==1; s.lights=lights_; s.kmh=sim_.kmh(); s.braking=sim_.braking(); s.gear=st_!=Drive?'P':sim_.reversing()?'R':'D'; return s; }
+CarState Car::state()const{ CarState s; if(!ok_) return s; s.near=near_&&st_==Out; s.driving=st_==Drive||st_==In; s.inside=st_!=Out&&cam_==1; s.lights=lights_; s.kmh=sim_.kmh(); s.height=sim_.origin().y; s.braking=sim_.braking(); s.gear=st_!=Drive?'P':sim_.reversing()?'R':'D'; return s; }
 void Car::update(float dt,bool night){
   if(!ok_||!ed_->rig()||!ed_->rig()->active()) return; editor::PlayerRig& rig=*ed_->rig(); hero_=rig.object();
   if(st_==Out){ const Vec3 f=rig.feet(), d=f-sim_.origin(); const Vec3 l=sim_.rotation().conjugate().rotate(d); near_=std::fabs(d.y)<1.5f&&!rig.swimming()&&std::hypot(std::max(0.f,std::fabs(l.x)-1.4f),std::max(0.f,std::fabs(l.z)-.95f))<1.5f; }
@@ -59,8 +61,8 @@ void Car::update(float dt,bool night){
     if(!seated_&&t_>1.05f){ st_=Out; rig.setCamera(nullptr); lookY_=lookP_=0; } }
   if(st_==Drive&&out_){ if(in_.gas>.3f) out_=false; else if(sim_.kmh()<2.5f){ out_=false; st_=Leave; t_=0; doorWant_=1; in_={}; shot("auto_puerta",.35f,1.25f); } }
   const bool driving=st_==Drive; CarInput in=driving?in_:CarInput{}; if(driving&&out_){ in.gas=0; in.brake=sim_.speed()>1.f?.8f:0.f; in.hand=sim_.speed()<=1.f; } if(st_==Leave||st_==In){ in.brake=0; in.hand=sim_.kmh()>.5f; }
-  const bool still=length(sim_.velocity())<.02f&&std::fabs(sim_.spin().y)<.01f; if(st_!=Out||!still||moved_){ sim_.step(dt,in); if(st_==Out&&still) moved_=false; } else moved_=false;
-  if(st_!=Out) moved_=true;
+  const bool still=length(sim_.velocity())<.02f&&std::fabs(sim_.spin().y)<.01f; if(!rig.held()&&(st_!=Out||!still||moved_)){ sim_.step(dt,in); if(st_==Out){ rest_=still&&length(sim_.velocity())<.02f?rest_+dt:0.f; moved_=rest_<.5f; solid(true); } }   // parked: settles on its springs, then sleeps
+  if(st_!=Out){ moved_=true; rest_=0; }
   { const float want=cl(sim_.steerAngle()*2.9f,-1.6f,1.6f); handA_+=(want-handA_)*std::min(1.f,dt*14.f); }
   parts();
   if(seated_){ Transform s; const Quat q=sim_.rotation(); s.rotation=(q*ax({0,1,0},kPi*.5f)).normalized(); s.position=sim_.origin()+q.rotate(kHip-Vec3{0,kHipUp,0}); rig.ride(s,true); }
@@ -73,7 +75,7 @@ Camera Car::camera(float dt){
   const Vec3 vel=sim_.velocity(); float want=heading; if(v>4.f) want=heading+wrap(std::atan2(-vel.x,-vel.z)-heading)*.45f; camYaw_=dt>0?wrap(camYaw_+wrap(want-camYaw_)*(1.f-std::exp(-dt*(2.6f+3.2f*k)))):camYaw_;
   sway_+=((sim_.throttle()*.35f-(sim_.braking()?.45f:0.f))*std::min(1.f,std::fabs(v)*.2f)-sway_)*(1.f-std::exp(-dt*3.f));
   const bool rear=sim_.reversing()&&v<-1.f; (void)rear; const float far=(cam_==2?8.6f:6.3f)*dist_+1.1f*k+sway_, pitch=(cam_==2?-.27f:-.17f)+lookP_*.8f; c.yaw=camYaw_+lookY_; c.pitch=cl(pitch,-1.1f,.12f); c.fovY=(58.f+13.f*k*k)*kPi/180.f; c.nearZ=.1f;
-  const Vec3 pivot=o+Vec3{0,cam_==2?1.35f:1.15f,0}, back=c.forward()*-1.f; float d=far; if(phys::ScenePhysics* sp=ed_->simulation()){ phys::SceneRayHit h; if(sp->raycast(Ray{pivot,back},far+.3f,h,0xFFFFFFFFu,hero_)) d=std::max(1.2f,std::min(far,h.distance-.3f)); }
+  const Vec3 pivot=o+Vec3{0,cam_==2?1.35f:1.15f,0}, back=c.forward()*-1.f; float d=far; if(phys::ScenePhysics* sp=ed_->simulation()){ phys::SceneRayHit h; if(sp->raycast(Ray{pivot,back},far+.3f,h,kNotSelf,hero_)) d=std::max(1.2f,std::min(far,h.distance-.3f)); }
   c.position=pivot+back*d; return c; }
 // ---- lamps, brake lights, dashboard ----
 void Car::lamps(bool night,float dt){
