@@ -5,7 +5,7 @@
 // (NEON uses a fused multiply-add, which can differ from the scalar result in the last ulp). The NEON branch is compiled-checked with clang --target=arm64-apple-ios but could not be
 // RUN in the development sandbox (no ARM hardware / emulator): see docs/PERFORMANCE.md.
 #if defined(NX_FORCE_SCALAR)
-#elif defined(__ARM_NEON) || defined(__aarch64__)
+#elif defined(__aarch64__)   // not 32-bit ARM: it has no laneq intrinsics (scalar there)
   #include <arm_neon.h>
   #define NX_NEON 1
 #elif defined(__SSE2__)
