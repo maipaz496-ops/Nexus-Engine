@@ -6,6 +6,7 @@ on:
     branches: ["ios-*"]
 permissions:
   contents: read
+concurrency: { group: ios-park, cancel-in-progress: true }   # a new push replaces the run that was waiting
 jobs:
   assets:   # shaders and models: the same files as inside the APK
     runs-on: ubuntu-latest
@@ -35,10 +36,9 @@ jobs:
 
   picture:   # draws the game on a Mac through the same MoltenVK: do all shaders survive the translation, does it look right
     needs: assets
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15-intel
     continue-on-error: true
     timeout-minutes: 60
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -53,4 +53,4 @@ jobs:
           for q in low medium; do ./build/play_preview $A/shaders/manifest.json $A $RUNNER_TEMP/p$q shots/$q- 1128x504 $q < tools/preview/tour.txt 2>&1 | tee shots/$q.log | tail -40; done
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: "shots-${{ matrix.os }}", path: shots }
+        with: { name: shots, path: shots }
