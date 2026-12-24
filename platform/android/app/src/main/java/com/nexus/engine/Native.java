@@ -16,7 +16,9 @@ final class Native {
     static native void drive(float steer, float gas, float brake, boolean hand);   // steer: derecha positivo
     static native void action();                          // subir o bajar del auto
     static native void lamps();                           // luces del auto
-    static native void car(float[] out);                  // cerca, manejando, km/h, marcha (0 P, 1 R, 2 D), luces, cámara interior, frenando
+    static native void shift(int d);                      // marcha +1 o -1 (pasa a manual)
+    static native void manual();                          // automática / manual
+    static native void car(float[] out);                  // cerca, manejando, km/h, marcha (0 P, 1 R, 2 D), luces, cámara interior, frenando, número de marcha, manual
     static native void setHour(float h);                   // 0..24
     static native float hour();
     static native void volume(float v);                    // 0..1

@@ -29,9 +29,9 @@ p,q=ell((.06,.745,.575),(.33,.050,.032),18,8,3.5);dboth(p,q,'auto_cuero');p,q=el
 for i in range(5):p,q=box((.50+.035*i,.775,.40),(.012,.012,.20),18,.003);dboth(p,q,'auto_negro')
 # seats
 y=.37;hx,hz=HIP[0],HIP[2]
-pad((hx+.22,y,hz-.150),(.29,.225,.070),-9,'auto_cuero',3.4,True,16,8);pad((hx-.140,y,hz+.215),(.070,.205,.340),-18,'auto_cuero',3.2,True,16,10);pad((hx-.245,y,hz+.605),(.045,.110,.085),-16,'auto_cuero')
-for s_ in(-1,1):pad((hx-.085,y+s_*.205,hz+.15),(.105,.040,.260),-18,'auto_tela');pad((hx+.24,y+s_*.215,hz-.115),(.27,.036,.062),-8,'auto_tela')
-for k in(-.055,.055):pad((hx-.084,y+k,hz+.235),(.052,.006,.26),-18,'auto_teal_tela',2.6,True,8,8)
+pad((hx+.17,y,hz-.150),(.34,.225,.070),-9,'auto_cuero',3.4,True,16,8);pad((hx-.270,y,hz+.225),(.070,.215,.350),-18,'auto_cuero',3.2,True,16,10);pad((hx-.395,y,hz+.620),(.045,.110,.085),-16,'auto_cuero')
+for s_ in(-1,1):pad((hx-.235,y+s_*.225,hz+.16),(.085,.040,.270),-18,'auto_tela');pad((hx+.24,y+s_*.215,hz-.115),(.27,.036,.062),-8,'auto_tela')
+for k in(-.055,.055):pad((hx-.217,y+k,hz+.245),(.052,.006,.26),-18,'auto_teal_tela',2.6,True,8,8)
 for k in(-.055,.055):pad((hx+.25,y+k,hz-.098),(.24,.006,.030),-9,'auto_teal_tela',2.6,True,8,6)
 pad((-1.02,.33,.62),(.10,.29,.22),-26,'auto_cuero');pad((-.86,.33,.47),(.22,.29,.06),-6,'auto_cuero')
 p,q=ell((-1.42,0,.80),(.40,.50,.030),20,6,3.6);add('Interior',p,q,None,'auto_tela')
@@ -52,7 +52,12 @@ for i in range(3):
     V_=lambda x_,y0,y1:[(ox+x_,oy+y0+g+tk/2*0+.001),(ox+x_+tk/2,oy+y0+tk/2+.001),(ox+x_+tk/2,oy+y1-tk/2-.001),(ox+x_,oy+y1-.001),(ox+x_-tk/2,oy+y1-tk/2-.001),(ox+x_-tk/2,oy+y0+tk/2+.001)]
     a,b,m_=hh-tk/2,-hh+tk/2,0.
     for nm,poly in(('a',H_(a)),('g',H_(m_)),('d',H_(b)),('f',V_(-hw+tk/2,m_,a)),('b',V_(hw-tk/2,m_,a)),('e',V_(-hw+tk/2,b,m_)),('c',V_(hw-tk/2,b,m_))):onp(poly,f'auto_d_{i}{nm}',.0022)
-for i in range(15):                                                       # one light per 10 km/h along the top
+for i,(ox,oy,k_) in enumerate(((-.1165,.012,1.12),)):                      # the gear: one bigger digit on the left, digit 3; its dots are 4a (automatic) and 4b (manual)
+    w_,h_=dw*k_/2,dh*k_/2;t_=.0062;H_=lambda y_:[(ox-w_+t_/2+.0008,oy+y_),(ox-w_+t_+.0008,oy+y_+t_/2),(ox+w_-t_-.0008,oy+y_+t_/2),(ox+w_-t_/2-.0008,oy+y_),(ox+w_-t_-.0008,oy+y_-t_/2),(ox-w_+t_+.0008,oy+y_-t_/2)]
+    V_=lambda x_,y0,y1:[(ox+x_,oy+y0+.001),(ox+x_+t_/2,oy+y0+t_/2+.001),(ox+x_+t_/2,oy+y1-t_/2-.001),(ox+x_,oy+y1-.001),(ox+x_-t_/2,oy+y1-t_/2-.001),(ox+x_-t_/2,oy+y0+t_/2+.001)];a,b=h_-t_/2,-h_+t_/2
+    for nm,poly in(('a',H_(a)),('g',H_(0.)),('d',H_(b)),('f',V_(-w_+t_/2,0.,a)),('b',V_(w_-t_/2,0.,a)),('e',V_(-w_+t_/2,b,0.)),('c',V_(w_-t_/2,b,0.))):onp(poly,f'auto_d_3{nm}',.0022)
+for nm,u0 in(('a',-.1465),('b',-.1165)):onp([(u0+.0022*math.cos(math.pi/3*k),-.0262+.0022*math.sin(math.pi/3*k)) for k in range(6)],f'auto_d_4{nm}',.0022)
+for i in range(15):                                                       # motor speed along the top, the last three are the red zone
     u0=-.150+i*.0201;onp([(u0,.0445),(u0+.0168,.0445),(u0+.0168,.0495),(u0,.0495)],f'auto_arc_{i:02d}',.0022)
 sc=np.array([.500,-.045,.825]);p,q=box((0,0,0),(.014,.315,.190),0,.007);add('Interior',rot(p,18,(0,0,0))+sc+[.008,0,0],q,None,'auto_negro');panel(sc,.302,.178,18,'auto_pantalla',.0008)
 for y0 in(-.56,-.30,.62):p,q=box((.525-.06*(abs(y0)/.74)**2,y0,.775),(.03,.15,.018),0,.004);add('Interior',p,q,None,'auto_negro')
@@ -61,7 +66,8 @@ p,q=ell((.02,0,.40),(.62,.105,.125),24,10,4.);add('Interior',p,q,None,'auto_tabl
 p,q=box((.19,0,.527),(.34,.13,.012),0,.004);add('Interior',p,q,None,'auto_madera');p,q=ell((.12,0,.55),(.045,.030,.022),14,8,2.6);add('Interior',p,q,None,'auto_metal')
 for k in(-.035,.035):p,q=ell((.27,k,.536),(.034,.030,.008),14,5,2.);add('Interior',p,q,None,'auto_negro')
 for k,w_ in((-.075,.075),(.055,.055)):p,q=box((PED[0]+.06,y-k-.02,PED[2]),(.012,w_,.11),-35,.004);add('Interior',p,q,None,'auto_metal')
-p,q=box((.255,0,1.135),(.020,.215,.055),-12,.008);add('Interior',p,q,None,'auto_negro')
+p,q=box((.255,0,1.130),(.020,.250,.068),-10,.010);add('Interior',p,q,None,'auto_negro')
+if not LOD:glass('Interior',0,1.130,.2435,.118,.028,-.40,.40,-.110,.080,tilt=-10,pw=6.)
 # steering wheel, flat bottom, about its own centre with the column along x
 def ring(R_,r,n=36,m=8):
     P_=[]

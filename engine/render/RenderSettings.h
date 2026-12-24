@@ -44,6 +44,8 @@ struct VolumetricFogSettings { bool enabled=false; float density=.02f /*1/m at t
                                noise=.35f /*0..1 density breakup*/, noiseScale=.15f; Vec3 tint{1.f,1.f,1.f}; uint32_t steps=24; };
 // Stage 9.5 water rendering: planar reflection (scene re-rendered from the camera mirrored about the plane y = reflectionHeight, opaque geometry + sky, half resolution by default) and
 // refraction (opaque scene colour copied before the translucent pass and sampled with ripple distortion). Both only run when a water material is visible. Set by WaterSystem.
+// One small picture of the scene from behind a car, shared by all its mirrors (materials with kSwitchMirror show it as their base colour; each mirror's UVs pick its part). It is refreshed every `everyFrames` frames.
+struct MirrorSettings { bool enabled=false; Vec3 position{}, forward{0,0,-1}, up{0,1,0}; float tanX=.70f, tanY=.16f; uint32_t width=640, height=146, everyFrames=2; float maxDistance=140.f, minSize=.035f; };   // minSize: objects smaller than this share of the picture's height are left out
 struct WaterRenderSettings { bool planarReflection=false; float reflectionHeight=0.f, reflectionScale=.5f, reflectionStrength=1.f; bool refraction=false; float refractionStrength=.03f;
   bool caustics=false; float causticLevel=0.f, causticStrength=1.f;   // Water phase 4: light patterns on lit surfaces below the first water level
   float ripples[8][4]={};   // Water phase 3: interaction ripples (world x, world z, age s, amplitude; amplitude 0 = unused), filled by WaterSystem
@@ -90,7 +92,7 @@ struct RenderSettings {
   bool lite=false;                     // cheap shading and post chain for small mobile GPUs (scene_lite.frag, post_lite.frag). Vulkan only; ignored when a G-buffer is needed
   float sharpness=0.f;                 // 0..1: contrast adaptive sharpening inside the FXAA / upscale pass (0 = off, no cost)
   ShadowSettings shadows; SSAOSettings ssao; BloomSettings bloom; DepthOfFieldSettings dof; MotionBlurSettings motionBlur;
-  SSRSettings ssr; ColorSettings color; FogSettings fog; VolumetricFogSettings volFog; WaterRenderSettings water; SkySettings sky; DynamicResolutionSettings dynamicResolution; ProbeSettings probes; WindSettings wind; VisibilitySettings visibility; LodSettings lod; MemorySettings memory;
+  SSRSettings ssr; ColorSettings color; FogSettings fog; VolumetricFogSettings volFog; WaterRenderSettings water; MirrorSettings mirror; SkySettings sky; DynamicResolutionSettings dynamicResolution; ProbeSettings probes; WindSettings wind; VisibilitySettings visibility; LodSettings lod; MemorySettings memory;
 
   static RenderSettings preset(QualityLevel q){
     RenderSettings s; s.quality=q;

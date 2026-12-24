@@ -168,6 +168,7 @@ private:
   void ensureBoneBuffers(size_t matrixCount);
   bool gpuSkinned(const Drawable& d)const{ return d.skin<skins_.size()&&skins_[d.skin].used&&!skins_[d.skin].cpu&&d.mesh.skinVb.valid(); }
   uint32_t boneBase(uint32_t slot);                     // first matrix of the slot's palette in this frame's bone buffer (appends it once per frame)
+  void renderMirror(FrameState& fs,const Scene& scene); rhi::TextureHandle mirrorTex_{}; uint64_t mirrorFrame_=0; bool mirrorReady_=false;
   void renderPlanarReflection(FrameState& fs,const Scene& scene);   // Stage 9.5
   void bindSceneGlobals(const FrameState& fs,const void* frame,size_t frameBytes);
   void drawBatches(const FrameState& fs,const std::vector<Batch>& batches,PassKind kind,bool mrt,bool prepass,const Scene& scene);

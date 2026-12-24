@@ -179,6 +179,9 @@ void SpringBones::tension(const Chain& c){
   float off=0; up[0]=0; l[0]=0; for(int i=1;i<=n;i++){ const float m=1.f/((i==1?1.f:2.f)-off*up[i-1]), nx_=i<n?-nx::dot(d[i],d[i+1]):0.f; l[i]=(l[i]-off*l[i-1])*m; up[i]=nx_*m; off=nx_; }
   for(int i=n-1;i>=1;i--) l[i]-=up[i]*l[i+1];
   for(int i=1;i<=n;i++){ x[i]=x[i]-d[i]*l[i]; if(i<n) x[i]=x[i]+d[i+1]*l[i+1]; } }
+void SpringBones::backrest(Chain& c){
+  if(!rest_.on) return; const Quat R=rotNow_, I=R.conjugate(); for(int i=1;i<=c.n;i++){ Vec3& x=x_[(size_t)(c.first+i)]; const Vec3 l=I.rotate(x)*(1.f/S_); float off=0; if(l.y<rest_.top) off=rest_.wing*std::max(0.f,std::min(1.f,(std::fabs(l.x-rest_.p.x)-rest_.half)/.05f));
+    const float d=nx::dot(l-rest_.p,rest_.n)-off; if(d<0) x=x-R.rotate(rest_.n)*(d*S_); } }
 void SpringBones::hairSub(float h,float f,bool settle){
   const size_t nv=vs_.size();
   for(size_t k=0;k<nv;k++){ const Vol& v=vol_[k]; VolS& s=vs_[k]; s.a=lerp(v.A0,v.A1,f); const Vec3 b=lerp(v.B0,v.B1,f); s.ab=b-s.a; s.e=lerp(v.E0,v.E1,f); const float l=nx::dot(s.ab,s.ab); s.inv=l>1e-10f?1.f/l:0.f; if(v.torso) s.n=normalize(cross(s.e,s.ab));
@@ -203,11 +206,11 @@ void SpringBones::hairSub(float h,float f,bool settle){
   for(Chain& c:chain_){ Vec3 bv; const Vec3* bk=nullptr;
     if(c.behind){ const VolS& T=vs_[(size_t)topTorso_]; bv=T.n*-1.f; bk=&bv; for(int i=2;i<=c.n;i++){ Vec3& x=x_[(size_t)(c.first+i)]; const float o=nx::dot(x-T.a,T.n)-seg_[(size_t)(c.first+i)].front*S_; if(o>0) x=x-T.n*(o*.6f); } }   // the curtain stays behind the shoulders
     if(nv) for(int i=1;i<=c.n;i++){ const size_t p=(size_t)(c.first+i); contact(x_[p],x0_[p],&bindD_[p*nv],c.p.friction,seg_[p].mask,side_[p],true,&touch_[p],bk); }
-    const Quat q1=c.q1; c.q1=nlerp(c.q0,c.q1,f); finish(c); c.q1=q1;
+    backrest(c); const Quat q1=c.q1; c.q1=nlerp(c.q0,c.q1,f); finish(c); c.q1=q1; backrest(c);
     for(int i=1;i<=c.n;i++){ const size_t p=(size_t)(c.first+i); Vec3 v=(x_[p]-x0_[p])*ih; const Touch& T=touch_[p]; if(T.on){ const float o=nx::dot(v-T.surf*ih,T.n); if(o>0) v=v-T.n*o; const Vec3 t=v-T.surf*ih; v=v-(t-T.n*nx::dot(t,T.n))*visc; }   // no bounce: being pushed out of the body adds no speed
       const Vec3 rel=v-c.rv; const float l=length(rel); if(l>9.f) v=c.rv+rel*(9.f/l); v_[p]=settle?v*.8f:v; } } }
 void SpringBones::hairStep(Pose& pose,const BoneXform& root,float dt,bool fresh){
-  const Quat R=root.r.normalized(); S_=root.s.x; auto W=[&](Vec3 p){ return R.rotate(p*S_); };                                 // positions are kept relative to the root: no precision loss far from the origin
+  const Quat R=root.r.normalized(); rotNow_=R; S_=root.s.x; auto W=[&](Vec3 p){ return R.rotate(p*S_); };                                 // positions are kept relative to the root: no precision loss far from the origin
   const Vec3 dr=root.t-lastRoot_; Quat turn{}; bool snap=false; if(!fresh&&std::fabs(anim::dot(R,lastRot_))<.64f&&dt<.12f){ turn=(R*lastRot_.conjugate()).normalized(); snap=true; }   // turned by more than 100° in one frame: carry the strands
   auto carry=[&](Vec3 p){ return snap?turn.rotate(p):p-dr; };
   for(size_t p=0;p<seg_.size();p++){ Seg& s=seg_[p]; if(s.bone<0) continue; s.rest=pose.local[(size_t)s.bone].r; s.len=s.bindLen*S_*g_.s[(size_t)s.bone]; }

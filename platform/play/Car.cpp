@@ -43,7 +43,7 @@ void Car::solid(bool on){ const Vec3 o=sim_.origin(); const Quat q=sim_.rotation
 // Everything that moves, from the state of the simulation.
 void Car::parts(){
   const Vec3 o=sim_.origin(); const Quat q=sim_.rotation(); auto put=[&](int i,Vec3 at,Quat r){ Transform t; t.position=o+q.rotate(at); t.rotation=(q*r).normalized(); w_->setWorldTransform(id_[i],t); };
-  put(Body,{},{}); put(Door,kHinge,ax({0,1,0},ease(door_)*1.10f)); put(Wheel,kWheelAt,ax({0,0,1},-kColumn)*ax({1,0,0},handA_));
+  put(Body,{},{}); put(Door,kHinge,ax({0,1,0},-ease(door_)*1.10f)); put(Wheel,kWheelAt,ax({0,0,1},-kColumn)*ax({1,0,0},handA_));
   for(int i=0;i<4;i++){ const CarWheel& w=sim_.wheel[i]; const Vec3 at{w.at.x,sim_.spec.radius+w.delta,w.at.z}; const Quat s=ax({0,1,0},-w.steer); put(W0+i,at,s*ax({0,0,1},-w.spin)); put(B0+i,at,s); } }
 bool Car::doorway(Vec3& at,int side)const{ at=sim_.origin()+sim_.rotation().rotate({.10f,0,side?1.55f:-1.55f}); float y=0; if(!sim_.ground(at.x,at.z,sim_.origin().y+1.2f,y)) return false; at.y=y; return at.x>1.f&&at.z>1.f&&at.x<399.f&&at.z<399.f&&sim_.clear(at,.35f); }
 void Car::action(){ if(!ok_||!ed_->rig()) return;
@@ -51,13 +51,15 @@ void Car::action(){ if(!ok_||!ed_->rig()) return;
   else if(st_==Drive) out_=!out_; }                                                            // asked while moving: it brakes to a stop first, the accelerator cancels
 void Car::look(float dx,float dy){ lookY_=wrap(lookY_-dx*.0045f); lookP_=cl(lookP_-dy*.0045f,-.7f,.6f); if(cam_==1) lookY_=cl(lookY_,-1.35f,1.35f); lookT_=1.4f; }
 void Car::zoom(float f){ if(f>0&&std::isfinite(f)) dist_=cl(dist_/f,.65f,2.f); }
-CarState Car::state()const{ CarState s; if(!ok_) return s; s.near=near_&&st_==Out; s.driving=st_==Drive||st_==In; s.inside=st_!=Out&&cam_==1; s.lights=lights_; s.kmh=sim_.kmh(); s.height=sim_.origin().y; s.braking=sim_.braking(); s.gear=st_!=Drive?'P':sim_.reversing()?'R':'D'; return s; }
+CarState Car::state()const{ CarState s; if(!ok_) return s; s.near=near_&&st_==Out; s.driving=st_==Drive||st_==In; s.inside=st_!=Out&&cam_==1; s.lights=lights_; s.kmh=sim_.kmh(); s.height=sim_.origin().y; s.braking=sim_.braking(); s.gear=st_!=Drive?'P':sim_.reversing()?'R':'D'; s.number=sim_.gear(); s.manual=sim_.manual(); return s; }
 void Car::update(float dt,bool night){
   if(!ok_||!ed_->rig()||!ed_->rig()->active()) return; editor::PlayerRig& rig=*ed_->rig(); hero_=rig.object();
   if(st_==Out){ const Vec3 f=rig.feet(), d=f-sim_.origin(); const Vec3 l=sim_.rotation().conjugate().rotate(d); near_=std::fabs(d.y)<1.5f&&!rig.swimming()&&std::hypot(std::max(0.f,std::fabs(l.x)-1.4f),std::max(0.f,std::fabs(l.z)-.95f))<1.5f; }
   t_+=dt; const float was=door_; door_=doorWant_>door_?std::min(doorWant_,door_+dt*2.6f):std::max(doorWant_,door_-dt*2.8f); if(was>0&&door_<=0) shot("auto_puerta",.75f,.95f);
-  if(st_==In){ if(!seated_&&t_>.42f){ seated_=true; doorWant_=0; solid(false); anim::AnimationSystem& a=ed_->animationSystem(); a.poseFor=hero_; a.poseOverride=[this](anim::Pose& p,const anim::Skeleton& s,float d){ pose(p,s,d); }; } if(t_>1.0f){ st_=Drive; shot("auto_inicio",.4f); } }
-  else if(st_==Leave){ if(seated_&&t_>.45f){ Vec3 at; int side=0; if(!doorway(at,0)){ side=1; if(!doorway(at,1)) at=sim_.origin()+Vec3{0,1.35f,0}; } seated_=false; doorWant_=0; ed_->animationSystem().poseFor=0; const float h=sim_.yaw()-kPi*.5f; last_=camera(0); rig.rideEnd(at,wrap(h+(side?-.9f:.9f))); rig.setCameraYaw(wrap(last_.yaw),-.22f); solid(true); from_=last_; blend_=0; }
+  if(st_==In){ if(!seated_&&t_>.42f){ seated_=true; doorWant_=0; solid(false); anim::AnimationSystem& a=ed_->animationSystem(); a.poseFor=hero_; a.poseOverride=[this](anim::Pose& p,const anim::Skeleton& s,float d){ pose(p,s,d); };
+      if(anim::SpringBones* sb=a.springs(hero_)) sb->setBackrest(true,{0,kHipUp+.225f,-.175f},{0,.36f,.93f},.13f,.055f,kHipUp+.44f); }                                  // hair hangs between her and the seat (tools/car/interior.py)
+    if(t_>1.0f){ st_=Drive; shot("auto_inicio",.4f); } }
+  else if(st_==Leave){ if(seated_&&t_>.45f){ Vec3 at; int side=0; if(!doorway(at,0)){ side=1; if(!doorway(at,1)) at=sim_.origin()+Vec3{0,1.35f,0}; } seated_=false; doorWant_=0; ed_->animationSystem().poseFor=0; if(anim::SpringBones* sb=ed_->animationSystem().springs(hero_)) sb->setBackrest(false); const float h=sim_.yaw()-kPi*.5f; last_=camera(0); rig.rideEnd(at,wrap(h+(side?-.9f:.9f))); rig.setCameraYaw(wrap(last_.yaw),-.22f); solid(true); from_=last_; blend_=0; }
     if(!seated_&&t_>1.05f){ st_=Out; rig.setCamera(nullptr); lookY_=lookP_=0; } }
   if(st_==Drive&&out_){ if(in_.gas>.3f) out_=false; else if(sim_.kmh()<2.5f){ out_=false; st_=Leave; t_=0; doorWant_=1; in_={}; shot("auto_puerta",.35f,1.25f); } }
   const bool driving=st_==Drive; CarInput in=driving?in_:CarInput{}; if(driving&&out_){ in.gas=0; in.brake=sim_.speed()>1.f?.8f:0.f; in.hand=sim_.speed()<=1.f; } if(st_==Leave||st_==In){ in.brake=0; in.hand=sim_.kmh()>.5f; }
@@ -67,7 +69,7 @@ void Car::update(float dt,bool night){
   parts();
   if(seated_){ Transform s; const Quat q=sim_.rotation(); s.rotation=(q*ax({0,1,0},kPi*.5f)).normalized(); s.position=sim_.origin()+q.rotate(kHip-Vec3{0,kHipUp,0}); rig.ride(s,true); }
   if(st_!=Out){ blend_=std::min(1.f,blend_+dt/(st_==In?.95f:.55f)); Camera to=seated_||st_==In?camera(dt):rig.ownCamera(); if(blend_<1.f){ const float k=ease(blend_); Camera c=to; c.position=from_.position+(to.position-from_.position)*k; c.yaw=from_.yaw+wrap(to.yaw-from_.yaw)*k; c.pitch=from_.pitch+(to.pitch-from_.pitch)*k; c.fovY=from_.fovY+(to.fovY-from_.fovY)*k; to=c; } rig.setCamera(&to); last_=to; }
-  lamps(night,dt); dash(night); sounds(dt); }
+  lamps(night,dt); dash(night); mirrors(); sounds(dt); }
 Camera Car::camera(float dt){
   Camera c; c.farZ=1200.f; const Quat q=sim_.rotation(); const Vec3 o=sim_.origin(), f=sim_.forward(); const float heading=std::atan2(-f.x,-f.z), v=sim_.speed(), k=cl(std::fabs(v)/41.7f,0,1);
   lookT_=std::max(0.f,lookT_-dt); if(lookT_<=0&&std::fabs(v)>2.f){ const float g=std::exp(-dt*2.2f); lookY_*=g; lookP_*=g; }
@@ -81,8 +83,8 @@ Camera Car::camera(float dt){
 void Car::lamps(bool night,float dt){
   MaterialLibrary& M=r_->materials(); const bool on=st_!=Out||lights_; if(lightsAuto_) lights_=night&&st_!=Out; const bool full=lights_, brake=sim_.braking()&&st_!=Out&&(in_.brake>.05f||in_.hand||sim_.kmh()>1.f)&&!(sim_.reversing()&&in_.gas<.05f);
   brakeGlow_+=((brake?1.f:0.f)-brakeGlow_)*std::min(1.f,dt*18.f);
-  if(!mats_){ mats_=true; lamp_.clear(); shown_=arc_=-1; r_->forEachDrawable([&](Drawable& d){ if(!M.alive(d.material)) return; const std::string& n=M.name(d.material); const size_t k=n.rfind(':'); if(k==std::string::npos) return; const std::string m=n.substr(k+1); if(m.rfind("auto_",0)!=0) return; int what=0,idx=0;
-      if(m=="auto_led") what=1; else if(m=="auto_led_rojo") what=2; else if(m=="auto_freno") what=3; else if(m=="auto_retro") what=4; else if(m=="auto_led_teal") what=5; else if(m=="auto_ambiente") what=6; else if(m=="auto_tablero"||m=="auto_pantalla") what=7; else if(m.rfind("auto_d_",0)==0&&m.size()>=9){ what=8; idx=(m[7]-'0')*7+(m[8]-'a'); } else if(m.rfind("auto_arc_",0)==0){ what=9; idx=std::atoi(m.c_str()+9); }
+  if(!mats_){ mats_=true; lamp_.clear(); shown_=arc_=mirror_=-1; r_->forEachDrawable([&](Drawable& d){ if(!M.alive(d.material)) return; const std::string& n=M.name(d.material); const size_t k=n.rfind(':'); if(k==std::string::npos) return; const std::string m=n.substr(k+1); if(m.rfind("auto_",0)!=0) return; int what=0,idx=0;
+      if(m=="auto_espejo") what=10; else if(m=="auto_led") what=1; else if(m=="auto_led_rojo") what=2; else if(m=="auto_freno") what=3; else if(m=="auto_retro") what=4; else if(m=="auto_led_teal") what=5; else if(m=="auto_ambiente") what=6; else if(m=="auto_tablero"||m=="auto_pantalla") what=7; else if(m.rfind("auto_d_",0)==0&&m.size()>=9){ what=8; idx=(m[7]-'0')*7+(m[8]-'a'); } else if(m.rfind("auto_arc_",0)==0){ what=9; idx=std::atoi(m.c_str()+9); }
       if(m=="auto_sombra") M.setScalar(d.material,"Specular",0.f); if(!what) return; for(const Lamp& l:lamp_) if(l.m.index==d.material.index) return; lamp_.push_back({d.material,what,idx}); }); }
   const float ni=night?1.f:0.f; for(const Lamp& l:lamp_){ float e=-1.f; switch(l.what){ case 1: e=full?(night?7.f:4.f):on?1.6f:.35f; break; case 2: e=(full?1.7f:on?.9f:.12f)+brakeGlow_*(night?5.f:3.4f); break; case 3: e=.03f+brakeGlow_*(night?7.f:5.f); break; case 4: e=st_==Drive&&sim_.reversing()?(night?4.f:2.5f):0.f; break;
       case 5: e=on?1.2f+1.1f*ni:.35f; break; case 6: e=st_!=Out?(night?.75f:1.1f):.15f; break; case 7: e=st_!=Out?(night?.55f:1.25f):0.f; break; default: break; } if(e>=0.f) M.setScalar(l.m,"EmissiveIntensity",e); }
@@ -90,16 +92,21 @@ void Car::lamps(bool night,float dt){
   if(LightDesc* t=r_->light(tail_)){ t->enabled=night&&(full||brakeGlow_>.05f); t->position=o+q.rotate({-3.4f,.42f,0}); t->intensity=(full?.9f:0.f)+brakeGlow_*5.f; }
   if(LightDesc* c=r_->light(cabin_)){ c->enabled=night&&st_!=Out&&cam_==1; c->position=o+q.rotate({-.05f,1.02f,0}); c->intensity=.85f; } }
 void Car::dash(bool night){
-  if(st_==Out){ if(shown_!=-9){ shown_=-9; arc_=-1; for(const Lamp& l:lamp_) if(l.what>=8) r_->materials().setScalar(l.m,"EmissiveIntensity",.02f); hide_=true; } }
-  if(hide_!=(st_==Out)||hideN_!=lamp_.size()){ hide_=st_==Out; hideN_=lamp_.size(); r_->forEachDrawable([&](Drawable& d){ for(const Lamp& l:lamp_) if(l.what>=8&&l.m.index==d.material.index) d.visible=!hide_; }); }   // 36 tiny draws, only while someone reads them
+  if(st_==Out){ if(shown_!=-9){ shown_=-9; arc_=-1; for(const Lamp& l:lamp_) if(l.what>=8) r_->materials().setScalar(l.m,"EmissiveIntensity",.02f); } }
+  const bool unread=st_==Out||cam_!=1; if(hide_!=unread||hideN_!=lamp_.size()){ hide_=unread; hideN_=lamp_.size(); r_->forEachDrawable([&](Drawable& d){ for(const Lamp& l:lamp_) if(l.what>=8&&l.m.index==d.material.index) d.visible=!hide_; }); }   // 45 tiny draws, only while someone reads them
   if(st_==Out) return;
-  const bool on=st_==In||st_==Drive; const int kmh=on?(int)(sim_.kmh()+.5f):-2, arc=on?(int)std::ceil(sim_.kmh()/10.f-.35f):0; if(kmh==shown_&&arc==arc_) return; shown_=kmh; arc_=arc; MaterialLibrary& M=r_->materials();
+  const bool on=st_==In||st_==Drive; const int kmh=on?(int)(sim_.kmh()+.5f):-2, arc=on?std::max(1,(int)std::ceil(sim_.rpm()/sim_.spec.redline*15.f-.3f)):0, gear=!on?-1:st_!=Drive?0:sim_.reversing()?7:sim_.gear(); const bool man=sim_.manual(); if(kmh==shown_&&arc==arc_&&gear==gearShown_&&man==manShown_) return; shown_=kmh; arc_=arc; gearShown_=gear; manShown_=man; MaterialLibrary& M=r_->materials();
   static const uint8_t seg[10]={0b0111111,0b0000110,0b1011011,0b1001111,0b1100110,0b1101101,0b1111101,0b0000111,0b1111111,0b1101111}; const int n=std::max(0,std::min(999,kmh)), dg[3]={n/100,n/10%10,n%10};
-  for(const Lamp& l:lamp_){ if(l.what==8){ const int c=l.index/7, s=l.index%7; const bool blank=kmh<0||(c==0&&n<100)||(c==1&&n<10); M.setScalar(l.m,"EmissiveIntensity",!blank&&(seg[dg[c]]>>s&1)?(night?1.f:1.9f):.02f); }
-    else if(l.what==9) M.setScalar(l.m,"EmissiveIntensity",l.index<arc?(night?1.1f:2.f):.04f); } }
+  for(const Lamp& l:lamp_){ if(l.what==8){ const int c=l.index/7, s=l.index%7; if(c==3){ const int bits=gear<0?0:gear==0?0b1110011:gear==7?0b1010000:seg[gear]; M.setScalar(l.m,"EmissiveIntensity",bits>>s&1?(night?1.f:1.9f):.02f); continue; } if(c==4){ M.setScalar(l.m,"EmissiveIntensity",gear>=0&&(s==1)==man?(night?1.f:1.9f):.04f); continue; } const bool blank=kmh<0||(c==0&&n<100)||(c==1&&n<10); M.setScalar(l.m,"EmissiveIntensity",!blank&&(seg[dg[c]]>>s&1)?(night?1.f:1.9f):.02f); }
+    else if(l.what==9) M.setScalar(l.m,"EmissiveIntensity",l.index<arc?(l.index>=12?(night?1.6f:2.8f):night?1.1f:2.f):.04f); } }
+// The three mirrors share one picture taken from the tail (Renderer::renderMirror): sharp and frequent from the driver's seat, small and slower while they are a few pixels wide.
+void Car::mirrors(){
+  MirrorSettings& m=r_->settings.mirror; const bool on=st_!=Out, in=cam_==1; m.enabled=on; if(on){ const Quat q=sim_.rotation(); m.position=sim_.origin()+q.rotate({-2.30f,1.12f,0}); m.forward=q.rotate({-1.f,-.035f,0}); m.up=q.rotate({0,1,0}); m.width=in?480:256; m.height=in?110:60; m.everyFrames=in?2:3; m.maxDistance=in?110.f:60.f; m.minSize=in?.07f:.12f; }
+  if((int)on==mirror_) return; mirror_=on; MaterialLibrary& M=r_->materials();
+  for(const Lamp& l:lamp_) if(l.what==10){ const float c=on?.92f:.03f; M.setColor(l.m,"BaseColor",c,c,c*1.02f); M.setSwitches(l.m,on?kSwitchUnlit|kSwitchMirror:0u); } }                // parked: dark glass with the sky in it
 void Car::sounds(float dt){
-  const bool on=st_==Drive||st_==In||st_==Leave; const float v=std::fabs(sim_.speed()), k=cl(v/41.7f,0,1), in=cam_==1?.75f:1.f, load=sim_.throttle();
-  loop(vMotor_,"auto_motor",on&&v>.15f?in*(.05f+.16f*load+.13f*k)*std::min(1.f,v*.5f):0.f,.42f+2.15f*k); loop(vRoll_,"auto_rodar",on||v>.5f?in*cl(v*.013f,0,.5f):0.f,.75f+.55f*k); loop(vSkid_,"auto_derrape",sim_.skid()>.06f&&v>2.f?in*.42f*sim_.skid():0.f,.86f+.25f*k);
+  const bool on=st_==Drive||st_==In||st_==Leave; const float v=std::fabs(sim_.speed()), k=cl(v/41.7f,0,1), in=cam_==1?.75f:1.f, load=sim_.throttle(), rev=sim_.rpm()/sim_.spec.redline;
+  loop(vMotor_,"auto_motor",on&&v>.15f?in*(.05f+.17f*load+.05f*k+.09f*rev)*std::min(1.f,v*.5f):0.f,.46f+1.55f*rev+.25f*k); if(sim_.takeShifts()&&on) shot("auto_inicio",in*.10f,2.1f); loop(vRoll_,"auto_rodar",on||v>.5f?in*cl(v*.013f,0,.5f):0.f,.75f+.55f*k); loop(vSkid_,"auto_derrape",sim_.skid()>.06f&&v>2.f?in*.42f*sim_.skid():0.f,.86f+.25f*k);
   hitT_-=dt; const float hit=sim_.takeImpact(); if(hit>1.2f&&hitT_<=0.f){ hitT_=.25f; shot("auto_golpe",cl(hit*.09f,.15f,1.f),1.15f-.02f*std::min(12.f,hit)); } }
 // ---- the driver: hips in the seat, back against it, hands on the rim, feet on the pedals (skeleton space: x left, y up, z forward, origin kHipUp under the hips) ----
 void Car::pose(anim::Pose& p,const anim::Skeleton& sk,float dt){

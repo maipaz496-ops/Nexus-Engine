@@ -21,27 +21,29 @@ final class Controls extends View {
     Runnable onSettings;
     // ---- auto ----
     private static final int TEAL = 0xFF4FE0C0, ROSE = 0xFFFF7FA8;
-    private final float[] car = new float[7];
+    private final float[] car = new float[9];
     private final RectF box = new RectF();
     private boolean near, driving;
     private int wheel = -1, gas = -1, brake = -1, hand = -1;
-    private float wx, steer, shown;                        // dónde apoyó el dedo, giro -1..1, km/h que muestra la aguja
+    private float wx, steer;                               // dónde apoyó el dedo, giro -1..1
+    private boolean up, down;                              // botones de marcha apretados
+    private float g0, g1, g2, g3;                          // lo último dibujado: marcha, número, manual, luces
     private final Path hex = new Path(), letter = new Path();
 
     Controls(Context c) { super(c); dp = getResources().getDisplayMetrics().density; paint.setTextAlign(Paint.Align.CENTER); }
 
     void setInfo(String s) { if (!s.equals(info)) { info = s; invalidate(); } }
-    void reset() { stick = look = look2 = wheel = gas = brake = hand = -1; steer = 0; Native_move(0, 0); send(); invalidate(); }
+    void reset() { stick = look = look2 = wheel = gas = brake = hand = -1; steer = 0; up = down = false; Native_move(0, 0); send(); invalidate(); }
     void start() { removeCallbacks(tick); post(tick); }
-    /** Pregunta al motor si está cerca del auto o manejando; mientras maneja redibuja el velocímetro. */
+    /** Pregunta al motor si está cerca del auto o manejando; mientras maneja redibuja si cambió la marcha. */
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             Native.car(car);
             boolean n = car[0] > 0, d = car[1] > 0;
             if (d != driving) { driving = d; near = n; reset(); }
             if (n != near) { near = n; invalidate(); }
-            if (driving) { shown += (car[2] - shown) * .35f; if (Math.abs(car[2] - shown) < .3f) shown = car[2]; invalidate(); } else shown = 0;
-            postDelayed(this, driving ? 33 : 120);
+            if (driving && (car[3] != g0 || car[7] != g1 || car[8] != g2 || car[4] != g3)) { g0 = car[3]; g1 = car[7]; g2 = car[8]; g3 = car[4]; invalidate(); }
+            postDelayed(this, driving ? 50 : 120);
         }
     };
     private void send() { try { Native.drive(steer, gas >= 0 ? 1 : 0, brake >= 0 ? 1 : 0, hand >= 0); } catch (UnsatisfiedLinkError e) { /* todavía no cargó */ } }
@@ -57,10 +59,8 @@ final class Controls extends View {
     private float wheelX() { return 92 * dp; }
     private float wheelY() { return getHeight() - 112 * dp; }
     private RectF pedal(boolean g) { float r = getWidth() - (g ? 18 : 92) * dp, b = getHeight() - 34 * dp; box.set(r - 62 * dp, b - (g ? 138 : 104) * dp, r, b); return box; }
-    private float sideX(int i) { return i == 0 ? getWidth() - 123 * dp : wide() ? getWidth() - (44 + 64 * i) * dp : getWidth() - 44 * dp; }   // 0 derrape, 1 cámara, 2 luces, 3 bajar
+    private float sideX(int i) { return i == 0 ? getWidth() - 123 * dp : wide() ? (i == 1 ? getWidth() - 108 * dp : (i == 2 ? 154 : 92) * dp) : getWidth() - 44 * dp; }   // 0 derrape, 1 cámara, 2 luces, 3 bajar; acostado, luces y bajar van a la izquierda para no tapar el retrovisor
     private float sideY(int i) { return i == 0 ? getHeight() - 172 * dp : wide() ? 70 * dp : 140 * dp + (i - 1) * 64 * dp; }
-    private float gaugeX() { return getWidth() / 2f; }
-    private float gaugeY() { return wide() ? getHeight() - 78 * dp : 176 * dp; }
 
     private boolean carTouch(MotionEvent e, int i, int id) {
         int a = e.getActionMasked();
@@ -71,6 +71,9 @@ final class Controls extends View {
             else if (Math.hypot(x - sideX(1), y - sideY(1)) < s + 6 * dp) Native.camera();
             else if (Math.hypot(x - sideX(2), y - sideY(2)) < s + 6 * dp) Native.lamps();
             else if (Math.hypot(x - sideX(3), y - sideY(3)) < s + 6 * dp) Native.action();
+            else if (Math.hypot(x - shiftX(1), y - shiftY()) < s + 4 * dp) { up = true; Native.shift(1); }
+            else if (Math.hypot(x - shiftX(-1), y - shiftY()) < s + 4 * dp) { down = true; Native.shift(-1); }
+            else if (Math.hypot(x - shiftX(0), y - shiftY()) < s + 2 * dp) Native.manual();
             else if (grown(pedal(true), x, y) && gas < 0) gas = id;
             else if (grown(pedal(false), x, y) && brake < 0) brake = id;
             else if (x < getWidth() * .5f && y > getHeight() - 230 * dp && wheel < 0) { wheel = id; wx = x; }
@@ -86,6 +89,7 @@ final class Controls extends View {
             else if (l >= 0) { Native.look((e.getX(l) - lx) / dp * lookSpeed, (e.getY(l) - ly) / dp * lookSpeed); lx = e.getX(l); ly = e.getY(l); }
         } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) { reset(); return true; }
         else if (a == MotionEvent.ACTION_POINTER_UP) {
+            up = down = false;
             if (id == wheel) { wheel = -1; steer = 0; }
             if (id == gas) gas = -1;
             if (id == brake) brake = -1;
@@ -185,22 +189,17 @@ final class Controls extends View {
         circle(c, sideX(2), sideY(2), 26 * dp, "Luces", 11, car[4] > 0 ? 0xE64FE0C0 : 0x73000000, car[4] > 0 ? 0xFF0B1A1C : 0xFFFFFFFF);
         circle(c, sideX(3), sideY(3), 26 * dp, "Bajar", 11, 0x73000000, 0xFFFFFFFF);
         icon(c);
-        // velocímetro: arco de 0 a 150 y número grande
-        x = gaugeX(); y = gaugeY(); r = 58 * dp;
-        paint.setStyle(Paint.Style.FILL); paint.setColor(0x8C06090C); c.drawCircle(x, y, r + 12 * dp, paint);
-        box.set(x - r, y - r, x + r, y + r);
-        paint.setStyle(Paint.Style.STROKE); paint.setStrokeCap(Paint.Cap.BUTT); paint.setStrokeWidth(8 * dp);
-        paint.setColor(0x33FFFFFF); c.drawArc(box, 140, 260, false, paint);
-        float f = Math.min(1, shown / 150f);
-        paint.setColor(f > .8f ? ROSE : TEAL); c.drawArc(box, 140, 260 * f, false, paint);
-        paint.setStrokeWidth(2 * dp); paint.setColor(0xB3FFFFFF);
-        for (int k = 0; k <= 5; k++) { double a = Math.toRadians(140 + 52 * k); float u = (float) Math.cos(a), v = (float) Math.sin(a); c.drawLine(x + u * (r - 12 * dp), y + v * (r - 12 * dp), x + u * (r - 6 * dp), y + v * (r - 6 * dp), paint); }
-        paint.setStyle(Paint.Style.FILL); paint.setTextAlign(Paint.Align.CENTER);
-        paint.setColor(0xFFFFFFFF); paint.setTextSize(38 * dp); paint.setFakeBoldText(true); c.drawText(String.valueOf(Math.round(shown)), x, y + 9 * dp, paint); paint.setFakeBoldText(false);
-        paint.setColor(0xB3FFFFFF); paint.setTextSize(11 * dp); c.drawText("km/h", x, y + 25 * dp, paint);
-        String[] g = {"P", "R", "D"};
-        for (int k = 0; k < 3; k++) { paint.setColor(car[3] == k ? TEAL : 0x66FFFFFF); paint.setTextSize((car[3] == k ? 17 : 13) * dp); c.drawText(g[k], x + (k - 1) * 20 * dp, y + 49 * dp, paint); }
+        // marchas: bajar, automática o manual, subir
+        boolean man = car[8] > 0;
+        circle(c, shiftX(-1), shiftY(), 26 * dp, "−", 30, down ? 0xE64FE0C0 : 0x73000000, 0xFFFFFFFF);
+        circle(c, shiftX(1), shiftY(), 26 * dp, "+", 30, up ? 0xE64FE0C0 : 0x73000000, 0xFFFFFFFF);
+        x = shiftX(0); y = shiftY(); box.set(x - 27 * dp, y - 26 * dp, x + 27 * dp, y + 26 * dp);
+        paint.setColor(0x99060B0E); c.drawRoundRect(box, 12 * dp, 12 * dp, paint);
+        paint.setColor(0xFFFFFFFF); paint.setTextSize(23 * dp); paint.setFakeBoldText(true); c.drawText(car[3] == 0 ? "P" : car[3] == 1 ? "R" : String.valueOf((int) car[7]), x, y + 3 * dp, paint); paint.setFakeBoldText(false);
+        paint.setColor(man ? ROSE : TEAL); paint.setTextSize(10.5f * dp); c.drawText(man ? "Manual" : "Auto", x, y + 18 * dp, paint);
     }
+    private float shiftX(int k) { return wheelX() + k * 62 * dp; }
+    private float shiftY() { return getHeight() - 220 * dp; }
 
     @Override protected void onDraw(Canvas c) {
         if (driving) { drawCar(c); drawInfo(c); return; }

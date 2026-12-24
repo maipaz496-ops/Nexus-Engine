@@ -26,6 +26,8 @@ public:
   void setParams(const std::string& prefix,const SpringParams& p);       // each: every bone of that kind whose name starts with `prefix`
   void setSoft(const std::string& prefix,const SoftParams& p); void setHair(const std::string& prefix,const HairParams& p);
   void setWind(Vec3 worldVelocity){ wind_=worldVelocity; }                // weather, on top of the idle gusts
+  // A backrest behind a seated body (skeleton space): hair stays on the side `n` points to; beyond `half` metres sideways and below `top` it stays `wing` further away (the side bolsters). `on` false: standing again
+  void setBackrest(bool on,Vec3 p={},Vec3 n={0,0,1},float half=.14f,float wing=0.f,float top=9.f){ rest_={on,p,normalize(n),half,wing,top}; }
   void reset(){ fresh_=true; }
   // Simulates `dt` seconds and writes the local transforms of the spring bones. `root` = skeleton space -> world. dt=0 re-poses the current state.
   void update(Pose& pose,const BoneXform& root,float dt);
@@ -48,6 +50,7 @@ private:
   void hairSub(float h,float f,bool settle); void finish(Chain& c); void tension(const Chain& c); bool contact(Vec3& x,const Vec3& x0,const float* margin,float mu,uint32_t mask,float& side,bool track,Touch* touch,const Vec3* back)const;
   const Skeleton& sk_; std::vector<Joint> j_; std::vector<Col> c_; std::vector<Soft> soft_; GlobalPose g_; struct Out { Quat q; Vec3 head; }; std::vector<Out> out_;
   std::vector<Chain> chain_; std::vector<Seg> seg_; std::vector<Vec3> x_, x0_, v_, gapDir_; std::vector<Touch> touch_; std::vector<float> side_, bindD_, bindM_, gap_; std::vector<Vol> vol_; std::vector<VolS> vs_; int topTorso_=-1; float unit_=1.f, S_=1.f;
-  Vec3 lastRoot_{}, wind_{}; Quat lastRot_{}; float time_=0, maxAngle_=0, maxOffset_=0, dt0_=1.f/60; int age_=0; bool fresh_=true;
+  struct Rest { bool on=false; Vec3 p{}, n{0,0,1}; float half=0, wing=0, top=0; } rest_; void backrest(Chain& c);
+  Quat rotNow_{}; Vec3 lastRoot_{}, wind_{}; Quat lastRot_{}; float time_=0, maxAngle_=0, maxOffset_=0, dt0_=1.f/60; int age_=0; bool fresh_=true;
 };
 }

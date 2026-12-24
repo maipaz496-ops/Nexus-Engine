@@ -200,9 +200,16 @@ def ell(c,r,n=14,m=9,p=2.4):
     for i in range(m):
         for j in range(n):k=(j+1)%n;F_+=[(i*n+j,(i+1)*n+j,(i+1)*n+k),(i*n+j,(i+1)*n+k,i*n+k)]
     return np.array(P_),np.array(F_)
-p,q=ell((.60,.955,.945),(.078,.090,.044));add('Carroceria',p,q,None,'auto_pintura',True);p,q=ell((.543,.955,.945),(.028,.076,.034));add('Carroceria',p,q,None,'auto_negro',True)
+p,q=ell((.60,.962,.947),(.080,.104,.052));add('Carroceria',p,q,None,'auto_pintura',True);p,q=ell((.541,.962,.947),(.028,.092,.042));add('Carroceria',p,q,None,'auto_negro',True)
+def mirror_uv(tx,tz):return np.stack([.5+np.asarray(tx)/1.4,.5+np.asarray(tz)/.32],1)          # part of the shared rear picture (tangents of the view angle: +left, +up); see Car::mirrors
+def glass(part,cy,cz,x,ry,rz,t0,t1,tz0,tz1,tilt=0,pw=3.,n=28,mt='auto_espejo'):
+    a=np.linspace(0,2*math.pi,n,False);u=np.sign(np.cos(a))*np.abs(np.cos(a))**(2/pw);v=np.sign(np.sin(a))*np.abs(np.sin(a))**(2/pw);u=np.r_[0,u];v=np.r_[0,v]
+    P=np.stack([x+math.tan(math.radians(tilt))*v*rz,cy+u*ry,cz+v*rz],1);F=np.array([(0,1+(i+1)%n,1+i) for i in range(n)]);cr=np.cross(P[F[0,1]]-P[0],P[F[0,2]]-P[0]);F=F if cr[0]<0 else F[:,::-1]
+    add(part,P,F,np.tile([-1.,0,0],(n+1,1)),mt,uv=mirror_uv((t0+t1)/2+u*(t1-t0)/2,(tz0+tz1)/2+v*(tz1-tz0)/2))
+if not LOD:
+    for s_ in(1,-1):glass('Carroceria',s_*.962,.947,.5128,.094,.0435,0,0,0,0,mt='auto_mate');glass('Carroceria',s_*.962,.947,.5095,.082,.0345,*((.10,.66) if s_>0 else (-.66,-.10)),-.135,.105)
 p,q=box((.62,.83,.905),(.070,.20,.014),0,.004);add('Carroceria',p,q,None,'auto_negro',True)
-exec(open("interior.py").read())
+exec(open('interior.py').read())
 if LOD:PARTS['Interior']=[x for x in PARTS['Interior'] if len(x[1])>150 and x[3] in('auto_cuero','auto_tablero_tela')][:14];UVS.clear()
 # ---- diffuser fins, badge, plate
 for y in(.16,.34,.52):p,q=box((-2.06,y,.262),(.26,.012,.075),0,.003);add('Carroceria',p,q,None,'auto_negro',True)
@@ -219,7 +226,7 @@ c=onsurf(np.array([[-2.6,0,.50]]),np.array([[1.,0,0]]))[0];n=nrm(grad(F,c[None])
 import cv2
 yy,xx=np.mgrid[-1.28:1.28:128j,-2.64:2.64:256j];d=np.maximum(np.abs(xx)-2.10,0)**2+np.maximum(np.abs(yy)-.80,0)**2;al=np.clip(1-np.sqrt(d)/.42,0,1)**1.7*.86;im=np.zeros((128,256,4),'u1');im[...,3]=(al*255);cv2.imwrite('/home/claude/auto/m/sombra.png',im)
 # ---- Blender objects
-C={'auto_pintura':((.58,.62,.68),.075,0),'auto_negro':((.012,.013,.015),.08,0),'auto_mate':((.018,.018,.020),.85,0),'auto_linea':((.045,.05,.058),.9,0),'auto_goma':((.016,.016,.017),.88,0),'auto_llanta':((.50,.52,.56),.34,.0),'auto_disco':((.36,.36,.38),.42,1),'auto_teal':((.02,.55,.43),.35,0),'auto_teal_tela':((.03,.42,.34),.85,0),'auto_tela':((.030,.031,.036),.92,0),'auto_cuero':((.40,.38,.37),.72,0),'auto_cielo':((.30,.31,.33),.95,0),'auto_tablero_tela':((.050,.052,.060),.88,0),'auto_madera':((.16,.085,.05),.62,0),'auto_metal':((.55,.57,.60),.38,1),'auto_placa':((.75,.77,.80),.6,0)}
+C={'auto_espejo':((.03,.03,.032),.08,0),'auto_pintura':((.58,.62,.68),.075,0),'auto_negro':((.012,.013,.015),.08,0),'auto_mate':((.018,.018,.020),.85,0),'auto_linea':((.045,.05,.058),.9,0),'auto_goma':((.016,.016,.017),.88,0),'auto_llanta':((.50,.52,.56),.34,.0),'auto_disco':((.36,.36,.38),.42,1),'auto_teal':((.02,.55,.43),.35,0),'auto_teal_tela':((.03,.42,.34),.85,0),'auto_tela':((.030,.031,.036),.92,0),'auto_cuero':((.40,.38,.37),.72,0),'auto_cielo':((.30,.31,.33),.95,0),'auto_tablero_tela':((.050,.052,.060),.88,0),'auto_madera':((.16,.085,.05),.62,0),'auto_metal':((.55,.57,.60),.38,1),'auto_placa':((.75,.77,.80),.6,0)}
 E_={'auto_led':((.95,.98,1.),6.),'auto_led_rojo':((1.,.006,.010),4.),'auto_led_teal':((.05,1.,.72),2.2),'auto_ambiente':((.05,.85,.70),1.1),'auto_retro':((.9,.95,1.),0.),'auto_freno':((1.,.015,.03),0.)}
 def mat(n):
     if n in bpy.data.materials:return bpy.data.materials[n]
@@ -229,7 +236,7 @@ def mat(n):
     elif n=='auto_vidrio' or n=='auto_parabrisas':b.inputs['Base Color'].default_value=(.010,.014,.017,1);b.inputs['Roughness'].default_value=.05;b.inputs['Alpha'].default_value=.52 if n=='auto_vidrio' else .30;m.surface_render_method='BLENDED'
     elif n in('auto_pantalla','auto_tablero'):
         t=m.node_tree.nodes.new('ShaderNodeTexImage');t.image=bpy.data.images.load(f'/home/claude/auto/m/{n}.png');b.inputs['Base Color'].default_value=(.01,.01,.012,1);b.inputs['Roughness'].default_value=.6;m.node_tree.links.new(t.outputs[0],b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value=1.1
-    elif n.startswith('auto_d_') or n.startswith('auto_arc_'):b.inputs['Base Color'].default_value=(.02,.02,.02,1);b.inputs['Roughness'].default_value=.8;b.inputs['Emission Color'].default_value=(.85,1.,.97,1) if n[5]=='d' else (.06,1.,.74,1);b.inputs['Emission Strength'].default_value=1.6
+    elif n.startswith('auto_d_') or n.startswith('auto_arc_'):b.inputs['Base Color'].default_value=(.02,.02,.02,1);b.inputs['Roughness'].default_value=.8;b.inputs['Emission Color'].default_value=(1.,.10,.22,1) if n=='auto_d_4b' or n[5]=='a' and int(n[-2:])>=12 else (.06,1.,.74,1) if n[5]=='a' or n[7] in'34' else (.85,1.,.97,1);b.inputs['Emission Strength'].default_value=1.6
     elif n=='auto_sombra':t=m.node_tree.nodes.new('ShaderNodeTexImage');t.image=bpy.data.images.load('/home/claude/auto/m/sombra.png');m.node_tree.links.new(t.outputs[0],b.inputs['Base Color']);m.node_tree.links.new(t.outputs[1],b.inputs['Alpha']);b.inputs['Roughness'].default_value=1;m.surface_render_method='BLENDED'
     return m
 def obj(name,parts):

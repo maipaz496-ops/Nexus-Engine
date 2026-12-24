@@ -12,20 +12,29 @@ void CarSim::addPost(float x,float z,float r,float y1){ posts_.push_back({x,z,r,
 void CarSim::finish(){ for(auto& g:grid_) g.clear(); const float m=2.6f;
   for(size_t i=0;i<boxes_.size();i++){ const Box& b=boxes_[i]; for(int a=cell(b.x0-m);a<=cell(b.x1+m);a++) for(int c=cell(b.z0-m);c<=cell(b.z1+m);c++) grid_[a*kN+c].push_back((uint16_t)i); }
   for(size_t i=0;i<posts_.size();i++){ const Post& b=posts_[i]; for(int a=cell(b.x-m);a<=cell(b.x+m);a++) for(int c=cell(b.z-m);c<=cell(b.z+m);c++) grid_[a*kN+c].push_back((uint16_t)(0x8000u|i)); } }
-void CarSim::place(Vec3 at,float yaw){ q_=Quat::fromAxisAngle({0,1,0},yaw); p_=at+Vec3{0,spec.com,0}; v_=w_={}; steer_=gas_=brk_=skid_=impact_=0; rev_=braking_=false;
+void CarSim::place(Vec3 at,float yaw){ q_=Quat::fromAxisAngle({0,1,0},yaw); p_=at+Vec3{0,spec.com,0}; v_=w_={}; steer_=gas_=brk_=skid_=impact_=0; rev_=braking_=false; gear_=1; rpm_=900.f; cut_=held_=0; shifts_=0;
   for(int i=0;i<4;i++){ CarWheel& w=wheel[i]; w=CarWheel{}; w.at={i<2?spec.axleF:spec.axleR,spec.radius-spec.com,(i&1)?spec.track:-spec.track}; w.ground=at.y; w.load=spec.mass*kG*.25f; w.contact=true; } }
 bool CarSim::clear(Vec3 at,float r)const{ for(uint16_t id:grid_[cell(at.x)*kN+cell(at.z)]){
     if(id&0x8000u){ const Post& b=posts_[id&0x7fffu]; if(std::hypot(at.x-b.x,at.z-b.z)<b.r+r) return false; }
     else { const Box& b=boxes_[id]; if(b.y1<at.y+.35f||b.y0>at.y+1.6f) continue; const float dx=std::max(0.f,std::max(b.x0-at.x,at.x-b.x1)), dz=std::max(0.f,std::max(b.z0-at.z,at.z-b.z1)); if(std::hypot(dx,dz)<r) return false; } } return true; }
 void CarSim::step(float dt,const CarInput& in){ if(!(dt>0.f)) return; dt=std::min(dt,.1f); const int n=std::max(1,(int)std::ceil(dt*120.f-1e-3f)); for(int i=0;i<n;i++) sub(dt/n,in); }
+bool CarSim::shift(int d){ manual_=true; const int g=gear_+(d>0?1:-1); if(g<1||g>6||rev_||std::fabs(speed())*3.6f>spec.gearTop[g-1]*1.02f) return false; gear_=g; cut_=spec.shiftTime; held_=0; shifts_++; return true; }
+void CarSim::gears(float dt,float v,float gas){
+  const float kmh=std::fabs(v)*3.6f; auto at=[&](int g){ return kmh/spec.gearTop[g-1]*spec.redline; }; cut_=std::max(0.f,cut_-dt); held_+=dt;
+  if(rev_){ gear_=1; rpm_+=(std::max(900.f,kmh/(spec.reverse*3.6f)*spec.redline*.7f)-rpm_)*std::min(1.f,dt*18.f); return; }
+  if(cut_<=0.f&&held_>.35f){ int g=gear_; if(manual_){ if(kmh<4.f) g=1; }                                                        // standing still: ready to leave again
+    else if(gear_<6&&at(gear_)>spec.redline*(.50f+.46f*gas)) g++; else if(gear_>1&&at(gear_-1)<spec.redline*(.38f+.44f*gas)) g--;
+    if(g!=gear_){ gear_=g; cut_=spec.shiftTime; held_=0; shifts_++; } }
+  rpm_+=(std::max(900.f,at(gear_))-rpm_)*std::min(1.f,dt*18.f); }
 void CarSim::sub(float dt,const CarInput& in){
   const CarSpec& c=spec; const Vec3 up=q_.rotate({0,1,0}), fw=forward(); const float v=dot(v_,fw), av=std::fabs(v);
   // ---- pedals: the brake becomes reverse once the car has stopped and the pedal is pressed again or held for a moment
   gas_=toward(gas_,cl(in.gas,0,1),dt*(in.gas>gas_?5.f:9.f)); brk_=toward(brk_,cl(in.brake,0,1),dt*8.f);
   stopT_=av<.4f?stopT_+dt:0.f; if(!rev_&&in.brake>.1f&&in.gas<.1f&&stopT_>.18f) rev_=true; if(rev_&&in.gas>.1f&&v>-.5f) rev_=false;
-  float drive=0.f, brake=0.f; const float P=std::min(c.force,c.power/std::max(av,1.f));
+  gears(dt,v,gas_); const float turns=av*3.6f/c.gearTop[gear_-1], pull=cl(.35f+2.6f*turns,0,1)*cl((1.02f-turns)*25.f,0,1);        // weak when it is too low in its range, cut at the red line
+  float drive=0.f, brake=0.f; const float P=std::min(c.force*c.gearPush[gear_-1]*(gear_==1?1.f:pull)*(gear_==1?cl((1.02f-turns)*25.f,0,1):1.f),c.power/std::max(av,1.f))*(cut_>0.f?.25f:1.f);
   if(rev_){ drive=-brk_*.42f*c.force*cl((c.reverse+v)*1.2f,0,1); brake=gas_*c.brake; } else { drive=gas_*P*cl((c.topSpeed+.15f-v)*.9f,0,1); brake=brk_*c.brake; }
-  braking_=brake>c.brake*.06f||in.hand; const bool idle=in.gas<.02f&&in.brake<.02f; if(idle) brake+=c.mass*(av>.6f?.75f:2.5f);                // regeneration, then the parking hold
+  braking_=brake>c.brake*.06f||in.hand; const bool idle=in.gas<.02f&&in.brake<.02f; if(idle) brake+=c.mass*(av>.6f?.55f+.9f*std::min(1.f,turns):2.5f);                // regeneration, then the parking hold
   // ---- steering: the lock leaves the tyres just under their limit at any speed
   { const float L=c.axleF-c.axleR, lim=std::min(.60f,std::atan(L*9.4f/std::max(v*v,1.f))+.050f), side=dot(v_,cross(fw,up)), beta=av>4.f&&v>0.f?std::atan2(side,av):0.f;
     const float want=cl(in.steer,-1,1)*lim+cl(beta*.55f,-.35f,.35f); steer_=toward(steer_,cl(want,-.62f,.62f),dt*(std::fabs(want)<std::fabs(steer_)?4.2f:2.6f)); }

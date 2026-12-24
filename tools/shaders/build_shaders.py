@@ -21,7 +21,7 @@ SHADERS = {
   "fs_opaque": ("scene.frag", ["NX_OPAQUE"]), "fs_masked": ("scene.frag", ["NX_MASKED"]),
   "fs_opaque_gb": ("scene.frag", ["NX_OPAQUE", "NX_GB"]), "fs_masked_gb": ("scene.frag", ["NX_MASKED", "NX_GB"]),
   "fs_translucent": ("scene.frag", ["NX_TRANSLUCENT"]),
-  "fs_depth_masked": ("depth_masked.frag", []), "fs_shadow_masked": ("depth_masked.frag", []),
+  "fs_depth_masked": ("depth_masked.frag", []), "fs_shadow_masked": ("depth_masked.frag", ["NX_SHADOW"]),
   "vs_fullscreen": ("fullscreen.vert", []), "vs_sky": ("fullscreen.vert", ["NX_SKY"]),
   "fs_sky": ("sky.frag", []), "fs_sky_capture": ("sky.frag", ["NX_CAPTURE"]), "fs_prefilter": ("prefilter.frag", []),
   "fs_ssao": ("ssao.frag", []), "fs_ssao_blur": ("ssao_blur.frag", []),

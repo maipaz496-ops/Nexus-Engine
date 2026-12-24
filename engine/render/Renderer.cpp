@@ -288,6 +288,7 @@ void Renderer::drawBatches(const FrameState& fs,const std::vector<Batch>& batche
       curMat=mi; stats_.materialSwitches++;
       uint32_t slots=fullMaterial?kTextureSlotCount:1u;               // depth-only passes need base colour alpha only
       for(uint32_t s=0;s<slots;s++){ TextureId t=materials_.texture(m,(TextureSlot)s); rhi::TextureHandle h=textures_.gpu(t); textures_.touch(t,frame_);
+        if(s==0&&kind==PassKind::Main&&mirrorReady_&&(materials_.switches(m)&kSwitchMirror)) h=mirrorTex_;
         if(h!=bound[s]){ dev_.setFragmentTexture(h,s); bound[s]=h; stats_.textureBinds++; } }
     }
     if(kind==PassKind::Main){ uint32_t probe=fs.probeOf[b.drawable];
@@ -397,6 +398,31 @@ void Renderer::captureProbes(FrameState& fs,const Scene& scene){
     }
   }
 }
+
+// Car mirrors: opaque scene and sky seen from the tail of the car, looking back. One picture for the three mirrors; between refreshes the last one stays.
+void Renderer::renderMirror(FrameState& fs,const Scene& scene){
+  const MirrorSettings& ms=fs.s.mirror; if(!ms.enabled){ mirrorReady_=false; return; }
+  const uint32_t w=std::max(16u,ms.width), h=std::max(16u,ms.height); const rhi::TextureHandle color=rt("MirrorColor",w,h,kHDR); if(color!=mirrorTex_){ mirrorTex_=color; mirrorReady_=false; }
+  if(mirrorReady_&&frame_-mirrorFrame_<ms.everyFrames) return;
+  const Vec3 eye=ms.position, f=normalize(ms.forward); const float nearZ=.1f, farZ=std::max(1.f,ms.maxDistance);
+  const Mat4 view=Mat4::lookAt(eye,eye+f,ms.up), proj=Mat4::perspective(2.f*std::atan(ms.tanY),ms.tanX/ms.tanY,nearZ,1000.f); const Frustum fr=Frustum::fromViewProj(proj*view);
+  FrameUniforms fu; fillFrameUniforms(fu,view,proj,eye,nearZ,1000.f,w,h,fs,true); fu.counts[2]=0;                 // the shadow cascades cover what the driver sees ahead, not this view
+  std::vector<DrawItem> items;
+  for(uint32_t i=0;i<drawables_.size();i++){ if(visible_[i]==2||drawables_[i].lodAux) continue; const Drawable& d=drawables_[i]; const AABB& b=worldBounds_[i]; if(!fr.intersects(b)) continue;
+    const float r=length(b.max-b.min)*.5f, dist=length((b.max+b.min)*.5f-eye); if(dist-r>farZ||r<ms.minSize*ms.tanY*(dist-r)) continue;
+    const MaterialHandle m=materials_.alive(d.material)?d.material:materials_.defaultMaterial(); if(materials_.blendMode(m)==BlendMode::Translucent) continue;
+    if(gpuSkinned(d)&&skins_[d.skin].stamp!=frame_+1) continue;
+    items.push_back({((uint64_t)materials_.gpuIndex(m)<<32)|d.mesh.vb.id,i,0.f}); }
+  std::sort(items.begin(),items.end(),[](const DrawItem& a,const DrawItem& b){ return a.key<b.key; });
+  std::vector<Batch> batches; const size_t before=instances_.size(); const std::vector<uint8_t> noProbe(drawables_.size(),255);
+  suppressFade_=true; buildBatches(fs,scene,items,batches,fs.s.instancing,&fs.lightLists,&noProbe); suppressFade_=false;
+  if(instances_.size()>instanceCapacity_){ instances_.resize(before); return; }
+  if(instances_.size()>before) dev_.updateBuffer(fs.instBuf,before*sizeof(InstanceGPU),instances_.data()+before,(instances_.size()-before)*sizeof(InstanceGPU));
+  rhi::RenderPassDesc pd; pd.toDrawable=false; pd.colorCount=1; pd.color[0].texture=color; pd.color[0].clearColor[3]=1; pd.depth.texture=rt("MirrorDepth",w,h,kDepth); pd.depth.store=rhi::StoreAction::DontCare; pd.debugName="Mirror";
+  beginPass(pd); bindSceneGlobals(fs,&fu,sizeof fu); drawBatches(fs,batches,PassKind::Capture,false,false,scene);
+  const rhi::PixelFormat cf=kHDR; const rhi::PipelineHandle sky=fullscreenPipeline(fs.s.lite?"fs_sky_lite":"fs_sky",&cf,1,rhi::BlendMode::Opaque,true);
+  if(sky.valid()){ dev_.setPipeline(sky); curPipe_=sky; dev_.draw(3); stats_.drawCalls++; }
+  dev_.endRenderPass(); mirrorReady_=true; mirrorFrame_=frame_; }
 
 // Stage 9.5: water reflection. The scene (opaque + masked + sky) is drawn from the camera mirrored about y = reflectionHeight into a half-resolution HDR target that the water shader samples at its own
 // screen position (+ ripple offset). Geometry entirely below the plane is skipped. Skipped when the camera is below the plane, when no water is visible, or when the instance buffer is full.
@@ -790,7 +816,8 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
       casters.push_back({((uint64_t)(bm==BlendMode::Masked)<<60)|((uint64_t)materials_.twoSided(m)<<59)|((uint64_t)matKey<<24)|(d.mesh.vb.id&0xFFFFFFu),i,0.f}); } }
   for(size_t v=0;v<fs.shadowViews.size();v++){
     std::vector<DrawItem> items; items.reserve(casters.size()/4+16);
-    for(const DrawItem& c:casters) if(fs.shadowViews[v].frustum.intersects(worldBounds_[c.drawable])) items.push_back(c);
+    const float least=s.lite&&fs.shadowViews[v].face<0&&fs.shadowViews[v].splitFar>0?fs.shadowViews[v].texelWorld*1.2f:0.f;      // phones: what would cover a texel or two of a far cascade is not worth a draw call
+    for(const DrawItem& c:casters){ const AABB& b=worldBounds_[c.drawable]; if(least>0.f&&length(b.max-b.min)*.5f<least) continue; if(fs.shadowViews[v].frustum.intersects(b)) items.push_back(c); }
     std::sort(items.begin(),items.end(),[](const DrawItem& a,const DrawItem& b){ return a.key<b.key; });
     stats_.shadowCasters+=(uint32_t)items.size();
     buildBatches(fs,scene,items,fs.shadowBatches[v],s.instancing,nullptr,nullptr,true);
@@ -803,6 +830,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   for(DynMesh& d:dyns_) if(d.used&&!d.pending.empty()){ dev_.updateBuffer(d.ring[frame_%d.ring.size()],0,d.pending.data(),d.count*sizeof(Vertex)); }   // every frame: the ring slot of this frame must hold the latest pose
   fs.matBuf=materials_.prepareFrame(frame_); stats_.materialUploads=materials_.stats().uploadsLastFrame;
   size_t captureReserve=s.probes.enabled?(size_t)std::max(1u,s.probes.facesPerFrame)*n:0;   // probe faces append instances later
+  if(s.mirror.enabled) captureReserve+=n;
   if(s.water.planarReflection) captureReserve+=n;                                          // the mirrored water pass appends one instance per drawable at most
   ensureFrameBuffers(instances_.size()+captureReserve+256);
   const size_t ring=frame_%frameBuffers_.size(); fs.frameBuf=frameBuffers_[ring]; fs.instBuf=instanceBuffers_[ring%instanceBuffers_.size()];
@@ -833,7 +861,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
 
   NX_PHASE(phaseTimer,"render.probes");
   // ---- 8. reflection probes (amortised) ----
-  captureProbes(fs,scene);
+  captureProbes(fs,scene); renderMirror(fs,scene);
   renderPlanarReflection(fs,scene);
   fillFrameUniforms(fs.fu,fs.view,fs.proj,cam.position,cam.nearZ,cam.farZ,fs.rw,fs.rh,fs,false);   // again: the water bindings now exist
   curFrame_=fs.fu;

@@ -1584,7 +1584,9 @@
      "type": "sampler"
     }
    ],
-   "defines": [],
+   "defines": [
+    "NX_SHADOW"
+   ],
    "entry": "main",
    "source": "shaders/glsl/depth_masked.frag",
    "specialization": [],

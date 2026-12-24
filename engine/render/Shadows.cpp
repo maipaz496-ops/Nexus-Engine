@@ -50,7 +50,7 @@ void directionalCascades(const Camera& cam,float aspect,Vec3 lightDir,const AABB
     float zc=std::min(d1,.5f*(prev+d1)*(1+k2));
     Vec3 center=cam.position+cam.forward()*zc;
     float radius=0; for(auto& p:c) radius=std::max(radius,length(p-center));
-    radius=std::ceil(radius*16.f)/16.f;                             // quantised so it does not change every frame
+    radius=std::exp2(std::ceil(std::log2(std::max(radius,.01f))*8.f)/8.f);   // in steps of 9 %: a camera whose lens opens with speed does not change the texel size every frame (shadows would crawl)
     // pull the eye back far enough to include every scene caster between the sphere and the light
     float back=radius; for(auto& p:sc) back=std::max(back,dot(p-center,L*-1.f));
     Vec3 eye=center-L*(back+1.f);

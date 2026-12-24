@@ -49,7 +49,7 @@ PlayHost::~PlayHost(){ if(i_->ed&&i_->ed->isPlaying()) i_->ed->stop(); }
 static RenderSettings phoneSettings(Quality q,bool fixedRes){
   RenderSettings s=RenderSettings::preset(q==Quality::Low?QualityLevel::Low:QualityLevel::Medium);
   const bool low=q==Quality::Low; s.lite=low;
-  s.shadows.enabled=true; s.shadows.filter=ShadowFilter::PCF3x3; s.shadows.maxDistance=low?22.f:45.f; s.shadows.cascadeCount=2; s.shadows.cascadeResolution=low?512:1024; s.shadows.atlasSize=low?1024:2048;
+  s.shadows.enabled=true; s.shadows.filter=ShadowFilter::PCF3x3; s.shadows.maxDistance=low?28.f:45.f; s.shadows.cascadeCount=2; s.shadows.cascadeResolution=low?512:1024; s.shadows.atlasSize=low?1024:2048;
   s.shadows.maxShadowedLocalLights=0; s.ssao.enabled=false;      // 30 street lamps: no point shadows on budget GPUs
   s.probes.enabled=!low; s.bloom.enabled=!low;                   // the moving sun would re-capture and re-filter the sky probe all the time
   s.probes.localResolution=64; s.probes.facesPerFrame=1; s.maxLightsPerObject=4;
@@ -75,7 +75,9 @@ bool PlayHost::start(rhi::IRenderDevice& device,const HostDesc& d,std::string* e
   if(!m.ed->play(&e)||!m.ed->playerActive()){ if(error) *error="play: "+e; return false; }
   return true; }
 void PlayHost::resize(uint32_t w,uint32_t h){ if(i_->ed&&w&&h) { i_->ed->resizeViewport(w,h); i_->car.setAspect((float)w/(float)h); } }
-void PlayHost::frame(float dt){ Impl& m=*i_; if(!m.ed) return; const uint64_t t0=cpuClockNs(); if(dt>0.f) m.fps=m.fps>0.f?m.fps*.95f+.05f/dt:1.f/dt; m.ed->setGpuMs(m.device->lastGpuFrameMs()); { NX_ZONE("host.scenery"); m.lamps(); m.scenery(); } { NX_ZONE("host.shops"); m.shops(); } { NX_ZONE("host.car"); m.car.update(std::min(dt,.1f),m.lit==1); } m.ed->simulate(std::min(dt,.1f));
+void PlayHost::frame(float dt){ Impl& m=*i_; if(!m.ed) return; const uint64_t t0=cpuClockNs(); if(dt>0.f) m.fps=m.fps>0.f?m.fps*.95f+.05f/dt:1.f/dt; m.ed->setGpuMs(m.device->lastGpuFrameMs()); { NX_ZONE("host.scenery"); m.lamps(); m.scenery(); } { NX_ZONE("host.shops"); m.shops(); } { NX_ZONE("host.car"); m.car.update(std::min(dt,.1f),m.lit==1); }
+  { ShadowSettings& sh=m.renderer->settings.shadows; const bool ride=m.car.busy(), low=m.renderer->settings.lite; sh.maxDistance=ride?(low?64.f:90.f):(low?28.f:45.f); sh.cascadeCount=ride?3:2; }   // at speed the shadows have to be there long before the car is
+  m.ed->simulate(std::min(dt,.1f));
   const uint64_t t1=cpuClockNs(); m.last=m.renderer->render(*m.scene,m.ed->viewCamera()); const uint64_t t2=cpuClockNs(); const float a=(float)((t1-t0)*1e-6), b=(float)((t2-t0)*1e-6); m.cpuSim=m.cpu>0.f?m.cpuSim*.9f+a*.1f:a; m.cpu=m.cpu>0.f?m.cpu*.9f+b*.1f:b; }
 void PlayHost::move(float x,float y){ if(i_->ed&&!i_->car.busy()) i_->ed->playerMove(x,y); }
 void PlayHost::look(float dx,float dy){ if(i_->car.busy()) i_->car.look(dx,dy); else if(i_->ed) i_->ed->playerLook(dx,dy); }
@@ -92,7 +94,7 @@ void PlayHost::setGraphics(const GraphicsOptions& o){ Impl& m=*i_; if(!m.rendere
   if(o.detail==Detail::Smooth){ s.renderScale=.7f; s.dynamicResolution.minScale=.8f; } else if(o.detail==Detail::Sharp) s.dynamicResolution.enabled=false; }
 void PlayHost::drive(float steer,float gas,float brake,bool hand){ i_->car.input({steer,gas,brake,hand}); }
 void PlayHost::carAction(){ i_->car.action(); }
-void PlayHost::carLights(){ i_->car.toggleLights(); }
+void PlayHost::carLights(){ i_->car.toggleLights(); } void PlayHost::carShift(int d){ i_->car.shift(d); } void PlayHost::carManual(){ i_->car.toggleManual(); }
 CarState PlayHost::car()const{ return i_->car.state(); }
 void PlayHost::placeCar(float x,float z,float yawDeg){ i_->car.placeAt(x,z,yawDeg); }
 void PlayHost::teleport(float x,float y,float z){ if(i_->ed&&i_->ed->rig()) i_->ed->rig()->teleport({x,y,z}); }

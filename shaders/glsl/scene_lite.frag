@@ -36,8 +36,8 @@ layout(set = 3, binding = 2) uniform samplerShadow cmp;
 mediump float sunShadow(uint li, vec3 N) {
   int first = int(lights[li].color.w); uint count = uint(lights[li].shadow.z);
   if (first < 0 || count == 0u || f.counts.z == 0u) return 1.0;
-  float fade = saturate((f.shadowParams.w - vViewDepth) * 0.25); if (fade <= 0.0) return 1.0;   // soft end of the shadow range
-  uint vi = uint(first); if (count > 1u && vViewDepth > f.cascadeSplits.x) vi++;
+  float fade = saturate((f.shadowParams.w - vViewDepth) / (f.shadowParams.w * 0.3)); if (fade <= 0.0) return 1.0;   // soft end of the shadow range
+  float zd = vViewDepth * (0.93 + 0.14 * ign(gl_FragCoord.xy)); uint vi = uint(first); if (count > 1u && zd > f.cascadeSplits.x) vi++; if (count > 2u && zd > f.cascadeSplits.y) vi++;   // neighbours blend over a noisy strip, no line on the ground
   vec3 P = vWorldPos + N * (lights[li].shadow.x * views[vi].params.x); vec4 c = views[vi].viewProj * vec4(P, 1.0);
   vec2 uv = c.xy * vec2(0.5, -0.5) + 0.5; if (any(greaterThan(abs(uv - 0.5), vec2(0.5))) || c.z > 1.0) return 1.0;
   vec4 r = views[vi].atlasRect; float t = f.shadowParams.x; uv = clamp(r.xy + uv * r.zw, r.xy + 2.0 * t, r.xy + r.zw - 2.0 * t);
