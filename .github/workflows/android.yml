@@ -4,7 +4,7 @@ on:
   push:
     branches: ["android-*"]
 permissions:
-  contents: read
+  contents: write   # only to publish the unsigned APK on the branch `apk-build`
 jobs:
   apk:   # Linux only: no Mac needed
     runs-on: ubuntu-latest
@@ -23,3 +23,9 @@ jobs:
           name: NexusPark-unsigned
           path: platform/android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+      - name: Publish the unsigned APK on the orphan branch apk-build (one commit, replaced every time)
+        run: |
+          mkdir /tmp/out && cp platform/android/app/build/outputs/apk/release/*.apk /tmp/out/NexusPark-unsigned.apk && cd /tmp/out
+          echo "Built from $GITHUB_SHA" > README.md
+          git init -q -b apk-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "APK sin firmar de $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" apk-build
