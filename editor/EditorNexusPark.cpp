@@ -118,7 +118,7 @@ bool Editor::buildNexusPark(std::string* err){
   // park_layout.json has their solid parts. The plain boxes below are the fallback for builds without those files.
   bool modern=false;
   {
-    if(L.isObject()&&L["solids"].isArray()&&L["trunks"].isArray()&&L["lamps"].isArray()&&B.scenery("Ciudad","park_city.glb",.8f,.05f)&&B.scenery("Arboleda y faroles","park_trees.glb",.42f,.17f)){ modern=true; const float hy=0.f, ht=.24f, lo=kRoadA*.5f, hi=(kRoadB+kMapSize)*.5f, ww=kRoadA-kWalkA;
+    if(L.isObject()&&L["solids"].isArray()&&L["trunks"].isArray()&&L["lamps"].isArray()&&L["zones"].isArray()&&B.scenery("Ciudad","park_comun.glb",.0f,.0f)&&B.scenery("Arboleda y faroles","park_arboles.glb",.42f,.17f)){ modern=true; const float hy=0.f, ht=.24f, lo=kRoadA*.5f, hi=(kRoadB+kMapSize)*.5f, ww=kRoadA-kWalkA;
       if(L["walks"].isArray()) for(const Json& q:L["walks"].items()){ const float a=q.at(0).asFloat(), b=q.at(1).asFloat(), c=q.at(2).asFloat(), d=q.at(3).asFloat(); B.blocker("Vereda",{(a+b)*.5f,hy,(c+d)*.5f},{b-a,ht,d-c}); }
       else for(float z:{(kWalkA+kRoadA)*.5f,(kRoadB+kWalkB)*.5f}){ B.blocker("Vereda",{lo,hy,z},{kRoadA,ht,ww}); B.blocker("Vereda",{hi,hy,z},{kRoadA,ht,ww}); }
       if(!L["walks"].isArray()) for(float x:{(kWalkA+kRoadA)*.5f,(kRoadB+kWalkB)*.5f}){ B.blocker("Vereda",{x,hy,kWalkA*.5f},{ww,ht,kWalkA}); B.blocker("Vereda",{x,hy,(kWalkB+kMapSize)*.5f},{ww,ht,kWalkA}); }
@@ -133,7 +133,9 @@ bool Editor::buildNexusPark(std::string* err){
     B.blocker("Nube solido",at+Vec3{0,.50f,0},{4.6f,1.0f,1.92f}); B.blocker("Nube techo",at+Vec3{0,1.05f,0},{2.3f,.38f,1.25f}); }
 
   // ---------------------------------------------------------------- city centre: towers, bank, restaurants, homes. The pieces called "Lugar ..." are laid out by the game (platform/play/Places) and wait under the ground
-  if(modern&&centre&&B.scenery("Centro y vecindario","park_centro.glb",.55f,.05f)){ char nm[48]; const Vec3 off{0,-90.f,0}; auto part=[&](const std::string& n,const char* file){ const ObjectId o=B.scenery("Lugar "+n,file,.0f,.0f); if(o){ Transform t; t.position=off; w.setLocal(o,t); } return o; };
+  // ---------------------------------------------------------------- loading zones A..P: the coarse version is always there, the detailed one is brought in and out by the game (platform/play/Zones)
+  if(modern) for(const Json& z:L["zones"].items()){ const std::string n=z["id"].asString(); B.scenery("Zona "+n+" lejos",z["far"].asString(),.0f,.0f); if(!z["file"].asString().empty()) if(const ObjectId o=B.scenery("Zona "+n,z["file"].asString(),z["lod"].asFloat(),.05f)) w.setProperty(o,"Model","path",Json("")); }
+  if(modern&&centre){ char nm[48]; const Vec3 off{0,-90.f,0}; auto part=[&](const std::string& n,const char* file){ const ObjectId o=B.scenery("Lugar "+n,file,.0f,.0f); if(o){ Transform t; t.position=off; w.setLocal(o,t); } return o; };
     for(const char* k:{"A","B","C","H"}){ const Json& s=L["storeys"][k]; if(!s.isObject()) continue; std::string f=std::string("piso_")+(char)std::tolower(k[0])+".glb"; if(!part(std::string("piso ")+k,f.c_str())) break; int i=0;
       for(const Json& b:s["solids"].items()){ std::snprintf(nm,sizeof nm,"Lugar solido %s%03d",k,i++); B.blocker(nm,off,{b.at(1).asFloat()-b.at(0).asFloat(),b.at(3).asFloat()-b.at(2).asFloat(),b.at(5).asFloat()-b.at(4).asFloat()}); } }
     for(int t=0;t<2;t++) for(int i=0;i<(t?5:9);i++){ std::snprintf(nm,sizeof nm,"puerta %d%02d",t,i); part(nm,t?"puerta_casa.glb":"puerta.glb"); }

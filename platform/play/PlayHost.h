@@ -32,7 +32,7 @@ public:
   bool attachAudio(std::unique_ptr<audio::IAudioBackend> b); void setVolume(float v);
   void renderAudio(float* stereo,int frames);      // manual pump for the preview tool (no backend attached)
   std::string audioReport()const;
-  std::string stats()const;
+  std::string stats()const; std::string zones()const;     // letters of the loading zones in detail, the current one first
 private:
   struct Impl; std::unique_ptr<Impl> i_;
 };

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Original models of Nexus Park: park_city.glb (streets, sidewalks, six buildings; world coordinates) and park_trees.glb (three tree species and the street lamp, one node per plant).
+"""Original models of Nexus Park, written as loading zones (park_zonas.py): park_comun.glb (streets), zona_a..p.glb (buildings), zona_*_arboles.glb (three tree species and the street lamp), zona_*_lejos.glb (each zone seen from afar);
+plus the walk-in storeys, lift and doors of park_centro.py and park_layout.json (what is solid, where the lamps are, the zones).
 Meshes called <name>_LOD1.. are the coarser levels of <name> (AssetManager builds the LOD group); <name>_NOLOD is never simplified.
 usage: gen_park_models.py <texture dir> <out dir>"""
 import sys, os, json, math, struct, subprocess, tempfile, ctypes
@@ -386,7 +387,6 @@ CITY = dict(asphalt=dict(tex='asphalt.jpg', normal='asphalt_n.jpg', rough=.88), 
     windows=dict(R_), office=dict(R_, base=(.80, .95, 1.0)), lobby=dict(G, tex='lobby.jpg', emisTex='lobby_e.jpg'), interior=dict(tex='interior.png', unlit=True), int_wood=dict(tex='floor_wood.jpg', unlit=True, rough=.3), int_stone=dict(tex='floor_stone.jpg', unlit=True, rough=.12), leaf=dict(base=(.86, .84, .86), tex='leaf_platano_small.png', mask=True, rough=.85),
     vidrio=dict(base=(.55, .70, .72), alpha=.10, rough=.09, ior=1.9))
 cv2.imwrite(f'{T}/leaf_platano_small.png', cv2.resize(cv2.imread(f'{T}/leaf_platano.png', -1), (512, 512), interpolation=cv2.INTER_AREA))
-glb(f'{O}/park_city.glb', CITY, city, nodes)
 
 # ================================================================ CITY CENTRE AND NEIGHBOURHOOD
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'park_centro.py')).read())
@@ -492,7 +492,7 @@ for d in np.arange(20, 400, 40):
         lamps.append((x, z, yaw))
 lamps += [(float(x), float(z), yaw) for x, z, yaw in LAMPS2]
 L = [(f'Farol{k}', 'Farol', (x, 0, z), yaw, 1) for k, (x, z, yaw) in enumerate(lamps)]
-glb(f'{O}/park_trees.glb', TM, trees, tn + L)
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'park_zonas.py')).read())
 # what the game needs besides the pictures: solid boxes, trunks and lamp heads
-with open(f'{O}/park_layout.json', 'w') as f: json.dump(dict(solids=[[round(float(v), 2) for v in s] for s in solids + CSOL], rooms=ROOMS + CROOMS, walks=[[round(float(v), 2) for v in w] for w in WALKS], grass=GRASS, places=PLACES, storeys=MODS, lift=dict(half=PP.LIFT[0], depth=PP.LIFT[1], z=-PP.CW, door=PP.DW), trunks=[[round(float(x), 2), round(float(z), 2), q] for x, z, q in tr], lamps=[[float(x), float(z), round(float(x + 1.7 * math.cos(a)), 2), round(float(z - 1.7 * math.sin(a)), 2)] for x, z, a in lamps]), f)
+with open(f'{O}/park_layout.json', 'w') as f: json.dump(dict(solids=[[round(float(v), 2) for v in s] for s in solids + CSOL], rooms=ROOMS + CROOMS, zones=ZONES, walks=[[round(float(v), 2) for v in w] for w in WALKS], grass=GRASS, places=PLACES, storeys=MODS, lift=dict(half=PP.LIFT[0], depth=PP.LIFT[1], z=-PP.CW, door=PP.DW), trunks=[[round(float(x), 2), round(float(z), 2), q] for x, z, q in tr], lamps=[[float(x), float(z), round(float(x + 1.7 * math.cos(a)), 2), round(float(z - 1.7 * math.sin(a)), 2)] for x, z, a in lamps]), f)
 print(len(tn), 'trees', len(L), 'lamps', len(solids), 'solids')

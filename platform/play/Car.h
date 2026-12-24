@@ -16,6 +16,7 @@ public:
   void create(World& w,Renderer& r,editor::Editor& e,const std::string& assets);   // after the park was built; does nothing when the build has no car
   void retune(){ mats_=false; }                                                    // the set of drawables changed: look the lamp and digit materials up again
   void update(float dt,bool night); void setAspect(float a){ aspect_=a; }                                                // before Editor::simulate
+  Vec3 at()const{ return sim_.origin(); } Vec3 velocity()const{ return sim_.velocity(); }
   bool busy()const{ return st_!=Out; }                                             // the player is in the car, getting in or getting out
   void input(const CarInput& i){ in_=i; } void action(); void shift(int d){ if(st_==Drive) sim_.shift(d); } void toggleManual(){ sim_.setManual(!sim_.manual()); } void toggleLights(){ lightsAuto_=false; lights_=!lights_; }
   void look(float dx,float dy); void zoom(float f); void cycleCamera(){ cam_=(cam_+1)%3; lookY_=lookP_=0; }

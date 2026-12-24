@@ -1,5 +1,5 @@
 # City centre (south-west quadrant) and neighbourhood (north-west quadrant) of Nexus Park. Runs inside gen_park_models.py (exec): Mesh, Bld, PI, tiling, glb, CITY... are defined there.
-# Writes park_centro.glb (streets, buildings with real ground floors, screens, street furniture), one piso_<kind>.glb per kind of storey, the lift and the doors, and the data the game needs (CENTRO).
+# Leaves its streets, buildings and street furniture in CN / CNODES / URB for park_zonas.py; writes one piso_<kind>.glb per kind of storey, the lift and the doors, and the data the game needs (CENTRO).
 import functools, importlib
 import park_pisos as PP
 FL = .055; Yb = K                                                                 # thickness of the indoor floor; height of the paved blocks
@@ -296,10 +296,9 @@ CNODES += [(k, k, (0, 0, 0), 0, 1) for k in CN if k.split('_')[0][:5] in ('Calle
 CMAT = dict(CITY); CMAT.update(cartel=dict(tex='carteles.jpg', emisTex='carteles.jpg', base=(.10, .10, .10), emis=(1, 1, 1), power=1, rough=.6), pantalla=dict(tex='carteles.jpg', emisTex='carteles.jpg', base=(.04, .04, .04), emis=(1, 1, 1), power=1.4, rough=.35), baliza=dict(base=(.3, .02, .02), emis=(1, .05, .04), power=1, rough=.5), fuente=dict(base=(.10, .24, .27), rough=.05, metal=0, ior=1.9))
 OWN = {'cartel', 'pantalla'}
 def borrow(mats, used):
-    """materials whose pictures already are in park_city.glb travel without them; the game lends them the same textures (PlayHost::scenery)"""
+    """materials whose pictures already are in park_comun.glb travel without them; the game lends them the same textures (PlayHost::scenery)"""
     return {k: (m if k in OWN else {a: b for a, b in m.items() if a not in ('tex', 'normal', 'emisTex')}) for k, m in mats.items() if k in used}
 used = lambda M_: {k for m in M_.values() for k in m.m}
-glb(f'{O}/park_centro.glb', borrow(CMAT, used(CN)), CN, CNODES + URB)
 # ---------------------------------------------------------------- typical storeys, lift and doors
 MODS = {}
 def storey(kind, s, floors):
