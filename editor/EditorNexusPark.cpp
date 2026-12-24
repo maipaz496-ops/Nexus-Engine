@@ -174,7 +174,10 @@ bool Editor::buildNexusPark(std::string* err){
     setProperty(env,"Environment","lightning",Json(false),&e); }
 
   // ---------------------------------------------------------------- player, spawns in the plaza
-  ObjectId hero=importBundledCharacter("personaje.glb",&e); if(!hero) hero=importBundledCharacter("Body_Base_Rigged.glb",&e);   // the plain body has arm vertices weighted to the hip (spikes when it moves)
+  ObjectId hero=0;
+  if(bundledCharacter("callejera.glb")){ hero=importBundledCharacter("callejera.glb",&e);                       // the park's own character, with her clip pack and movement with momentum
+    if(hero&&heroUsesPack(hero)) for(auto& p:{std::pair<const char*,float>{"walkSpeed",1.45f},{"runSpeed",3.6f},{"sprintSpeed",5.4f},{"sprintDelay",1.3f},{"acceleration",9.f},{"deceleration",12.f},{"jumpSpeed",4.7f},{"turnSpeedDeg",560.f},{"cameraDistance",3.6f}}) setProperty(hero,"Player",p.first,Json(p.second),&e); }
+  if(!hero) hero=importBundledCharacter("personaje.glb",&e); if(!hero) hero=importBundledCharacter("Body_Base_Rigged.glb",&e);   // the plain body has arm vertices weighted to the hip (spikes when it moves)
   if(!hero) return done("hero: "+e);
   { Transform th; th.position={95.f,.06f,300.f}; w_.setLocal(hero,th); rename(hero,"Jugador"); }
 

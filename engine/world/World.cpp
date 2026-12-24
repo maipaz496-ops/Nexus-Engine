@@ -108,6 +108,10 @@ static std::vector<ComponentSchema> buildSchemas(){
       c.props.push_back(p); }
     c.props.push_back(boolProp("canSwim","Can swim (water deeper than the chest)",[](const Object& o){ return o.player->canSwim; },[](Object& o,bool b){ o.player->canSwim=b; }));
     c.props.push_back(floatProp("swimSpeed","Swim speed (m/s)",0.f,20.f,[](const Object& o){ return o.player->swimSpeed; },[](Object& o,float f){ o.player->swimSpeed=f; }));
+    c.props.push_back(floatProp("acceleration","Acceleration (m/s2, 0 = instant)",0.f,100.f,[](const Object& o){ return o.player->acceleration; },[](Object& o,float f){ o.player->acceleration=f; }));
+    c.props.push_back(floatProp("deceleration","Braking (m/s2, 0 = same as acceleration)",0.f,100.f,[](const Object& o){ return o.player->deceleration; },[](Object& o,float f){ o.player->deceleration=f; }));
+    c.props.push_back(floatProp("sprintSpeed","Sprint speed (m/s, 0 = no sprint)",0.f,30.f,[](const Object& o){ return o.player->sprintSpeed; },[](Object& o,float f){ o.player->sprintSpeed=f; }));
+    c.props.push_back(floatProp("sprintDelay","Full stick before the sprint (s)",0.f,10.f,[](const Object& o){ return o.player->sprintDelay; },[](Object& o,float f){ o.player->sprintDelay=f; }));
     c.props.push_back(boolProp("hideBodyInFirstPerson","Hide body in first person",[](const Object& o){ return o.player->hideBodyInFirstPerson; },[](Object& o,bool b){ o.player->hideBodyInFirstPerson=b; }));
     v.push_back(std::move(c)); }
   { ComponentSchema c; c.name="Camera";

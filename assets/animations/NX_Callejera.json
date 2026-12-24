@@ -1,0 +1,105 @@
+{
+ "private": true,
+ "prefix": "CJ_",
+ "clips": [
+  {
+   "name": "CJ_Stand",
+   "loop": true,
+   "duration": 0.0333
+  },
+  {
+   "name": "CJ_Idle",
+   "loop": true,
+   "duration": 6.0
+  },
+  {
+   "name": "CJ_IdleB",
+   "loop": false,
+   "duration": 7.0
+  },
+  {
+   "name": "CJ_Walk",
+   "loop": true,
+   "duration": 0.9417,
+   "speed": 1.45,
+   "contacts": {
+    "left": [
+     0.0,
+     0.54
+    ],
+    "right": [
+     0.54,
+     0.54
+    ]
+   }
+  },
+  {
+   "name": "CJ_Run",
+   "loop": true,
+   "duration": 0.7,
+   "speed": 3.2,
+   "contacts": {
+    "left": [
+     0.0,
+     0.274
+    ],
+    "right": [
+     0.524,
+     0.274
+    ]
+   }
+  },
+  {
+   "name": "CJ_Sprint",
+   "loop": true,
+   "duration": 0.5833,
+   "speed": 5.4,
+   "contacts": {
+    "left": [
+     0.0,
+     0.214
+    ],
+    "right": [
+     0.514,
+     0.214
+    ]
+   }
+  },
+  {
+   "name": "CJ_RunStop",
+   "loop": false,
+   "duration": 0.72
+  },
+  {
+   "name": "CJ_JumpUp",
+   "loop": false,
+   "duration": 0.42
+  },
+  {
+   "name": "CJ_Air",
+   "loop": true,
+   "duration": 0.8
+  },
+  {
+   "name": "CJ_Fall",
+   "loop": true,
+   "duration": 0.8
+  },
+  {
+   "name": "CJ_LandSoft",
+   "loop": false,
+   "duration": 0.46
+  },
+  {
+   "name": "CJ_LandHard",
+   "loop": false,
+   "duration": 1.0
+  },
+  {
+   "name": "CJ_LandRun",
+   "loop": false,
+   "duration": 0.4,
+   "endPhase": 0.5714
+  }
+ ]
+}

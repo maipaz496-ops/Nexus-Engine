@@ -36,6 +36,9 @@ ObjectId Editor::importBundledCharacter(const std::string& name,std::string* err
   if(bundledAssetsRoot.empty()||clean.empty()||clean!=name){ if(err)*err="no bundled character '"+name+"'"; return 0; }
   const std::string src=bundledAssetsRoot+"/models/"+clean; std::error_code ec; if(!fs::is_regular_file(src,ec)){ if(err)*err="bundled character not found: "+clean; return 0; }
   return importCharacter(src,err); }
+bool Editor::bundledCharacter(const std::string& name)const{ std::error_code ec; return !bundledAssetsRoot.empty()&&fs::is_regular_file(bundledAssetsRoot+"/models/"+name,ec); }
+bool Editor::heroUsesPack(ObjectId id)const{
+  const Object* o=w_.find(id); anim::AnimationController c; return o&&o->animator&&anim::AnimationController::load(w_.resolve(o->animator->controller),c)&&c.loco.enabled; }
 bool Editor::addToAnimationLibrary(const std::string& glb,std::string* err){
   if(project_.root().empty()){ if(err)*err="open a project first"; return false; }
   std::error_code ec; fs::create_directories(project_.abs("Assets/Animations"),ec);
@@ -67,12 +70,14 @@ ObjectId Editor::importCharacter(const std::string& glb,std::string* err){
   { std::vector<std::string> dirs; dirs.push_back(project_.abs("Assets/Animations")); if(!bundledAnimationLibrary.empty()) dirs.push_back(bundledAnimationLibrary);
     for(const std::string& n:anim::libraryClipNames(dirs)) if(std::find(names.begin(),names.end(),n)==names.end()) names.push_back(n); }   // clips the shared library will add
   HumanoidClipNames hn=matchHumanoidClips(names); AnimationController c=makeHumanoidController(hn,1.5f,4.f);
+  if(!bundledAnimationLibrary.empty()){ std::string pack="NX_"+fs::path(rel).stem().string(); if(pack.size()>3) pack[3]=(char)std::toupper((unsigned char)pack[3]); std::error_code pec;   // foo.glb + animations/NX_Foo.glb: a character with its own clips
+    if(const std::string f=bundledAnimationLibrary+"/"+pack+".glb"; fs::is_regular_file(f,pec)&&fs::is_regular_file(bundledAnimationLibrary+"/"+pack+".json",pec)){ AnimationController pc; std::string pe; if(makePackController(f,pc,&pe)) c=std::move(pc); else logWarn("editor","clip pack "+pack+": "+pe); } }
   std::string stem=fs::path(rel).stem().string(), ctl=fs::path(rel).parent_path().generic_string()+"/"+stem+".nxcontroller"; c.name=stem;
   std::string se; if(!c.save(project_.abs(ctl),&se)){ if(err)*err=se; return 0; }
   ObjectId id=addModel(rel); if(!id) return 0;
   beginGroup("Import character"); touch(id); w_.addComponent(id,"Animator"); w_.setProperty(id,"Animator","controller",Json(ctl)); endGroup(); w_.touch();
   setPlayer(id);   // the imported character is the one Play drives (the capsule stands on its feet); any previous player object loses its Player component
-  logInfo("editor","character "+stem+": idle="+hn.idle+" walk="+hn.walk+" run="+hn.run+" jump="+hn.jump); return id; }
+  logInfo("editor","character "+stem+(c.loco.enabled?" ("+c.clipPack+")":std::string())+": idle="+hn.idle+" walk="+hn.walk+" run="+hn.run+" jump="+hn.jump); return id; }
 bool Editor::addAnimator(ObjectId id,std::string* err){
   if(!w_.hasComponent(id,"Model")){ if(err)*err="the object has no Model component"; return false; } return addComponent(id,"Animator",err); }
 

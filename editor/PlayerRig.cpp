@@ -26,7 +26,7 @@ bool PlayerRig::start(World& w,phys::ScenePhysics& sp,std::string* err){
   start_=cc_->position();
   const Vec3 f=wt.rotation.rotate({0,0,1}); heading_=std::atan2(-f.x,-f.z);          // the model faces +Z (glTF)
   mode_=pc_.camera; distance_=pc_.cameraDistance; camPitch_=-.3f; camOffset_=0; camYaw_=mode_==PlayerCameraMode::Second?heading_+kPi:heading_;
-  mx_=my_=0; jumpReq_=false; wish_={};
+  mx_=my_=0; jumpReq_=false; wish_={}; pace_=turn_=fullStick_=0.f;
   preStep_=sp.addPreStep([this](float fixed){ step(fixed); });
   return true;
 }
@@ -44,6 +44,17 @@ void PlayerRig::setMode(PlayerCameraMode m){
 PlayerCameraMode PlayerRig::cycleMode(){
   setMode(mode_==PlayerCameraMode::Third?PlayerCameraMode::First:(mode_==PlayerCameraMode::First?PlayerCameraMode::Second:PlayerCameraMode::Third)); return mode_; }
 float PlayerRig::speedFor(float m)const{ if(sprintLock_) m=std::min(m,.6f); return speedScale_*(m<=.6f?pc_.walkSpeed*(m/.6f):pc_.walkSpeed+(pc_.runSpeed-pc_.walkSpeed)*((m-.6f)/.4f)); }
+// Momentum (PlayerC::acceleration > 0, third person): the body turns with an eased rate, walks where it faces, slows down for tight turns and needs a moment to
+// reach or leave a speed. In the air the course can only be corrected a little.
+void PlayerRig::updateSmooth(float dt,float mag,Vec3 dir){
+  const bool moving=mag>.05f, air=cc_&&!cc_->grounded()&&!swimming_; const float maxTurn=pc_.turnSpeedDeg*kPi/180.f; float want=0.f, diff=0.f;
+  const float real=speedNow(); if(real<pace_*.5f&&pace_>1.f) pace_+=(real-pace_)*std::min(1.f,dt*10.f);                       // stopped by a wall: do not keep running on the spot
+  fullStick_=moving&&mag>.95f&&!sprintLock_?fullStick_+dt:0.f;
+  if(moving){ diff=wrapPi(std::atan2(-dir.x,-dir.z)-heading_); want=speedFor(mag); if(pc_.sprintSpeed>pc_.runSpeed&&fullStick_>pc_.sprintDelay) want=speedScale_*pc_.sprintSpeed;
+    const float a=std::fabs(diff); want*=a<.7f?1.f:std::max(.18f,1.f-(a-.7f)*.62f); }
+  { const float lim=air?maxTurn*.35f:maxTurn, rate=std::max(-lim,std::min(lim,diff*11.f)); turn_+=(rate-turn_)*(1.f-std::exp(-dt/.045f)); float st=turn_*dt; if(moving&&std::fabs(st)>std::fabs(diff)&&st*diff>0) st=diff; if(!moving) turn_*=std::exp(-dt/.04f); heading_=wrapPi(heading_+st); }
+  const float up=pc_.acceleration*(pace_>pc_.runSpeed?.45f:1.f), down=pc_.deceleration>0.f?pc_.deceleration:pc_.acceleration, k=air?.25f:1.f; pace_+=std::max(-down*k*dt,std::min(up*k*dt,want-pace_)); if(pace_<.01f) pace_=0.f;
+  wish_=headingDir(heading_)*pace_; }
 float PlayerRig::speedNow()const{ if(!cc_||!sp_||sp_->fixedDt()<=0.f) return 0.f; Vec3 m=cc_->state().moved; return std::sqrt(m.x*m.x+m.z*m.z)/sp_->fixedDt(); }
 void PlayerRig::step(float fixed){
   if(!cc_) return;
@@ -73,7 +84,9 @@ void PlayerRig::update(float dt){
     if(std::fabs(my_)>.05f) wish_=headingDir(heading_)*(speedFor(std::fabs(my_))*(my_>0?1.f:-.6f));
     camYaw_=heading_+kPi+camOffset_;
   } else {                                             // camera relative: the body turns towards the movement (third) or the view (first)
-    if(moving){ const Vec3 fh=headingDir(camYaw_), r{std::cos(camYaw_),0.f,-std::sin(camYaw_)}; Vec3 d=fh*my_+r*mx_; const float l=length(d);
+    const bool smooth=pc_.acceleration>0.f&&mode_==PlayerCameraMode::Third; if(!smooth) pace_=turn_=0.f;
+    if(smooth){ const Vec3 fh=headingDir(camYaw_), r{std::cos(camYaw_),0.f,-std::sin(camYaw_)}; const Vec3 d=fh*my_+r*mx_; const float l=length(d); updateSmooth(dt,l>1e-4f?mag:0.f,l>1e-4f?d*(1.f/l):Vec3{}); }
+    else if(moving){ const Vec3 fh=headingDir(camYaw_), r{std::cos(camYaw_),0.f,-std::sin(camYaw_)}; Vec3 d=fh*my_+r*mx_; const float l=length(d);
       if(l>1e-4f){ d=d*(1.f/l); wish_=d*speedFor(mag);
         if(mode_==PlayerCameraMode::Third){ const float want=std::atan2(-d.x,-d.z), diff=wrapPi(want-heading_), maxStep=(pc_.turnSpeedDeg*kPi/180.f)*dt;
           heading_=wrapPi(heading_+std::max(-maxStep,std::min(maxStep,diff))); } } }

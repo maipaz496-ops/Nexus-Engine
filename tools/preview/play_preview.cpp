@@ -1,6 +1,6 @@
 // Headless preview of the phone build: runs PlayHost on the Vulkan backend (software device on CI) and writes PPM screenshots.
 // usage: play_preview <spv manifest> <assets dir> <work dir> <out prefix> [WxH] [low|medium]
-// Script on stdin, one command per line:  run <frames> | move x y | look dx dy | jump | camera | zoom f | hour h | tp x y z | shot name | wav name (raw 48 kHz stereo floats since the last one)
+// Script on stdin, one command per line:  run <frames> | move x y | look dx dy | jump | camera | zoom f | hour h | tp x y z | shot name | rec name shots every (a sequence: name_00.ppm, one picture each `every` frames) | wav name (raw 48 kHz stereo floats since the last one)
 #include "platform/play/PlayHost.h"
 #include "rhi/vulkan/VulkanDevice.h"
 #include <cstdio>
@@ -30,8 +30,10 @@ int main(int argc,char** argv){
       else if(c=="passes"){ for(auto& t:dev->passTimes()) std::printf("%s %.1f | ",t.name.c_str(),t.ms); std::printf("%s\n",host.stats().c_str()); }
       else if(c=="background"){ dev->releaseSurface(); for(int k=0;k<3;k++) host.frame(1.f/30.f); if(!dev->restoreSurface(d.width,d.height)){ std::printf("restoreSurface failed\n"); rc=1; } }
       else if(c=="shot"&&window) std::printf("%s\n",host.stats().c_str());
-      else if(c=="shot"){ std::string name; in>>name; std::vector<uint8_t> px; uint32_t w=0,h=0; if(!dev->readbackDrawable(px,w,h)){ std::printf("readback failed\n"); rc=1; continue; }
-        std::ofstream o(std::string(argv[4])+name+".ppm",std::ios::binary); o<<"P6\n"<<w<<" "<<h<<"\n255\n"; for(size_t k=0;k<(size_t)w*h;k++){ const char t[3]={(char)px[k*4+2],(char)px[k*4+1],(char)px[k*4]}; o.write(t,3); }
-        std::printf("%s: feet %.2f %.2f %.2f swim %d | %s\n",name.c_str(),host.feetX(),host.feetY(),host.feetZ(),(int)host.swimming(),host.stats().c_str()); } } }
+      else if(c=="shot"||c=="rec"){ std::string name; in>>name; int shots=1, every=0; if(c=="rec") in>>shots>>every;
+        for(int k=0;k<shots;k++){ for(int f=0;f<every;f++) host.frame(1.f/30.f); std::vector<uint8_t> px; uint32_t w=0,h=0; if(!dev->readbackDrawable(px,w,h)){ std::printf("readback failed\n"); rc=1; break; }
+        char num[8]=""; if(c=="rec") std::snprintf(num,sizeof num,"_%02d",k);
+        std::ofstream o(std::string(argv[4])+name+num+".ppm",std::ios::binary); o<<"P6\n"<<w<<" "<<h<<"\n255\n"; for(size_t k=0;k<(size_t)w*h;k++){ const char t[3]={(char)px[k*4+2],(char)px[k*4+1],(char)px[k*4]}; o.write(t,3); }
+        if(k==0||k==shots-1) std::printf("%s: feet %.2f %.2f %.2f swim %d | %s\n",name.c_str(),host.feetX(),host.feetY(),host.feetZ(),(int)host.swimming(),host.stats().c_str()); } } } }
   std::printf("validation errors: %zu\n",dev->validationErrorCount()); int shown=0; for(auto& m:dev->diagnostics()) if(shown++<12) std::printf("diag: %.600s\n",m.c_str());
   return rc||dev->validationErrorCount()?1:0; }

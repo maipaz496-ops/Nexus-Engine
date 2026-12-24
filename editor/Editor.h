@@ -268,6 +268,7 @@ public:
   std::string bundledAssetsRoot;                                 // the app bundle's read-only assets/ folder (models/, animations/); empty on hosts without one
   std::string exportFBX(ObjectId id,std::string* err=nullptr);   // writes <project>/Exports/<name>.fbx (model + skeleton + skin + every clip incl. the shared library); returns the file path or empty
   ObjectId importBundledCharacter(const std::string& name,std::string* err=nullptr);   // import assets/models/<name> from the bundle
+  bool bundledCharacter(const std::string& name)const; bool heroUsesPack(ObjectId id)const;   // the bundle ships this model / this character moves with its own clip pack
   std::string bundledAnimationLibrary;                           // extra read-only library folder (the app bundle's assets/animations); the project's Assets/Animations is always used
   bool addToAnimationLibrary(const std::string& glb,std::string* err=nullptr);   // copies a rigged GLB into Assets/Animations: its clips become available to every Mixamo-skeleton character
   bool setPlayer(ObjectId id,std::string* err=nullptr);   // makes `id` THE play-mode player: gets the Player component, every other object loses it (PlayerRig drives the first one it finds), one undo step

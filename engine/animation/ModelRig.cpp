@@ -46,31 +46,34 @@ bool buildModelRig(const ModelData& m,ModelRig& rig,std::string* err){
   return true; }
 }
 
+#include "../core/FileIO.h"
+#include "../core/Json.h"
 #include <filesystem>
 #include <algorithm>
 namespace nx::anim {
 static float hipHeight(const Skeleton& sk,int& root){ root=-1; for(int i=0;i<sk.boneCount();i++) if(sk.bone(i).parent==kNoBone){ root=i; break; } if(root<0) return 0.f;
   std::vector<Mat4> g; sk.bindGlobals(g); int h=root; for(int i=0;i<sk.boneCount();i++){ std::string n=sk.bone(i).name; for(char& c:n) c=(char)std::tolower((unsigned char)c); if(n.find("hips")!=std::string::npos){ h=i; break; } }
   root=h; return std::fabs(g[(size_t)h].m[13]); }
+// A pack made for one character (its .json says "private": true) never joins the shared library: its clip names must not win the keyword matching of other characters.
+static bool privatePack(const std::string& glb){ std::string t; if(!readWholeFile(glb.substr(0,glb.size()-4)+".json",t)) return false; Json j; return Json::parse(t,j,nullptr)&&j["private"].asBool(false); }
+static std::vector<std::string> libraryFiles(const std::string& d){ namespace fs=std::filesystem; std::error_code ec; std::vector<std::string> v; if(!fs::is_directory(d,ec)) return v;
+  for(auto& e:fs::directory_iterator(d,ec)) if(e.is_regular_file()&&e.path().extension()==".glb"&&!privatePack(e.path().string())) v.push_back(e.path().string()); std::sort(v.begin(),v.end()); return v; }
 std::vector<LibraryClipInfo> libraryClipInfo(const std::vector<std::string>& dirs){
   namespace fs=std::filesystem; std::vector<LibraryClipInfo> out;
-  for(const std::string& d:dirs){ std::error_code ec; if(!fs::is_directory(d,ec)) continue; std::vector<std::string> files;
-    for(auto& e:fs::directory_iterator(d,ec)) if(e.is_regular_file()&&e.path().extension()==".glb") files.push_back(e.path().string()); std::sort(files.begin(),files.end());
-    for(const std::string& f:files){ ModelData md; ModelImportOptions opt; opt.decodeImages=false; std::string ie; if(!importModel(f,md,&ie,opt)) continue;
+  for(const std::string& d:dirs){
+    for(const std::string& f:libraryFiles(d)){ ModelData md; ModelImportOptions opt; opt.decodeImages=false; std::string ie; if(!importModel(f,md,&ie,opt)) continue;
       for(auto& a:md.animations){ bool dup=false; for(auto& o:out) if(o.name==a.name) dup=true; if(dup) continue; LibraryClipInfo i; i.name=a.name; i.file=fs::path(f).filename().string(); i.duration=a.duration; i.tracks=(int)a.channels.size(); out.push_back(i); } } }
   return out; }
 std::vector<std::string> libraryClipNames(const std::vector<std::string>& dirs){
-  namespace fs=std::filesystem; std::vector<std::string> out;
-  for(const std::string& d:dirs){ std::error_code ec; if(!fs::is_directory(d,ec)) continue; std::vector<std::string> files;
-    for(auto& e:fs::directory_iterator(d,ec)) if(e.is_regular_file()&&e.path().extension()==".glb") files.push_back(e.path().string()); std::sort(files.begin(),files.end());
-    for(const std::string& f:files){ ModelData md; ModelImportOptions opt; opt.decodeImages=false; std::string ie; if(!importModel(f,md,&ie,opt)) continue;
+  std::vector<std::string> out;
+  for(const std::string& d:dirs){
+    for(const std::string& f:libraryFiles(d)){ ModelData md; ModelImportOptions opt; opt.decodeImages=false; std::string ie; if(!importModel(f,md,&ie,opt)) continue;
       for(auto& a:md.animations) if(std::find(out.begin(),out.end(),a.name)==out.end()) out.push_back(a.name); } }
   return out; }
-int addLibraryClips(ModelRig& rig,const std::vector<std::string>& dirs,std::vector<std::string>* warnings){
-  namespace fs=std::filesystem; int added=0; if(rig.empty()) return 0;
+static int addClipFiles(ModelRig& rig,const std::vector<std::string>& files,std::vector<std::string>* warnings){
+  int added=0; if(rig.empty()) return 0;
   int rootC=-1; const float hc=hipHeight(*rig.skeleton,rootC); auto own=std::make_shared<ClipLibrary>(*rig.clips); rig.clips=own;
-  for(const std::string& d:dirs){ std::error_code ec; if(!fs::is_directory(d,ec)) continue; std::vector<std::string> files;
-    for(auto& e:fs::directory_iterator(d,ec)){ if(e.is_regular_file()&&e.path().extension()==".glb") files.push_back(e.path().string()); } std::sort(files.begin(),files.end());
+  {
     for(const std::string& f:files){ ModelData md; ModelImportOptions opt; opt.decodeImages=false; std::string ie;
       if(!importModel(f,md,&ie,opt)){ if(warnings) warnings->push_back("animation library "+f+": "+ie); continue; }
       ModelRig lr; std::string re; if(!buildModelRig(md,lr,&re)||lr.empty()){ if(warnings) warnings->push_back("animation library "+f+": no skeleton"); continue; }
@@ -84,4 +87,7 @@ int addLibraryClips(ModelRig& rig,const std::vector<std::string>& dirs,std::vect
           if(t.bone==rootName){ for(Vec3& v:t.translation.values) v=v*ratio; for(Vec3& v:t.translation.inTan) v=v*ratio; for(Vec3& v:t.translation.outTan) v=v*ratio; } else { t.translation=Vec3Track(); } }
         c.updateDuration(); rig.clips->add(c); added++; } } }
   return added; }
+int addLibraryClips(ModelRig& rig,const std::vector<std::string>& dirs,std::vector<std::string>* warnings){
+  std::vector<std::string> files; for(const std::string& d:dirs) for(std::string& f:libraryFiles(d)) files.push_back(std::move(f)); return addClipFiles(rig,files,warnings); }
+int addClipPack(ModelRig& rig,const std::string& glb,std::vector<std::string>* warnings){ return addClipFiles(rig,{glb},warnings); }
 }

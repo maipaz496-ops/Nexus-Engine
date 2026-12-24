@@ -12,6 +12,8 @@
 // Threading: main thread only; with a JobSystem the per-character evaluation (animator update, matrices, CPU skinning) runs in parallel.
 #include "Skinning.h"
 #include "ModelRig.h"
+#include "Locomotion.h"
+#include "SpringBones.h"
 #include "../world/World.h"
 #include "../render/DebugDraw.h"
 #include <unordered_set>
@@ -50,17 +52,20 @@ public:
   const std::vector<std::string>& issues()const{ return issues_; }
   void setEnabled(ObjectId id,bool on);                                  // false: the object keeps its last pose (e.g. a ragdoll took over)
   bool enabled(ObjectId id)const;
+  Locomotion* locomotion(ObjectId id);                                    // null: the character does not use a clip pack
+  SpringBones* springs(ObjectId id);                                      // null: no spring_ bones
   std::function<void(ObjectId,const AnimEvent&,const std::string& clip)> onEvent;        // animation events of every animator
   uint32_t instanceKeyOf(ObjectId id)const;
   void drawSkeleton(DebugDraw& dd,ObjectId id,Vec3 rgb,float alpha=1.f);   // bones as lines parent->child (+ a cross at every joint), world space
 
 private:
-  struct RigData { ModelRig rig; };
+  struct RigData { ModelRig rig; std::string pack; };
   struct Part { SkinPart sp; float padding=0; std::vector<Mat4> palette; std::vector<std::vector<Vertex>> cpuVerts; AABB bounds{}; };
   struct Entry {
     ObjectId id=0; uint64_t instKey=0; std::shared_ptr<RigData> rig; std::unique_ptr<Animator> an; AnimatorC applied; bool hasApplied=false;
     std::shared_ptr<const AnimationController> ctrl; std::vector<Part> parts; AABB bounds{}; bool hasBounds=false;
     bool culled=false, on=true; Vec3 rootVel{}; RootDelta pending{}; int preStep=0; std::vector<int> boneNode; bool poseWritten=false;
+    std::unique_ptr<Locomotion> loco; std::unique_ptr<SpringBones> spring; BoneXform root; float postDt=0;
   };
   Entry* ensureEntry(ObjectId id,Object& o);
   void applyComponent(Entry& e,const AnimatorC& c,const Object& o);
@@ -68,6 +73,7 @@ private:
   void evalParts(Entry& e,const Pose& pose,const std::vector<Mat4>& globals);
   void applyParts(Entry& e,const Pose& pose);
   void applyRoot(Entry& e,const Object& o,float dt);
+  void driveCharacter(Entry& e,const Object& o,float dt,const Camera* view);
   void drop(ObjectId id);
   void issue(const std::string& m);
   World& world_; JobSystem* jobs_; phys::ScenePhysics* phys_=nullptr;

@@ -80,6 +80,8 @@ static Json motionJ(const Motion& m){ Json j=Json::object(); if(m.isTree()) j.se
 static Motion motionFrom(const Json& j){ Motion m; if(j.has("tree")) m.blendTree=j["tree"].asInt(-1); else m.clip=j["clip"].asString(); return m; }
 Json AnimationController::toJson()const{
   Json j=Json::object(); j.set("format","nexus-animation-controller"); j.set("version",1); j.set("name",name); j.set("rootMotionBone",rootMotionBone);
+  if(!clipPack.empty()) j.set("clipPack",clipPack);
+  if(loco.enabled){ Json l=Json::object(); l.set("walk",loco.walk); l.set("run",loco.run); l.set("sprint",loco.sprint); l.set("walkTime",loco.walkT); l.set("runTime",loco.runT); l.set("sprintTime",loco.sprintT); l.set("landRunPhase",loco.landRunPhase); j.set("locomotion",l); }
   Json ps=Json::array(); for(const ParamDef& p:params){ Json o=Json::object(); o.set("name",p.name); o.set("type",kPT[(int)p.type]); o.set("default",p.def); ps.push(o); } j.set("parameters",ps);
   Json ts=Json::array(); for(const BlendTree& t:trees){ Json o=Json::object(); o.set("name",t.name); o.set("type",kBT[(int)t.type]); o.set("paramX",t.paramX); o.set("paramY",t.paramY); o.set("normalizeDirect",t.normalizeDirect);
     Json cs=Json::array(); for(const BlendChild& c:t.children){ Json k=Json::object(); k.set("motion",motionJ(c.motion)); k.set("threshold",c.threshold); k.set("x",c.pos.x); k.set("y",c.pos.y); k.set("timeScale",c.timeScale); k.set("directParam",c.directParam); cs.push(k); }
@@ -93,7 +95,9 @@ Json AnimationController::toJson()const{
 bool AnimationController::fromJson(const Json& j,AnimationController& o,std::string* err){
   if(!j.isObject()||j["format"].asString()!="nexus-animation-controller") return bad(err,"not a nexus-animation-controller document");
   if(j["version"].asInt(0)<1||j["version"].asInt(0)>1) return bad(err,"unsupported controller version");
-  AnimationController c; c.name=j["name"].asString(); c.rootMotionBone=j["rootMotionBone"].asString();
+  AnimationController c; c.name=j["name"].asString(); c.rootMotionBone=j["rootMotionBone"].asString(); c.clipPack=j["clipPack"].asString();
+  if(j["locomotion"].isObject()){ const Json& l=j["locomotion"]; LocoDesc d; auto pos=[](float v,float fb){ return v>.01f?v:fb; }; d.enabled=true; d.walk=pos(l["walk"].asFloat(),d.walk); d.run=pos(l["run"].asFloat(),d.run); d.sprint=pos(l["sprint"].asFloat(),d.sprint);
+    d.walkT=pos(l["walkTime"].asFloat(),d.walkT); d.runT=pos(l["runTime"].asFloat(),d.runT); d.sprintT=pos(l["sprintTime"].asFloat(),d.sprintT); d.landRunPhase=pos(l["landRunPhase"].asFloat(),d.landRunPhase); c.loco=d; }
   for(const Json& p:j["parameters"].items()) c.params.push_back({p["name"].asString(),parseEnum(p["type"].asString(),kPT,ParamType::Float),p["default"].asFloat()});
   for(const Json& t:j["blendTrees"].items()){ BlendTree b; b.name=t["name"].asString(); b.type=parseEnum(t["type"].asString(),kBT,BlendType::Simple1D); b.paramX=t["paramX"].asString(); b.paramY=t["paramY"].asString(); b.normalizeDirect=t["normalizeDirect"].asBool(true);
     for(const Json& k:t["children"].items()){ BlendChild ch; ch.motion=motionFrom(k["motion"]); ch.threshold=k["threshold"].asFloat(); ch.pos={k["x"].asFloat(),k["y"].asFloat()}; ch.timeScale=k["timeScale"].asFloat(1.f); ch.directParam=k["directParam"].asString(); b.children.push_back(ch); } c.trees.push_back(b); }
@@ -149,6 +153,20 @@ AnimationController makeHumanoidController(const HumanoidClipNames& n,float walk
   T(sLoco,sRel,{{"Reload",CondOp::Trigger,0}},false,1,.1f); T(sRel,sLoco,{},true,.95f,.15f);
   T(sHit,sLoco,{},true,.9f,.15f);
   return c; }
+bool makePackController(const std::string& glb,AnimationController& out,std::string* err){
+  const size_t dot=glb.rfind('.'), sl=glb.find_last_of("/\\"); std::string txt; Json j; if(!readWholeFile(glb.substr(0,dot)+".json",txt,err)||!Json::parse(txt,j,err)) return false;
+  AnimationController c; const std::string file=sl==std::string::npos?glb:glb.substr(sl+1); c.name=file.substr(0,file.rfind('.')); c.clipPack=file; c.loco.enabled=true; const std::string pre=j["prefix"].asString();
+  auto clip=[&](const char* n)->const Json*{ for(const Json& k:j["clips"].items()) if(k["name"].asString()==pre+n) return &k; return nullptr; };
+  for(const char* n:{"Stand","Idle","IdleB","Walk","Run","Sprint","RunStop","JumpUp","Air","Fall","LandSoft","LandHard","LandRun"}) if(!clip(n)) return bad(err,"clip pack "+file+": no clip '"+pre+n+"'");
+  auto loc=[&](const char* n,float& v,float& t){ const Json& k=*clip(n); v=k["speed"].asFloat(v); t=k["duration"].asFloat(t); }; loc("Walk",c.loco.walk,c.loco.walkT); loc("Run",c.loco.run,c.loco.runT); loc("Sprint",c.loco.sprint,c.loco.sprintT);
+  c.loco.landRunPhase=(*clip("LandRun"))["endPhase"].asFloat(c.loco.landRunPhase);
+  c.addParam("Gait",ParamType::Float,-1); c.addParam("LocoRate",ParamType::Float,1); c.addParam("LandRate",ParamType::Float,1);
+  BlendTree t; t.name="Locomotion"; t.paramX="Gait"; const char* kids[4]={"Stand","Walk","Run","Sprint"}; for(int i=0;i<4;i++) t.children.push_back({{pre+kids[i],-1},(float)(i-1),{},1.f,""});
+  const float standT=(*clip("Stand"))["duration"].asFloat(1.f); t.children[0].timeScale=standT/std::max(.01f,c.loco.walkT);
+  const int lt=c.addTree(t); Layer& L=c.addLayer("Base"); auto st=[&](const char* n,StateLoop lp){ State s; s.name=n; s.motion.clip=pre+n; s.loop=lp; return L.addState(s); };
+  st("Idle",StateLoop::Loop); st("IdleB",StateLoop::Once); { State s; s.name="Loco"; s.motion.blendTree=lt; s.loop=StateLoop::Loop; s.speedParam="LocoRate"; L.addState(s); }
+  for(const char* n:{"RunStop","JumpUp"}) st(n,StateLoop::Once); for(const char* n:{"Air","Fall"}) st(n,StateLoop::Loop); for(const char* n:{"LandSoft","LandHard","LandRun"}) st(n,StateLoop::Once); L.states.back().speedParam="LandRate"; L.defaultState=0;
+  if(!c.validate(err)) return false; out=std::move(c); return true; }
 Layer& addUpperBodyLayer(AnimationController& c,const std::vector<std::string>& mask,const std::string& shoot,const std::string& reload){
   c.addParam("Shoot",ParamType::Bool,0); c.addParam("Reload",ParamType::Trigger,0);
   Layer& L=c.addLayer("UpperBody"); L.mask.bones=mask; L.mask.includeChildren=true; L.weight=1.f;

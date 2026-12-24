@@ -18,6 +18,8 @@ struct ModelRig {
 // Adds the clips of the animation-library GLBs found in `dirs` to `rig` (clips the model already has win). Tracks bind by bone name; the root bone's translation is scaled by the
 // ratio of the two skeletons' hip heights and other bones' translations are dropped, so libraries made on a different-sized Mixamo rig fit. Returns the number of clips added.
 int addLibraryClips(ModelRig& rig,const std::vector<std::string>& dirs,std::vector<std::string>* warnings=nullptr);
+// One specific pack (AnimationController::clipPack). Packs marked "private" in their .json are only loaded this way, the functions on folders skip them.
+int addClipPack(ModelRig& rig,const std::string& glb,std::vector<std::string>* warnings=nullptr);
 // Names of the clips offered by the library GLBs in `dirs` (no clips are built).
 struct LibraryClipInfo { std::string name, file; float duration=0; int tracks=0; };
 std::vector<LibraryClipInfo> libraryClipInfo(const std::vector<std::string>& dirs);   // every clip of the library GLBs (first definition of a name wins)

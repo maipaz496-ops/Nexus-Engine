@@ -43,7 +43,11 @@ struct Layer {
   int addState(const State& s){ states.push_back(s); return (int)states.size()-1; }
   int findState(const std::string& n)const{ for(size_t i=0;i<states.size();i++) if(states[i].name==n) return (int)i; return -1; }
 };
+// Characters with their own clip pack (NX_*.glb + .json, see makePackController): speeds (m/s) and cycle times (s) of the locomotion clips. `enabled` hands the
+// state machine to anim::Locomotion (the controller then only lists the states and the walk / run / sprint tree).
+struct LocoDesc { bool enabled=false; float walk=1.45f, run=3.2f, sprint=5.4f, walkT=.94f, runT=.70f, sprintT=.58f, landRunPhase=.57f; };
 struct AnimationController {
+  std::string clipPack; LocoDesc loco;     // clipPack: file name of a private animation library this controller needs ("" = only the shared ones)
   std::string name; std::vector<ParamDef> params; std::vector<BlendTree> trees; std::vector<Layer> layers;
   std::string rootMotionBone;              // empty = first root bone
   int addParam(const std::string& n,ParamType t,float def=0);
@@ -63,6 +67,8 @@ struct HumanoidClipNames { std::string idle="Idle", walk="Walk", run="Run", jump
 // Slots without a matching clip fall back to the idle clip (fall -> jump clip) so the controller always validates. `walkInPlaceFirst` prefers in-place walk clips.
 HumanoidClipNames matchHumanoidClips(const std::vector<std::string>& clipNames);
 AnimationController makeHumanoidController(const HumanoidClipNames& n={},float walkSpeed=1.5f,float runSpeed=4.f);
+// Controller of a private clip pack: reads the speeds from <pack>.json (next to the GLB) and fails when a clip is missing there.
+bool makePackController(const std::string& packGlb,AnimationController& out,std::string* err=nullptr);
 // Adds an upper-body layer (override, masked to `maskBones` + children) with states Empty / Shoot / Reload driven by the bool `Shoot` and trigger `Reload`
 // (walk while shooting: the legs keep the base layer, the arms play the shoot clip).
 Layer& addUpperBodyLayer(AnimationController& c,const std::vector<std::string>& maskBones,const std::string& shootClip="Shoot",const std::string& reloadClip="ReloadUpper");
