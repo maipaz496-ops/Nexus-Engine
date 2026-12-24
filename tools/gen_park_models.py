@@ -42,7 +42,7 @@ def glb(path, mats, meshes, nodes):
     def image(f):
         if f not in iof: iof[f] = len(texs); imgs.append({'bufferView': view(open(f if os.path.isabs(f) else f'{T}/{f}', 'rb').read()), 'mimeType': 'image/png' if f.endswith('png') else 'image/jpeg', 'name': os.path.basename(f)}); texs.append({'source': len(imgs) - 1})
         return {'index': iof[f]}
-    J = {'asset': {'version': '2.0', 'generator': 'tools/gen_park_models.py'}, 'extensionsUsed': ['KHR_materials_emissive_strength', 'KHR_materials_unlit', 'KHR_materials_ior'], 'materials': [], 'meshes': [], 'nodes': [], 'scenes': [{'nodes': []}], 'scene': 0}
+    J = {'asset': {'version': '2.0', 'generator': 'tools/gen_park_models.py'}, 'extensionsUsed': ['KHR_materials_emissive_strength', 'KHR_materials_unlit', 'KHR_materials_ior', 'KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization'], 'materials': [], 'meshes': [], 'nodes': [], 'scenes': [{'nodes': []}], 'scene': 0}
     lin = lambda c: [round((x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4), 5) for x in c]; order = list(mats)
     for k, m in mats.items():
         g = {'name': k, 'pbrMetallicRoughness': {'baseColorFactor': lin(m.get('base', (1, 1, 1))) + [1], 'roughnessFactor': m.get('rough', .9), 'metallicFactor': m.get('metal', 0)}}
@@ -65,7 +65,12 @@ def glb(path, mats, meshes, nodes):
         for k in order:
             if k not in me.m: continue
             q = me.m[k]; f = lambda x: np.asarray(x, np.float32); nn = f(q['n']); nn /= np.linalg.norm(nn, axis=1, keepdims=True)
-            pr.append({'attributes': {'POSITION': accessor(f(q['p']), 'VEC3', 34962, mm=True), 'NORMAL': accessor(nn, 'VEC3', 34962), 'TANGENT': accessor(f(q['t']), 'VEC4', 34962), 'TEXCOORD_0': accessor(f(q['u']), 'VEC2', 34962)},
+            if k == 'interior':   # many small faces: bytes for normals and tints, 16 bit for atlas coordinates (KHR_mesh_quantization)
+                b8 = lambda a, w: np.concatenate([np.round(np.clip(f(a), -1, 1) * 127), np.zeros((len(a), w), np.float32)], 1).astype(np.int8) if w else np.round(np.clip(f(a), -1, 1) * 127).astype(np.int8); li = np.round(np.clip(f(q.get('l') or [(0., 0.)] * len(q['p'])) / 2., 0, 1) * 65535).astype(np.uint16); acc_n = len(acc)
+                def qa(a, typ, ct): acc.append({'bufferView': view(a.tobytes(), 34962), 'componentType': ct, 'normalized': True, 'count': len(a), 'type': typ}); return len(acc) - 1
+                def strided(a, typ, ct, st): i = qa(a, typ, ct); views[acc[i]['bufferView']]['byteStride'] = st; return i
+                pr.append({'attributes': {'POSITION': accessor(f(q['p']), 'VEC3', 34962, mm=True), 'NORMAL': strided(b8(nn, 1), 'VEC3', 5120, 4), 'TANGENT': strided(b8(np.sqrt(np.clip(f(q['t']), 0, 1)), 0), 'VEC4', 5120, 4), 'TEXCOORD_0': strided(np.round(np.clip(f(q['u']), 0, 1) * 65535).astype(np.uint16), 'VEC2', 5123, 4), 'TEXCOORD_1': strided(li, 'VEC2', 5123, 4)}, 'indices': accessor(np.asarray(q['i'], np.uint32 if len(q['p']) > 65535 else np.uint16), 'SCALAR', 34963, 5125 if len(q['p']) > 65535 else 5123), 'material': order.index(k)}); continue
+            pr.append({'attributes': {'POSITION': accessor(f(q['p']), 'VEC3', 34962, mm=True), 'NORMAL': accessor(nn, 'VEC3', 34962), 'TANGENT': accessor(f(q['t']), 'VEC4', 34962), 'TEXCOORD_0': accessor(f(q['u']), 'VEC2', 34962), **({'TEXCOORD_1': accessor(f(q['l'] + [(0., 0.)] * (len(q['p']) - len(q['l']))), 'VEC2', 34962)} if q.get('l') else {})},
                        'indices': accessor(np.asarray(q['i'], np.uint32), 'SCALAR', 34963, 5125), 'material': order.index(k)})
         ids[name] = len(J['meshes']); J['meshes'].append({'name': name, 'primitives': pr})
     for (name, me, pos, yaw, sc) in nodes:
@@ -244,9 +249,8 @@ class Bld:
             for a, b, y in (((0, m - 1.35, h), (m + 1.35, L, h)) if k == side else ((0, L, h),)): p, q = o + d * a, o + d * b - n * t; s.solid(min(p[0], q[0]), max(p[0], q[0]), 0, y, min(p[2], q[2]), max(p[2], q[2]))
         if s.lod: s.glass(x0, x1, 0, h, z0, z1, 'lobby', fh=h, pane=2.4); return
         k = PI.Kit(int(x0 + z0)); g = .3
-        with k.at(0, F, 0): lamps = PI.ground_floor(k, x0 + g, x1 - g, z0 + g, z1 - g, h - F - .05, side, theme, [(o - n * g, d, n, L) for o, d, n, L in sd])
-        k.bake(s.me, 'interior', [(a, b + F, c, e) for a, b, c, e in lamps], .34, .9); s.sol += k.solids; ROOMS.append([x0, x1, z0, z1, h])
-        s.me.rect('int_wood' if theme in ('torre', 'loft', 'gym') else 'int_stone', V(x0, F, z1), V(x1 - x0, 0, 0), V(0, 0, z0 - z1), V(0, 1, 0))
+        with k.at(0, F, 0): PI.ground_floor(k, x0 + g, x1 - g, z0 + g, z1 - g, h - F - .05, side, theme, [(o - n * g, d, n, L) for o, d, n, L in sd])
+        fl = [[V(x0, F, z1), V(x1, F, z1), V(x1, F, z0), V(x0, F, z0)]]; k.bake(s.me, 'interior', fl); PI.floor(k, s.me, 'int_wood' if theme in ('torre', 'loft', 'gym') else 'int_stone', x0, x1, z0, z1, h - F - .05, F); s.sol += k.solids; ROOMS.append([x0, x1, z0, z1, h])
         def pane(o, d, n, a, b, y0, y1):
             for q in (1, -1): s.me.quad('vidrio', [o + d * a + V(0, y0, 0), o + d * b + V(0, y0, 0), o + d * b + V(0, y1, 0), o + d * a + V(0, y1, 0)], n * q, d * q, [(0, 1), (1, 1), (1, 0), (0, 0)])
         for k, (o, d, n, L) in enumerate(sd):
@@ -355,8 +359,13 @@ for nm, f in (('TorreBalcones', tower_balconies), ('OficinasVidrio', office_glas
     hi, lo = f(0), f(1); q = hi.me.m.pop('interior'); P3 = np.array(q['p']).reshape(-1, 4, 3); C = P3.mean(1); mid = (P3.min((0, 1)) + P3.max((0, 1))) / 2; four = (C[:, 0] > mid[0]) * 2 + (C[:, 2] > mid[2])
     for w in range(4):                                                                                                       # furniture in four pieces: only what the camera can see is drawn
         me = Mesh(); d = me.part('interior'); keep = [v for t in np.nonzero(four == w)[0] for v in range(t * 4, t * 4 + 4)]
-        for key in 'pntu': d[key] = [q[key][v] for v in keep]
+        for key in 'pntul': d[key] = [q[key][v] for v in keep]
         d['i'] = [v for t in range(len(keep) // 4) for v in (t * 4, t * 4 + 1, t * 4 + 2, t * 4, t * 4 + 2, t * 4 + 3)]
+        box = np.concatenate([np.array(v['p']) for v in hi.me.m.values()])                                                    # same size as its building, so both switch level at the same distance (else you look into an empty storey)
+        for c in (box.min(0), box.max(0)):
+            b = len(d['p'])
+            for key in 'ntul': d[key] += d[key][:4]
+            d['p'] += [c, c + V(.01, 0, 0), c + V(.01, .01, 0), c + V(0, .01, 0)]; d['i'] += [b, b + 1, b + 2, b, b + 2, b + 3]
         far = Mesh(); c = np.array(d['p']).mean(0); far.quad('interior', [c, c + V(.01, 0, 0), c + V(.01, .01, 0), c + V(0, .01, 0)], V(0, 0, 1), V(1, 0, 0), [(.1, .1)] * 4); key = f'{nm}Interior{w}'; city[key] = me; city[key + '_LOD1'] = far; nodes.append((key, key, (0, 0, 0), 0, 1))
     pad(hi.me, lo.me); city[nm] = hi.me; city[nm + '_LOD1'] = lo.me; solids += hi.sol; nodes.append((nm, nm, (0, 0, 0), 0, 1))
 R_ = dict(tex='rooms.jpg', emis=(1, 1, 1), power=0, rough=.09, ior=1.9); G = dict(emis=(1, 1, 1), power=0, rough=.12)
@@ -364,7 +373,7 @@ CITY = dict(asphalt=dict(tex='asphalt.jpg', normal='asphalt_n.jpg', rough=.88), 
     pavers=dict(tex='pavers.jpg', normal='pavers_n.jpg', rough=.78), band=dict(tex='concrete.jpg', base=(.48, .49, .51), rough=.8), kerb=dict(tex='concrete.jpg', base=(.80, .80, .79), rough=.85), tactile=dict(tex='tactile.jpg', rough=.85), soil=dict(tex='soil.jpg', rough=1),
     concrete=dict(tex='concrete.jpg', base=(.82, .81, .79), rough=.85), white=dict(tex='plaster.jpg', base=(1, 1, 1), rough=.7), brick=dict(tex='brick.jpg', normal='brick_n.jpg', rough=.88), wood=dict(tex='wood.jpg', rough=.7), metal=dict(base=(.17, .175, .19), rough=.45, metal=.35),
     fin=dict(base=(.80, .82, .84), rough=.4, metal=.5), rail=dict(base=(.52, .66, .68), rough=.12, metal=.1), led=dict(base=(.95, .95, .92), emis=(1, .90, .74), power=1, rough=.4), solar=dict(base=(.05, .08, .17), rough=.2, metal=.2), gravel=dict(tex='concrete.jpg', base=(.60, .59, .57), rough=1),
-    windows=dict(R_), office=dict(R_, base=(.80, .95, 1.0)), lobby=dict(G, tex='lobby.jpg', emisTex='lobby_e.jpg'), interior=dict(tex='interior.png', unlit=True), int_wood=dict(tex='floor_wood.jpg', unlit=True), int_stone=dict(tex='floor_stone.jpg', unlit=True), leaf=dict(base=(.86, .84, .86), tex='leaf_platano_small.png', mask=True, rough=.85),
+    windows=dict(R_), office=dict(R_, base=(.80, .95, 1.0)), lobby=dict(G, tex='lobby.jpg', emisTex='lobby_e.jpg'), interior=dict(tex='interior.png', unlit=True), int_wood=dict(tex='floor_wood.jpg', unlit=True, rough=.3), int_stone=dict(tex='floor_stone.jpg', unlit=True, rough=.12), leaf=dict(base=(.86, .84, .86), tex='leaf_platano_small.png', mask=True, rough=.85),
     vidrio=dict(base=(.55, .70, .72), alpha=.10, rough=.09, ior=1.9))
 cv2.imwrite(f'{T}/leaf_platano_small.png', cv2.resize(cv2.imread(f'{T}/leaf_platano.png', -1), (512, 512), interpolation=cv2.INTER_AREA))
 glb(f'{O}/park_city.glb', CITY, city, nodes)

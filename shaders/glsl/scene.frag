@@ -124,7 +124,7 @@ Shaded shadeSurface(bool frontFacing) {
   s.alpha = base.a; s.roughness = 1.0; s.reflectivity = 0.0;
   vec3 N = normalize(vNormal); if (!frontFacing) N = -N;
   s.N = N;
-  if ((flags & kUnlit) != 0u) { s.diffuse = base.rgb; s.specular = emissive; return s; }
+  if ((flags & kUnlit) != 0u) { s.diffuse = vUV1.y > 0.0 ? nxInterior(base.rgb, vTangent.xyz, vUV1, m.mrsn.y, vWorldPos, normalize(f.cameraPos.xyz - vWorldPos), mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w) : base.rgb; s.specular = emissive; return s; }
   if ((flags & kRooms) != 0u) { vec2 tilt; vec3 T = normalize(vTangent.xyz), W = N; emissive = nxRoom(tBase, smp, vUV * m.uvTransform.xy + m.uvTransform.zw, W, T, normalize(f.cameraPos.xyz - vWorldPos), m.emissive.w, mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w, m.baseColor.rgb, tilt); base.rgb = vec3(0.0); N = normalize(W + T * tilt.x + vec3(0.0, tilt.y, 0.0)); }
 
   float metallic, roughness, ao;
