@@ -94,19 +94,17 @@ bool ScenePhysics::start(std::string* first){
   for(ObjectId id:world_.allIds()){ const Object* o=world_.find(id); if(!o) continue;
     if(o->rigidbody&&!o->collider) issue("'"+o->name+"': Rigidbody without Collider is not simulated");
     if(!o->collider||!world_.effectiveVisible(id)) continue; buildEntry(id,*o,world_.worldTransform(id),nullptr,nullptr); }
-  knownRev_=world_.revision(); if(first&&!issues_.empty()) *first=issues_[0]; return true; }
+  markSynced(); if(first&&!issues_.empty()) *first=issues_[0]; return true; }
 void ScenePhysics::stop(){
   if(!running_) return; running_=false; chars_.clear(); hinges_.clear(); entries_.clear(); pw_.onEvent=nullptr; pw_.clear(); meshCache_.clear(); deferred_.clear(); pendingDestroy_.clear(); }
 
 // ================================================================================================ World -> physics reconciliation
-void ScenePhysics::rescan(){
-  applySettings(); world_.refreshTransforms(); ++epoch_;
-  for(ObjectId id:world_.allIds()){ const Object* o=world_.find(id); if(!o) continue;
+void ScenePhysics::reconcile(ObjectId id){ const Object* o=world_.find(id); if(!o) return;       // transforms must be fresh
     const bool want=o->collider&&world_.effectiveVisible(id)&&!chars_.count(id);
     Entry* e=entry(id);
-    if(!want){ if(o->rigidbody&&!o->collider) issue("'"+o->name+"': Rigidbody without Collider is not simulated"); continue; }
-    Transform wt=world_.worldTransform(id);
-    if(!e){ buildEntry(id,*o,wt,nullptr,nullptr); if(Entry* n=entry(id)) n->epoch=epoch_; continue; }
+    if(!want){ if(o->rigidbody&&!o->collider) issue("'"+o->name+"': Rigidbody without Collider is not simulated"); return; }
+    Transform wt=world_.worldTransformCached(id);
+    if(!e){ buildEntry(id,*o,wt,nullptr,nullptr); if(Entry* n=entry(id)) n->epoch=epoch_; return; }
     e->epoch=epoch_;
     const bool sameScale=e->scale.x==wt.scale.x&&e->scale.y==wt.scale.y&&e->scale.z==wt.scale.z;
     const bool same=e->col==*o->collider&&e->hasRb==o->rigidbody.has_value()&&(!e->hasRb||e->rb==*o->rigidbody)&&sameScale&&e->meshKey==meshKey(*o,*o->collider);
@@ -115,7 +113,7 @@ void ScenePhysics::rescan(){
         e->rb.linearVelocity.y==o->rigidbody->linearVelocity.y&&e->rb.linearVelocity.z==o->rigidbody->linearVelocity.z&&e->rb.angularVelocity.x==o->rigidbody->angularVelocity.x&&
         e->rb.angularVelocity.y==o->rigidbody->angularVelocity.y&&e->rb.angularVelocity.z==o->rigidbody->angularVelocity.z;
       if(carry){ pw_.linearVelocity(e->h,lv); pw_.angularVelocity(e->h,av); }
-      destroyEntry(id); if(buildEntry(id,*o,wt,carry?&lv:nullptr,carry?&av:nullptr)) entry(id)->epoch=epoch_; continue; }
+      destroyEntry(id); if(buildEntry(id,*o,wt,carry?&lv:nullptr,carry?&av:nullptr)) entry(id)->epoch=epoch_; return; }
     // transform edited from outside
     const float tol=1e-4f*(1.f+length(wt.position)); const bool movedP=length(wt.position-e->lastPos)>tol; const float qd=std::fabs(wt.rotation.x*e->lastRot.x+wt.rotation.y*e->lastRot.y+wt.rotation.z*e->lastRot.z+wt.rotation.w*e->lastRot.w);
     const bool movedR=qd<1.f-1e-7f;
@@ -123,12 +121,20 @@ void ScenePhysics::rescan(){
       if(e->type==BodyType::Kinematic){ Vec3 p; Quat q; pw_.pose(e->h,p,q); e->kinMoving=true; e->kinFrom=p; e->kinTo=wt.position; e->kinQFrom=q; e->kinQTo=wt.rotation; }
       else pw_.setPose(e->h,wt.position,wt.rotation);                    // static: re-place; dynamic: teleport (velocity kept)
       e->lastPos=wt.position; e->lastRot=wt.rotation; e->written=false; } }
+void ScenePhysics::catchUp(){
+  if(world_.revision()==knownRev_) return; std::vector<ObjectId> moved;
+  if(world_.structuralRevision()==knownStruct_&&world_.movedSince(knownPose_,moved)){ world_.refreshTransforms(); ++epoch_; for(ObjectId id:moved) reconcile(id); }   // only moves (the player, a light): no need to visit every object
+  else rescan();
+  markSynced(); }
+void ScenePhysics::rescan(){
+  applySettings(); world_.refreshTransforms(); ++epoch_;
+  for(ObjectId id:world_.allIds()) reconcile(id);
   std::vector<ObjectId> gone; for(auto& kv:entries_) if(kv.second.epoch!=epoch_) gone.push_back(kv.first);
   for(ObjectId id:gone) destroyEntry(id);
   std::vector<ObjectId> gc; for(auto& kv:chars_) if(!world_.contains(kv.first)) gc.push_back(kv.first); for(ObjectId id:gc) chars_.erase(id);
   for(auto it=handlers_.begin();it!=handlers_.end();) it=world_.contains(it->first)?std::next(it):handlers_.erase(it);
   ensureHinges(); }
-void ScenePhysics::syncNow(){ if(!running_) return; rescan(); knownRev_=world_.revision(); }
+void ScenePhysics::syncNow(){ if(!running_) return; rescan(); markSynced(); }
 
 // ================================================================================================ stepping
 void ScenePhysics::runStep(int k,int n){
@@ -149,17 +155,17 @@ void ScenePhysics::flushDeferred(){
   while(again&&guard++<8){ again=false;
     if(!deferred_.empty()){ auto d=std::move(deferred_); deferred_.clear(); for(auto& f:d) f(); again=true; }
     if(!pendingDestroy_.empty()){ auto pd=std::move(pendingDestroy_); pendingDestroy_.clear(); for(ObjectId id:pd) if(world_.contains(id)) world_.destroy(id); again=true; }
-    if(world_.revision()!=knownRev_){ rescan(); knownRev_=world_.revision(); } } }
+    catchUp(); } }
 void ScenePhysics::update(float frameDt){
   if(!running_) return; if(!(frameDt>=0)||!std::isfinite(frameDt)) frameDt=0; frameDt=std::min(frameDt,1.f);
-  if(world_.revision()!=knownRev_){ rescan(); knownRev_=world_.revision(); }
+  catchUp();
   const float dt=pw_.settings.fixedDt; acc_+=frameDt; int n=(int)((acc_+1e-6f*dt)/dt); n=std::min(n,pw_.settings.maxStepsPerFrame);
   for(int k=0;k<n;k++) runStep(k,n);
   acc_-=n*dt; if(acc_<0) acc_=0; if(acc_>=dt) acc_=std::fmod(acc_,dt);                       // backlog beyond maxSteps is dropped (no spiral of death)
-  writeBack(acc_/dt); knownRev_=world_.revision(); flushDeferred(); knownRev_=world_.revision(); }
+  writeBack(acc_/dt); markSynced(); flushDeferred(); markSynced(); }
 void ScenePhysics::stepOnce(){
-  if(!running_) return; if(world_.revision()!=knownRev_){ rescan(); knownRev_=world_.revision(); }
-  runStep(0,1); writeBack(1.f); knownRev_=world_.revision(); flushDeferred(); knownRev_=world_.revision(); }
+  if(!running_) return; catchUp();
+  runStep(0,1); writeBack(1.f); markSynced(); flushDeferred(); markSynced(); }
 
 void ScenePhysics::dispatch(const PhysicsEvent& e){
   ObjectId a=(ObjectId)e.userDataA,b=(ObjectId)e.userDataB; const bool trig=e.type>=EventType::TriggerEnter;
@@ -184,14 +190,14 @@ bool ScenePhysics::setAngularVelocity(ObjectId id,Vec3 w){ return pw_.setAngular
 bool ScenePhysics::linearVelocity(ObjectId id,Vec3& v)const{ return pw_.linearVelocity(bodyOf(id),v); }
 bool ScenePhysics::angularVelocity(ObjectId id,Vec3& w)const{ return pw_.angularVelocity(bodyOf(id),w); }
 bool ScenePhysics::setMass(ObjectId id,float m){ Entry* e=entry(id); Object* o=world_.find(id); if(!e||!o||!o->rigidbody||!(m>0)||!std::isfinite(m)) return false;
-  if(!pw_.setMass(e->h,m)) return false; o->rigidbody->mass=m; e->rb.mass=m; world_.touch(); knownRev_=world_.revision(); return true; }
+  if(!pw_.setMass(e->h,m)) return false; o->rigidbody->mass=m; e->rb.mass=m; world_.touch(); markSynced(); return true; }
 bool ScenePhysics::wakeUp(ObjectId id){ BodyHandle h=bodyOf(id); if(!pw_.valid(h)) return false; pw_.wakeUp(h); return true; }
 bool ScenePhysics::isSleeping(ObjectId id)const{ return pw_.isSleeping(bodyOf(id)); }
 bool ScenePhysics::teleport(ObjectId id,Vec3 pos,Quat rot){ Entry* e=entry(id); if(!e||!finite3(pos)) return false; Transform wt=world_.worldTransform(id); wt.position=pos; wt.rotation=rot.normalized();
-  if(!world_.setWorldTransform(id,wt)) return false; pw_.setPose(e->h,pos,wt.rotation); e->lastPos=pos; e->lastRot=wt.rotation; e->kinMoving=false; e->written=false; knownRev_=world_.revision(); return true; }
+  if(!world_.setWorldTransform(id,wt)) return false; pw_.setPose(e->h,pos,wt.rotation); e->lastPos=pos; e->lastRot=wt.rotation; e->kinMoving=false; e->written=false; markSynced(); return true; }
 bool ScenePhysics::setKinematicTarget(ObjectId id,Vec3 pos,Quat rot){ Entry* e=entry(id); if(!e||e->type!=BodyType::Kinematic||!finite3(pos)) return false;
   rot=rot.normalized(); e->kinMoving=false; if(!pw_.moveKinematic(e->h,pos,rot)) return false;
-  Transform wt=world_.worldTransform(id); wt.position=pos; wt.rotation=rot; world_.setWorldTransform(id,wt); e->lastPos=pos; e->lastRot=rot; knownRev_=world_.revision(); return true; }
+  Transform wt=world_.worldTransform(id); wt.position=pos; wt.rotation=rot; world_.setWorldTransform(id,wt); e->lastPos=pos; e->lastRot=rot; markSynced(); return true; }
 
 // ================================================================================================ queries
 bool ScenePhysics::raycast(const Ray& r,float maxDist,SceneRayHit& out,uint32_t mask,ObjectId ignore,bool triggers)const{

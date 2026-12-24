@@ -7,6 +7,7 @@
 #include "editor/ParkAudio.h"
 #include "render/PerformanceGovernor.h"
 #include "render/Renderer.h"
+#include "core/Profiler.h"
 #include "scene/Scene.h"
 #include "world/World.h"
 #include <algorithm>
@@ -18,16 +19,18 @@ namespace nx::play {
 // Declaration order = reverse destruction order: editor, world, scene, assets, renderer, jobs. The device outlives the host.
 struct PlayHost::Impl {
   rhi::IRenderDevice* device=nullptr; std::unique_ptr<JobSystem> jobs; std::unique_ptr<Renderer> renderer; std::unique_ptr<AssetManager> assets;
-  std::unique_ptr<Scene> scene; std::unique_ptr<World> world; std::unique_ptr<editor::Editor> ed; RenderStats last; float fps=0.f; int lit=-1; size_t tuned=0; bool fixedRes=false;
+  std::unique_ptr<Scene> scene; std::unique_ptr<World> world; std::unique_ptr<editor::Editor> ed; RenderStats last; float fps=0.f, cpu=0.f, cpuSim=0.f; int lit=-1; size_t tuned=0; bool fixedRes=false;
   void lamps(){   // street lamps only at night: also saves the light cost during the day
     const bool on=ed->environmentSystem().daylight()<.35f; if(lit==(int)on) return; lit=on; tuned=0; for(ObjectId id:world->allIds()){ Object* o=world->find(id); if(o&&o->light&&o->name.rfind("Luz de calle",0)==0) o->visible=on; } world->touch(); }
-  struct Room { float x0,x1,z0,z1,h; }; std::vector<Room> rooms; ObjectId shopLight=0; Vec3 shopAt{0,-99,0};
-  void shops(){   // the furnished ground floors carry their own painted light: this moves one real light along with the player, inside or at the closest shop window
-    if(!shopLight||!ed->rig()) return; const Vec3 p=ed->rig()->feet(); float best=11.f; Vec3 at{0,-99,0}; bool inside=false;
-    for(const Room& r:rooms){ const float cx=std::max(r.x0,std::min(r.x1,p.x)), cz=std::max(r.z0,std::min(r.z1,p.z)), d=std::hypot(p.x-cx,p.z-cz); if(d<best){ best=d; inside=d<.01f; at={cx,std::min(r.h-.6f,inside?3.4f:2.8f),cz}; if(!inside){ const float o=std::min(1.3f,d*.5f)/d; at.x+=(p.x-cx)*o; at.z+=(p.z-cz)*o; } } }
-    if(inside){ const Camera c=ed->viewCamera(); Vec3 t{c.position.x-p.x,0,c.position.z-p.z}; const float l=std::max(.01f,length(t)); at=at+t*(1.6f/l); }   // from the camera side: the character is never a silhouette
-    Object* o=world->find(shopLight); if(!o||!o->light) return; const bool on=best<11.f&&(inside||lit==1); if(o->visible!=on){ o->visible=on; world->touch(); }
-    if(on&&length(at-shopAt)>.15f){ shopAt=at; Transform t; t.position=at; world->setLocal(shopLight,t); } }
+  struct Room { float x0,x1,z0,z1,h; }; std::vector<Room> rooms; LightHandle glow, fill; float power=0.f;
+  // The furnished ground floors carry their own painted light. Two real lights (renderer only, no World object: moving them costs nothing) go along with the player:
+  // glow = the shop window closest to her, on the pavement, or the room she is in; fill = a soft one on the camera's side, so she is never a black silhouette against a lit window.
+  void shops(){
+    LightDesc *g=renderer->light(glow), *f=renderer->light(fill); if(!g||!f||!ed->rig()) return; const Vec3 p=ed->rig()->feet(); constexpr float kReach=11.f; float best=kReach; Vec3 at{0,-99,0}; bool inside=false;
+    for(const Room& r:rooms){ const float cx=std::max(r.x0,std::min(r.x1,p.x)), cz=std::max(r.z0,std::min(r.z1,p.z)), d=std::hypot(p.x-cx,p.z-cz); if(d<best){ best=d; inside=d<.01f; at={cx,p.y+std::min(r.h-.6f,inside?3.4f:2.8f),cz}; if(!inside){ const float o=std::min(1.3f,d*.5f)/d; at.x+=(p.x-cx)*o; at.z+=(p.z-cz)*o; } } }
+    const bool on=best<kReach&&(inside||lit==1); g->enabled=on; f->enabled=on&&!inside; if(!on) return;
+    const Camera c=ed->viewCamera(); Vec3 t{c.position.x-p.x,0,c.position.z-p.z}; t=t*(1.f/std::max(.01f,length(t)));
+    if(inside) at=at+t*1.6f; g->position=at; f->position=p+t*1.5f+Vec3{0,2.6f,0}; f->intensity=power*.16f*std::min(1.f,(kReach-best)/6.f); }
   void scenery(){  // per-material touches the model file cannot carry: leaves sway, flat ground casts no shadow, windows and lamp heads glow at night
     size_t n=0; renderer->forEachDrawable([&](const Drawable&){ n++; }); if(n==tuned) return; tuned=n; MaterialLibrary& M=renderer->materials();
     renderer->forEachDrawable([&](Drawable& d){ if(!M.alive(d.material)) return; const std::string& full=M.name(d.material); const size_t k=full.rfind(':'); if(k==std::string::npos) return; const std::string m=full.substr(k+1);
@@ -60,12 +63,14 @@ bool PlayHost::start(rhi::IRenderDevice& device,const HostDesc& d,std::string* e
   m.ed->resizeViewport(d.width,d.height);
   if(!m.ed->buildNexusPark(&e)){ if(error) *error="Nexus Park: "+e; return false; }
   { std::ifstream in(d.assetsRoot+"/models/park/park_layout.json",std::ios::binary); const std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>()); Json L; std::string pe; if(Json::parse(text,L,&pe)) for(const Json& r:L["rooms"].items()) m.rooms.push_back({r.at(0).asFloat(),r.at(1).asFloat(),r.at(2).asFloat(),r.at(3).asFloat(),r.at(4).asFloat()});
-    for(ObjectId id:m.world->allIds()){ const Object* o=m.world->find(id); if(o&&o->name=="Luz de local") m.shopLight=id; } }
+    for(ObjectId id:m.world->allIds()){ const Object* o=m.world->find(id); if(o&&o->light&&o->name=="Luz de local"){ LightDesc l=o->light->desc; m.world->find(id)->visible=false; m.world->touch(); l.enabled=false; m.power=l.intensity; m.glow=m.renderer->addLight(l); l.range=6.f; m.fill=m.renderer->addLight(l); } }
+    m.world->incrementalSync=true; }
   m.ed->update(); m.assets->waitIdle(std::chrono::milliseconds(20000)); m.ed->update();
   if(!m.ed->play(&e)||!m.ed->playerActive()){ if(error) *error="play: "+e; return false; }
   return true; }
 void PlayHost::resize(uint32_t w,uint32_t h){ if(i_->ed&&w&&h) i_->ed->resizeViewport(w,h); }
-void PlayHost::frame(float dt){ Impl& m=*i_; if(!m.ed) return; if(dt>0.f) m.fps=m.fps>0.f?m.fps*.95f+.05f/dt:1.f/dt; m.ed->setGpuMs(m.device->lastGpuFrameMs()); m.lamps(); m.scenery(); m.shops(); m.last=m.ed->frame(std::min(dt,.1f)); }
+void PlayHost::frame(float dt){ Impl& m=*i_; if(!m.ed) return; const uint64_t t0=cpuClockNs(); if(dt>0.f) m.fps=m.fps>0.f?m.fps*.95f+.05f/dt:1.f/dt; m.ed->setGpuMs(m.device->lastGpuFrameMs()); { NX_ZONE("host.scenery"); m.lamps(); m.scenery(); } { NX_ZONE("host.shops"); m.shops(); } m.ed->simulate(std::min(dt,.1f));
+  const uint64_t t1=cpuClockNs(); m.last=m.renderer->render(*m.scene,m.ed->viewCamera()); const uint64_t t2=cpuClockNs(); const float a=(float)((t1-t0)*1e-6), b=(float)((t2-t0)*1e-6); m.cpuSim=m.cpu>0.f?m.cpuSim*.9f+a*.1f:a; m.cpu=m.cpu>0.f?m.cpu*.9f+b*.1f:b; }
 void PlayHost::move(float x,float y){ if(i_->ed) i_->ed->playerMove(x,y); }
 void PlayHost::look(float dx,float dy){ if(i_->ed) i_->ed->playerLook(dx,dy); }
 void PlayHost::zoom(float f){ if(i_->ed) i_->ed->playerZoom(f); }
@@ -90,5 +95,5 @@ void PlayHost::renderAudio(float* s,int n){ if(i_->ed) i_->ed->audioSystem().mix
 std::string PlayHost::audioReport()const{ if(!i_->ed) return ""; const auto& c=i_->ed->parkAudio().count; const auto m=i_->ed->audioSystem().mixer().stats(); char b[256];
   std::snprintf(b,sizeof b,"steps %d water %d jumps %d landings %d splashes %d strokes %d birds %d gulls %d | voices %d peak %.2f limited %llu",c.steps,c.waterSteps,c.jumps,c.landings,c.splashes,c.strokes,c.birds,c.gulls,m.active,m.peak,(unsigned long long)m.limited); return b; }
 std::string PlayHost::stats()const{ const Impl& m=*i_; if(!m.renderer) return ""; char b[256];
-  std::snprintf(b,sizeof b,"%.0f fps | GPU %.1f ms | %ux%u | draws %u | %.0f MB",m.fps,m.device->lastGpuFrameMs(),m.last.renderWidth,m.last.renderHeight,m.last.drawCalls,m.device->allocatedBytes()/1048576.0); return b; }
+  std::snprintf(b,sizeof b,"%.0f fps | GPU %.1f ms | CPU %.1f ms\nsim %.1f + draw %.1f | %ux%u | draws %u | %.0f MB",m.fps,m.device->lastGpuFrameMs(),m.cpu,m.cpuSim,m.cpu-m.cpuSim,m.last.renderWidth,m.last.renderHeight,m.last.drawCalls,m.device->allocatedBytes()/1048576.0); return b; }
 }

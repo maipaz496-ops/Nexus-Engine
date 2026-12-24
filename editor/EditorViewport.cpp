@@ -1,4 +1,5 @@
 // Editor viewport: camera, picking, gesture handling, gizmo dragging and the overlay (grid, axes, selection bounds, icons, gizmos).
+#include "../engine/core/Profiler.h"
 #include "Editor.h"
 #include <algorithm>
 #include <cmath>
@@ -135,7 +136,7 @@ void Editor::buildOverlay(){
     gizmo_.draw(dd_,cam.position,cam.fovY,dragging_!=Handle::None?dragging_:hover_); }
 }
 void Editor::update(){
-  w_.assets().update(); w_.sync(); updateNature(viewCamera());
+  PhaseTimer pt; NX_PHASE(pt,"up.assets"); w_.assets().update(); NX_PHASE(pt,"up.world"); w_.sync(); NX_PHASE(pt,"up.nature"); updateNature(viewCamera()); NX_PHASE(pt,"up.overlay");
   sel_.erase(std::remove_if(sel_.begin(),sel_.end(),[&](ObjectId i){ return !w_.contains(i); }),sel_.end());
   buildOverlay(); }
 RenderStats Editor::frame(float dt){ runFrame(dt); update(); return w_.renderer().render(w_.scene(),viewCamera()); }

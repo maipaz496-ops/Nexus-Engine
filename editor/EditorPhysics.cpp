@@ -1,4 +1,5 @@
 // Editor physics (Stage 6): play / pause / step / stop on the real scene, physics authoring commands, collider gizmos and the "physics" panel.
+#include "../engine/core/Profiler.h"
 #include "Editor.h"
 #include "ParkAudio.h"
 #include "MaderoAmbient.h"
@@ -111,6 +112,7 @@ void Editor::stop(){ hudRun_=false; maderoFrame(0.f,false); royaleFrame(0.f,fals
   sel_.erase(std::remove_if(sel_.begin(),sel_.end(),[&](ObjectId i){ return !w_.contains(i); }),sel_.end()); logInfo("editor","stopped: scene restored"); w_.touch(); applyCapturedScripts(); }
 bool Editor::step(){ if(!playing_||!paused_) return false; sim_->stepOnce(); if(scripts_&&scripts_->running()) scripts_->endFrame(); update(); return true; }
 void Editor::runFrame(float dt){
+  PhaseTimer pt; NX_PHASE(pt,"sim.game");
   natureTime_+=dt; updateGovernor(dt); autoBuildTick(dt);
   const bool run=playing_&&!paused_, sc=run&&scripts_&&scripts_->running(); if(sc) scripts_->update(dt);
   if(playing_&&!hudRun_){ hudRun_=true; const std::string f=hud_.faction; hud_=HudStats(); hud_.faction=f; hud_.drawn=false; kagT_=0.f; combatStart(); /* investigators start with the Quinque in the briefcase */ } else if(!playing_) hudRun_=false;   // every Play starts a fresh character
@@ -123,13 +125,13 @@ void Editor::runFrame(float dt){
     playWait_+=dt; addPlayColliders(); if(sim_) sim_->syncNow();
     if(rig_) rig_->setHold(playPending_>0&&playWait_<8.f); }
   else if(rig_&&rig_->held()) rig_->setHold(false);
-  advanceAnimation(dt); if(run) sim_->update(dt);
-  if(run&&rig_) rig_->update(dt);
-  if(run) parkAudio().tick(dt);
-  if(run) waterInteract(dt);
+  NX_PHASE(pt,"sim.animation"); advanceAnimation(dt); NX_PHASE(pt,"sim.physics"); if(run) sim_->update(dt);
+  NX_PHASE(pt,"sim.player"); if(run&&rig_) rig_->update(dt);
+  NX_PHASE(pt,"sim.audio"); if(run) parkAudio().tick(dt);
+  NX_PHASE(pt,"sim.water"); if(run) waterInteract(dt);
   if(run&&sway_){ const auto& vs=vegetationSystem().settings; sway_->update(dt,vs.windDirection,vs.windStrength); }
-  if(run&&audio_) audio_->update(dt);
-  if(particles_&&particles_->running()&&(run||(!playing_&&particlePreview_))){ Camera pc=viewCamera(); particles_->update(dt,&pc,(float)vw_/(float)vh_,true); }
+  NX_PHASE(pt,"sim.audio"); if(run&&audio_) audio_->update(dt);
+  NX_PHASE(pt,"sim.particles"); if(particles_&&particles_->running()&&(run||(!playing_&&particlePreview_))){ Camera pc=viewCamera(); particles_->update(dt,&pc,(float)vw_/(float)vh_,true); }
   if(sc){ scripts_->endFrame(); input.beginFrame(); } }
 ParkAudio& Editor::parkAudio(){ if(!parkAudio_) parkAudio_=std::make_shared<ParkAudio>(*this); return *parkAudio_; }
 void Editor::simulate(float dt){ runFrame(dt); update(); }

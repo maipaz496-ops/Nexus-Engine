@@ -7,8 +7,19 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#if defined(__linux__)
+#include <time.h>
+#endif
 #include "Json.h"
 namespace nx {
+// CPU time of the calling thread where the platform has it (waiting for the GPU or the screen does not count); wall clock elsewhere.
+inline uint64_t cpuClockNs(){
+#if defined(__linux__)
+  timespec t; clock_gettime(CLOCK_THREAD_CPUTIME_ID,&t); return (uint64_t)t.tv_sec*1000000000ull+(uint64_t)t.tv_nsec;
+#else
+  return (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+#endif
+}
 struct ZoneSample { std::string name; double ms=0, maxMs=0, avgMs=0; uint64_t calls=0; };
 class Profiler {
 public:
@@ -16,6 +27,8 @@ public:
   static Profiler& instance();
   int zone(const char* name);                                   // registers (or finds) a zone; call once per site (static local) — takes a mutex
   void setEnabled(bool on){ enabled_.store(on,std::memory_order_relaxed); }
+  void setCpuClock(bool on){ cpu_.store(on,std::memory_order_relaxed); }       // zones measure CPU time of their thread instead of wall time
+  uint64_t now()const{ return cpu_.load(std::memory_order_relaxed)?cpuClockNs():(uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
   bool enabled()const{ return enabled_.load(std::memory_order_relaxed); }
   void add(int zone,uint64_t ns){ if(zone<0||zone>=kMaxZones) return; Slot& s=slots_[zone]; s.ns.fetch_add(ns,std::memory_order_relaxed); s.calls.fetch_add(1,std::memory_order_relaxed);
     uint64_t m=s.maxNs.load(std::memory_order_relaxed); while(ns>m&&!s.maxNs.compare_exchange_weak(m,ns,std::memory_order_relaxed)){} }
@@ -25,27 +38,27 @@ public:
   void reset();                                                 // zero all accumulators (keeps zone names)
 private:
   struct Slot { std::atomic<uint64_t> ns{0}, calls{0}, maxNs{0}; };
-  Slot slots_[kMaxZones]; std::atomic<bool> enabled_{false};
+  Slot slots_[kMaxZones]; std::atomic<bool> enabled_{false}, cpu_{false};
   mutable std::mutex mu_; std::vector<std::string> names_; std::vector<ZoneSample> last_;
 };
 class ScopedZone {
 public:
-  explicit ScopedZone(int zone):zone_(zone),on_(Profiler::instance().enabled()){ if(on_) t0_=std::chrono::steady_clock::now(); }
-  ~ScopedZone(){ if(on_) Profiler::instance().add(zone_,(uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-t0_).count()); }
+  explicit ScopedZone(int zone):zone_(zone),on_(Profiler::instance().enabled()){ if(on_) t0_=Profiler::instance().now(); }
+  ~ScopedZone(){ if(on_) Profiler::instance().add(zone_,Profiler::instance().now()-t0_); }
   ScopedZone(const ScopedZone&)=delete; ScopedZone& operator=(const ScopedZone&)=delete;
 private:
-  int zone_; bool on_; std::chrono::steady_clock::time_point t0_;
+  int zone_; bool on_; uint64_t t0_=0;
 };
 // Sequential phases of one function: begin("a") ... begin("b") ... (end or destructor). Zone ids are cached by the caller through NX_PHASE.
 class PhaseTimer {
 public:
   PhaseTimer():on_(Profiler::instance().enabled()){}
   ~PhaseTimer(){ end(); }
-  void begin(int zone){ if(!on_) return; end(); zone_=zone; t0_=std::chrono::steady_clock::now(); }
-  void end(){ if(on_&&zone_>=0){ Profiler::instance().add(zone_,(uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now()-t0_).count()); zone_=-1; } }
+  void begin(int zone){ if(!on_) return; end(); zone_=zone; t0_=Profiler::instance().now(); }
+  void end(){ if(on_&&zone_>=0){ Profiler::instance().add(zone_,Profiler::instance().now()-t0_); zone_=-1; } }
   PhaseTimer(const PhaseTimer&)=delete; PhaseTimer& operator=(const PhaseTimer&)=delete;
 private:
-  bool on_; int zone_=-1; std::chrono::steady_clock::time_point t0_;
+  bool on_; int zone_=-1; uint64_t t0_=0;
 };
 #define NX_PHASE(timer,name) do{ static const int nx_phase_id=::nx::Profiler::instance().zone(name); (timer).begin(nx_phase_id); }while(0)
 #define NX_CAT2(a,b) a##b

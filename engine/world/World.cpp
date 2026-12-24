@@ -1,5 +1,6 @@
 #include "World.h"
 #include "../core/Log.h"
+#include <utility>
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -324,8 +325,13 @@ Transform World::local(ObjectId id)const{ const Object* o=find(id); if(!o) retur
 bool World::setLocal(ObjectId id,const Transform& t){
   Object* o=find(id); if(!o) return false;
   for(float v:{t.position.x,t.position.y,t.position.z,t.scale.x,t.scale.y,t.scale.z,t.rotation.x,t.rotation.y,t.rotation.z,t.rotation.w}) if(!std::isfinite(v)) return false;
-  Node& n=scene_.get(o->entity); n.position=t.position; n.rotation=t.rotation.normalized(); n.scale=t.scale; revision_++; return true; }
-Mat4 World::worldMatrix(ObjectId id){ const Object* o=find(id); if(!o) return Mat4{}; refreshTransforms(); return scene_.get(o->entity).world; }
+  Node& n=scene_.get(o->entity); n.position=t.position; n.rotation=t.rotation.normalized(); n.scale=t.scale; revision_++; if(moved_.size()>=kMovedLog) moved_.erase(moved_.begin(),moved_.begin()+kMovedLog/2); moved_.push_back(id); poseBumps_++; return true; }
+bool World::movedSince(uint64_t cursor,std::vector<ObjectId>& out)const{
+  const uint64_t n=poseBumps_-cursor; if(cursor>poseBumps_||n>moved_.size()) return false;
+  for(size_t i=moved_.size()-(size_t)n;i<moved_.size();i++) if(contains(moved_[i])&&std::find(out.begin(),out.end(),moved_[i])==out.end()) out.push_back(moved_[i]);
+  for(size_t i=0;i<out.size();i++) for(ObjectId c:objects_.at(out[i]).children) if(std::find(out.begin(),out.end(),c)==out.end()){ out.push_back(c); if(out.size()>64) return false; }
+  return true; }
+Mat4 World::worldMatrix(ObjectId id){ const Object* o=find(id); if(!o) return Mat4{}; refreshTransforms(); return std::as_const(scene_).get(o->entity).world; }
 Mat4 World::worldMatrixCached(ObjectId id)const{ const Object* o=find(id); if(!o) return Mat4{}; return scene_.get(o->entity).world; }
 Transform World::worldTransformCached(ObjectId id)const{ Transform t; Mat4 m=worldMatrixCached(id); decomposeTRS(m,t.position,t.rotation,t.scale); return t; }
 Transform World::worldTransform(ObjectId id){ Transform t; Mat4 m=worldMatrix(id); decomposeTRS(m,t.position,t.rotation,t.scale); return t; }
@@ -517,13 +523,13 @@ void World::syncObject(Object& o,RT& rt){
     renderer_.releaseLodOverride(rt.lodOv); rt.lodOv=0xFFFFFFFFu; rt.lodKey=0; rt.lodSphere=false; }
   // ---- light ----
   if(o.light){
-    Mat4 W=scene_.get(o.entity).world; Vec3 p=W.transformPoint({0,0,0}); Vec3 dir=normalize(W.transformPoint({0,0,-1})-p);
+    Mat4 W=std::as_const(scene_).get(o.entity).world; Vec3 p=W.transformPoint({0,0,0}); Vec3 dir=normalize(W.transformPoint({0,0,-1})-p);
     LightDesc d=o.light->desc; d.position=p; d.direction=dir; d.enabled=d.enabled&&eff;
     if(!rt.lightH.valid()) rt.lightH=renderer_.addLight(d); else if(LightDesc* l=renderer_.light(rt.lightH)) *l=d;
   } else if(rt.lightH.valid()){ renderer_.removeLight(rt.lightH); rt.lightH={}; }
   // ---- reflection probe (re-captured only when it changed) ----
   if(o.probe){
-    Vec3 p=scene_.get(o.entity).world.transformPoint({0,0,0});
+    Vec3 p=std::as_const(scene_).get(o.entity).world.transformPoint({0,0,0});
     bool same=rt.probeH.valid()&&rt.probeApplied==*o.probe&&rt.probePos.x==p.x&&rt.probePos.y==p.y&&rt.probePos.z==p.z;
     if(!same){ if(rt.probeH.valid()) renderer_.removeReflectionProbe(rt.probeH);
       ReflectionProbeDesc d; d.position=p; d.boxMin=p-o.probe->extents; d.boxMax=p+o.probe->extents; d.intensity=o.probe->intensity; d.parallax=o.probe->parallax;
@@ -532,7 +538,10 @@ void World::syncObject(Object& o,RT& rt){
 }
 void World::sync(){
   scene_.updateTransforms();
-  for(ObjectId id:allIds()) syncObject(objects_.at(id),rt_[id]);
+  std::vector<ObjectId> moved; const bool quick=incrementalSync&&!syncPending_&&syncedStruct_==structuralRevision()&&movedSince(syncedPose_,moved);
+  if(quick) for(ObjectId id:moved) syncObject(objects_.at(id),rt_[id]);
+  else { syncPending_=false; for(ObjectId id:allIds()){ RT& rt=rt_[id]; syncObject(objects_.at(id),rt); if(rt.modelH.valid()&&!rt.inst.valid()&&!rt.failLogged) syncPending_=true; } }   // models still loading: look again next frame
+  syncedStruct_=structuralRevision(); syncedPose_=poseBumps_;
   applySettings();
 }
 // ================================================================================================ material assets

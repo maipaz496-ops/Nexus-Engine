@@ -115,7 +115,8 @@ private:
   struct HingeSpec { int id=0; ObjectId a=0,b=0; Vec3 anchorA{}, axisA{0,1,0}; bool limit=false; float lo=0,hi=0,fric=0; JointHandle jh; BodyHandle frame; bool alive=true; };   // anchorA/axisA: world space when a==0, else local to a
   bool buildEntry(ObjectId id,const Object& o,const Transform& wt,const Vec3* carryLin,const Vec3* carryAng);
   void destroyEntry(ObjectId id);
-  void rescan();
+  void rescan(); void reconcile(ObjectId id); void catchUp();   // catchUp: nothing / moved objects only / everything, whatever the World changes since the last look need
+  void markSynced(){ knownRev_=world_.revision(); knownStruct_=world_.structuralRevision(); knownPose_=world_.poseRevision(); }
   void applySettings();
   void runStep(int k,int n);
   void writeBack(float alpha);
@@ -128,7 +129,7 @@ private:
   const Entry* entry(ObjectId id)const{ auto it=entries_.find(id); return it==entries_.end()?nullptr:&it->second; }
   std::string nameOf(ObjectId id)const;
 
-  World& world_; PhysicsWorld pw_; bool running_=false; float acc_=0; uint64_t knownRev_=0, steps_=0; uint32_t epoch_=0;
+  World& world_; PhysicsWorld pw_; bool running_=false; float acc_=0; uint64_t knownRev_=0, knownStruct_=0, knownPose_=0, steps_=0; uint32_t epoch_=0;
   std::unordered_map<ObjectId,Entry> entries_; std::unordered_map<ObjectId,CharEntry> chars_; std::unordered_map<ObjectId,Handler> handlers_;
   std::unordered_map<std::string,std::shared_ptr<const TriMesh>> meshCache_;
   std::vector<std::function<void()>> deferred_; std::vector<std::pair<int,std::function<void(float)>>> preSteps_; int nextPre_=1;

@@ -99,7 +99,13 @@ final class Controls extends View {
         }
         if (showInfo && !info.isEmpty()) {
             paint.setTextAlign(Paint.Align.LEFT); paint.setTextSize(11 * dp); float y = 42 * dp;
-            for (String l : info.split("\n")) { paint.setColor(0x99000000); c.drawText(l, 17 * dp, y + dp, paint); paint.setColor(0xFFFFFFFF); c.drawText(l, 16 * dp, y, paint); y += 15 * dp; }
+            float room = getWidth() - 110 * dp;           // sin meterse debajo de los botones de la derecha
+            for (String l : info.split("\n")) while (!l.isEmpty()) {
+                int n = paint.breakText(l, true, room, null);
+                if (n < l.length()) { int s = l.lastIndexOf(' ', n); if (s > 0) n = s; }
+                String part = l.substring(0, Math.max(1, n)); l = l.substring(part.length()).trim();
+                paint.setColor(0x99000000); c.drawText(part, 17 * dp, y + dp, paint); paint.setColor(0xFFFFFFFF); c.drawText(part, 16 * dp, y, paint); y += 15 * dp;
+            }
         }
     }
 }

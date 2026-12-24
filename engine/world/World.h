@@ -220,6 +220,10 @@ public:
   Scene& scene(){ return scene_; } Renderer& renderer(){ return renderer_; } AssetManager& assets(){ return assets_; }
   uint64_t revision()const{ return revision_; }           // bumped by every structural/property change (cheap change detection for UI)
   void touch(){ revision_++; }
+  // Moves (setLocal) also bump revision(); these tell a plain move from any other change, so per-frame consumers can look at the moved objects only.
+  uint64_t structuralRevision()const{ return revision_-poseBumps_; } uint64_t poseRevision()const{ return poseBumps_; }
+  bool movedSince(uint64_t poseCursor,std::vector<ObjectId>& out)const;   // moved objects + their descendants (up to 64); false: too many / too old, do a full pass
+  bool incrementalSync=false;                              // sync() visits only moved objects while nothing else changed. For players: code that edits components directly must touch()
 
 private:
   struct RT {                                              // engine-side state, per object
@@ -246,6 +250,6 @@ private:
   std::map<std::string,MatEntry> mats_; MaterialHandle master_;
   GpuMesh prim_[3]; bool primMade_[3]={false,false,false};
   GpuMesh sphereLodMesh_[3]; uint32_t sphereLod_=0xFFFFFFFFu; uint32_t sphereLodGroup();   // Stage 10.2: generated chain of the Sphere primitive
-  std::string root_; ObjectId nextId_=1; uint64_t revision_=1;
+  std::string root_; ObjectId nextId_=1; uint64_t revision_=1; static constexpr size_t kMovedLog=512; std::vector<ObjectId> moved_; uint64_t poseBumps_=0, syncedStruct_=~0ull, syncedPose_=0; bool syncPending_=false;
 };
 }

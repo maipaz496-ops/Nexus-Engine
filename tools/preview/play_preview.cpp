@@ -7,13 +7,15 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <map>
+#include "core/Profiler.h"
 #include <sstream>
 int main(int argc,char** argv){
   if(argc<5){ std::printf("usage: play_preview manifest assets workdir outprefix [WxH] [low|medium]\n"); return 2; }
   nx::play::HostDesc d; d.width=360; d.height=800; if(argc>5) std::sscanf(argv[5],"%ux%u",&d.width,&d.height); if(argc>6&&std::string(argv[6])=="medium") d.quality=nx::play::Quality::Medium;
   d.fixedResolution=!std::getenv("NX_DYNRES");                       // the software device is slow: show what a real GPU would
   nx::rhi::VulkanDeviceDesc vd; const bool window=std::getenv("NX_WINDOW")!=nullptr;   // NX_WINDOW=1: real swapchain on VK_EXT_headless_surface (no screenshots), to exercise presentation
-  if(window){ vd.instanceExtensions={"VK_KHR_surface","VK_EXT_headless_surface"}; vd.surface=[](VkInstance i)->VkSurfaceKHR{ auto fn=(PFN_vkCreateHeadlessSurfaceEXT)vkGetInstanceProcAddr(i,"vkCreateHeadlessSurfaceEXT"); VkHeadlessSurfaceCreateInfoEXT ci{VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT}; VkSurfaceKHR s=VK_NULL_HANDLE; return fn&&fn(i,&ci,nullptr,&s)==VK_SUCCESS?s:VK_NULL_HANDLE; }; } vd.width=d.width; vd.height=d.height; vd.shaderManifest=argv[1]; vd.enableValidation=true; std::string e; auto dev=nx::rhi::createVulkanDevice(vd,&e);
+  if(window){ vd.instanceExtensions={"VK_KHR_surface","VK_EXT_headless_surface"}; vd.surface=[](VkInstance i)->VkSurfaceKHR{ auto fn=(PFN_vkCreateHeadlessSurfaceEXT)vkGetInstanceProcAddr(i,"vkCreateHeadlessSurfaceEXT"); VkHeadlessSurfaceCreateInfoEXT ci{VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT}; VkSurfaceKHR s=VK_NULL_HANDLE; return fn&&fn(i,&ci,nullptr,&s)==VK_SUCCESS?s:VK_NULL_HANDLE; }; } vd.width=d.width; vd.height=d.height; vd.shaderManifest=argv[1]; vd.enableValidation=!std::getenv("NX_NOVALID"); std::string e; auto dev=nx::rhi::createVulkanDevice(vd,&e);
   if(!dev){ std::printf("device: %s\n",e.c_str()); return 1; } d.assetsRoot=argv[2]; d.projectDir=argv[3];
   int rc=0; { nx::play::PlayHost host; if(!host.start(*dev,d,&e)){ std::printf("start: %s\n",e.c_str()); return 1; }
     std::vector<float> pcm; std::string line; while(std::getline(std::cin,line)){ std::istringstream in(line); std::string c; in>>c; float x=0,y=0,z=0; int n=0;
@@ -22,6 +24,9 @@ int main(int argc,char** argv){
       else if(c=="move"){ in>>x>>y; host.move(x,y); } else if(c=="look"){ in>>x>>y; host.look(x,y); } else if(c=="jump") host.jump(); else if(c=="camera") host.cycleCamera(); else if(c=="zoom"){ in>>x; host.zoom(x); }
       else if(c=="hour"){ in>>x; host.setTimeOfDay(x); } else if(c=="tp"){ in>>x>>y>>z; host.teleport(x,y,z); }
       else if(c=="gfx"){ nx::play::GraphicsOptions o; int q=1,sh=1; in>>q>>sh>>o.sharpness; o.detail=(nx::play::Detail)q; o.shadows=sh!=0; host.setGraphics(o); }
+      else if(c=="prof"){   // prof N: runs N frames and prints main-thread CPU ms per frame and zone
+        in>>n; auto& P=nx::Profiler::instance(); P.setCpuClock(true); P.setEnabled(true); P.reset(); std::map<std::string,double> sum; double all=0; for(int k=0;k<n;k++){ const uint64_t t=nx::cpuClockNs(); host.frame(1.f/30.f); all+=(double)(nx::cpuClockNs()-t)*1e-6; P.endFrame(); for(auto& z:P.lastFrame()) sum[z.name]+=z.ms; }
+        std::printf("CPU/frame %.2f ms:",all/n); for(auto& z:sum) if(z.second/n>.01) std::printf(" %s %.2f",z.first.c_str(),z.second/n); std::printf("\n"); P.setEnabled(false); }
       else if(c=="passes"){ for(auto& t:dev->passTimes()) std::printf("%s %.1f | ",t.name.c_str(),t.ms); std::printf("%s\n",host.stats().c_str()); }
       else if(c=="background"){ dev->releaseSurface(); for(int k=0;k<3;k++) host.frame(1.f/30.f); if(!dev->restoreSurface(d.width,d.height)){ std::printf("restoreSurface failed\n"); rc=1; } }
       else if(c=="shot"&&window) std::printf("%s\n",host.stats().c_str());

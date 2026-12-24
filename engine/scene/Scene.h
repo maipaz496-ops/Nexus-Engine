@@ -9,6 +9,7 @@ struct Node {
   std::string name; Entity parent; std::vector<Entity> children;
   Vec3 position{}; Quat rotation{}; Vec3 scale{1,1,1};
   Mat4 world{}; uint32_t gen=0; bool alive=false;
+  bool edited=false;   // queued for the next updateTransforms()
   uint32_t ver=0;      // Stage 10.2: bumped whenever updateTransforms() changes `world` (bounds caches / BVH refit key on it)
 };
 // Transform hierarchy with generational handles and free-list slot reuse.
@@ -17,14 +18,15 @@ public:
   Entity create(const std::string& name, Entity parent={});
   void destroy(Entity e);                      // destroys the whole subtree
   bool alive(Entity e)const;
-  Node& get(Entity e);                         // throws on stale/invalid handle
+  Node& get(Entity e);                         // throws on stale/invalid handle. Marks the node as edited: write through it right away, do not keep the reference past updateTransforms(); read through the const overload
   const Node& get(Entity e)const;
   void setParent(Entity e, Entity newParent);  // throws on cycles
-  void updateTransforms();                     // recompute world matrices, parents first
+  void updateTransforms();                     // recompute the world matrices of edited nodes and everything below them, parents first (free when nothing was edited)
   size_t aliveCount()const{return alive_;}
 private:
   void updateRec(uint32_t idx,const Mat4& parentWorld);
   void detach(Entity e);
-  std::vector<Node> nodes_; std::vector<uint32_t> free_; size_t alive_=0;
+  void queue(uint32_t idx){ Node& n=nodes_[idx]; if(!n.edited){ n.edited=true; edited_.push_back(idx); } }
+  std::vector<Node> nodes_; std::vector<uint32_t> free_, edited_; size_t alive_=0;
 };
 }
