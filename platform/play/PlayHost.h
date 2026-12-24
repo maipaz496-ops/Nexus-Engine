@@ -8,6 +8,9 @@
 #include <string>
 namespace nx::play {
 enum class Quality:uint8_t { Low, Medium };
+// In-game graphics options. Smooth: fewer pixels; Balanced: resolution follows the GPU; Sharp: always native; Full: complete shading (reflections, bloom), slow on small GPUs.
+enum class Detail:uint8_t { Smooth, Balanced, Sharp, Full };
+struct GraphicsOptions { Detail detail=Detail::Balanced; bool shadows=true; float sharpness=.7f; };
 struct HostDesc { std::string assetsRoot, projectDir; uint32_t width=720,height=1600; uint64_t deviceMemory=0; Quality quality=Quality::Low; bool backgroundLoading=true, fixedResolution=false; };
 class PlayHost {
 public:
@@ -16,7 +19,8 @@ public:
   void resize(uint32_t width,uint32_t height);
   void frame(float dt);
   void move(float x,float y); void look(float dx,float dy); void zoom(float factor); void jump(); void cycleCamera();
-  void setTimeOfDay(float hours); void teleport(float x,float y,float z);            // used by the preview tool
+  void setGraphics(const GraphicsOptions& o);      // any time between frames; keeps sky, fog, water and memory state
+  void setTimeOfDay(float hours); float timeOfDay()const; void teleport(float x,float y,float z);   // teleport: preview tool
   bool swimming()const; float feetY()const; float feetX()const; float feetZ()const;
   bool attachAudio(std::unique_ptr<audio::IAudioBackend> b); void setVolume(float v);
   void renderAudio(float* stereo,int frames);      // manual pump for the preview tool (no backend attached)

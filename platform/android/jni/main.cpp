@@ -20,19 +20,19 @@ struct Engine {
   // window hand-over: `want` is what the UI thread has, `have` what the engine thread is drawing to
   ANativeWindow* want=nullptr; ANativeWindow* have=nullptr; uint32_t w=0,h=0; bool sizeChanged=false;
   std::string assets,data; uint64_t memory=0; std::string status="cargando", gpu;
-  float mx=0,my=0,lookX=0,lookY=0,zoom=1; bool jump=false,camera=false,night=false,sound=true;
+  float mx=0,my=0,lookX=0,lookY=0,zoom=1; bool jump=false,camera=false; float hour=-1, clock=0, volume=.8f, sharp=.7f; int detail=1; bool shadows=true, gfx=false;
 } g;
 void setStatus(const std::string& s){ std::lock_guard<std::mutex> l(g.mu); g.status=s; }
 void run(){
-  std::unique_ptr<nx::rhi::IVulkanDevice> dev; std::unique_ptr<nx::play::PlayHost> host; nx::audio::AndroidAudio* audio=nullptr; bool sound=true; std::string err; auto last=std::chrono::steady_clock::now(); bool isNight=false, dead=false; int frames=0; uint32_t w=0,h=0;
+  std::unique_ptr<nx::rhi::IVulkanDevice> dev; std::unique_ptr<nx::play::PlayHost> host; nx::audio::AndroidAudio* audio=nullptr; float volume=-1; std::string err; auto last=std::chrono::steady_clock::now(); bool dead=false; int frames=0; uint32_t w=0,h=0;
   for(;;){
-    ANativeWindow* win; bool resized; float mx,my,lx,ly,zoom; bool jump,cam,night;
+    ANativeWindow* win; bool resized; float mx,my,lx,ly,zoom,hour; bool jump,cam,gfx; nx::play::GraphicsOptions opt;
     { std::unique_lock<std::mutex> l(g.mu);
       if(g.have!=g.want){                                              // let go of the old window before the UI thread returns from surfaceDestroyed
         if(dev) dev->releaseSurface(); if(g.have) ANativeWindow_release(g.have); g.have=g.want; g.cv.notify_all(); }
       if(audio) audio->setPaused(!g.want||g.paused);   // silent in the background
-      g.cv.wait(l,[&]{ return g.have!=g.want||(g.want&&!g.paused&&!dead); }); if(g.have!=g.want) continue; if(audio) audio->setPaused(false); if(sound!=g.sound){ sound=g.sound; if(host) host->setVolume(sound?1.f:0.f); }
-      win=g.have; resized=g.sizeChanged; g.sizeChanged=false; w=g.w; h=g.h; mx=g.mx; my=g.my; lx=g.lookX; ly=g.lookY; zoom=g.zoom; jump=g.jump; cam=g.camera; night=g.night; g.lookX=g.lookY=0; g.zoom=1; g.jump=g.camera=g.night=false; }
+      g.cv.wait(l,[&]{ return g.have!=g.want||(g.want&&!g.paused&&!dead); }); if(g.have!=g.want) continue; if(audio) audio->setPaused(false); if(audio&&volume!=g.volume){ volume=g.volume; host->setVolume(volume*1.25f); }
+      win=g.have; resized=g.sizeChanged; g.sizeChanged=false; w=g.w; h=g.h; mx=g.mx; my=g.my; lx=g.lookX; ly=g.lookY; zoom=g.zoom; jump=g.jump; cam=g.camera; hour=g.hour; gfx=g.gfx&&host; opt.detail=(nx::play::Detail)g.detail; opt.shadows=g.shadows; opt.sharpness=g.sharp; if(host){ g.gfx=false; g.hour=-1; } g.lookX=g.lookY=0; g.zoom=1; g.jump=g.camera=false; }
     if(!dev){
       nx::rhi::VulkanDeviceDesc d; d.width=w; d.height=h; d.framesInFlight=2; d.instanceExtensions={VK_KHR_SURFACE_EXTENSION_NAME,VK_KHR_ANDROID_SURFACE_EXTENSION_NAME}; d.shaderManifest=g.assets+"/shaders/manifest.json";
       d.surface=[](VkInstance vi)->VkSurfaceKHR{ VkAndroidSurfaceCreateInfoKHR ci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR}; ci.window=g.have; VkSurfaceKHR s=VK_NULL_HANDLE; return g.have&&vkCreateAndroidSurfaceKHR(vi,&ci,nullptr,&s)==VK_SUCCESS?s:VK_NULL_HANDLE; };
@@ -47,10 +47,10 @@ void run(){
     if(dev->headless()) continue;
     if(!dev->restoreSurface(w,h)){ std::this_thread::sleep_for(std::chrono::milliseconds(50)); continue; }
     if(resized) host->resize(w,h);
-    host->move(mx,my); if(lx!=0||ly!=0) host->look(lx,ly); if(zoom!=1) host->zoom(zoom); if(jump) host->jump(); if(cam) host->cycleCamera(); if(night){ isNight=!isNight; host->setTimeOfDay(isNight?21.5f:10.f); }
+    host->move(mx,my); if(lx!=0||ly!=0) host->look(lx,ly); if(zoom!=1) host->zoom(zoom); if(jump) host->jump(); if(cam) host->cycleCamera(); if(hour>=0) host->setTimeOfDay(hour); if(gfx) host->setGraphics(opt);
     const auto now=std::chrono::steady_clock::now(); const float dt=std::chrono::duration<float>(now-last).count(); last=now;
     host->frame(dt>0.f?dt:.016f); (void)win;
-    if(frames++%20==0){ std::string s="ok\n"+dev->deviceName()+"\n"+host->stats(); { s+="\n"; for(const auto& t:dev->passTimes()){ char b[48]; std::snprintf(b,sizeof b,"%s %.1f  ",t.name.c_str(),t.ms); s+=b; } } const auto di=dev->diagnostics(); if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; setStatus(s); }
+    if(frames++%20==0){ std::string s="ok\n"+dev->deviceName()+"\n"+host->stats(); { s+="\n"; for(const auto& t:dev->passTimes()){ char b[48]; std::snprintf(b,sizeof b,"%s %.1f  ",t.name.c_str(),t.ms); s+=b; } } const auto di=dev->diagnostics(); if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; setStatus(s); std::lock_guard<std::mutex> l(g.mu); g.clock=host->timeOfDay(); }
   }
 }
 }
@@ -70,6 +70,8 @@ JNI(void,look)(JNIEnv*,jclass,jfloat x,jfloat y){ std::lock_guard<std::mutex> l(
 JNI(void,zoom)(JNIEnv*,jclass,jfloat f){ std::lock_guard<std::mutex> l(g.mu); g.zoom*=f; }
 JNI(void,jump)(JNIEnv*,jclass){ std::lock_guard<std::mutex> l(g.mu); g.jump=true; }
 JNI(void,camera)(JNIEnv*,jclass){ std::lock_guard<std::mutex> l(g.mu); g.camera=true; }
-JNI(void,night)(JNIEnv*,jclass){ std::lock_guard<std::mutex> l(g.mu); g.night=true; }
-JNI(void,sound)(JNIEnv*,jclass,jboolean on){ std::lock_guard<std::mutex> l(g.mu); g.sound=on; }
+JNI(void,setHour)(JNIEnv*,jclass,jfloat h){ std::lock_guard<std::mutex> l(g.mu); g.hour=h; }
+JNI(jfloat,hour)(JNIEnv*,jclass){ std::lock_guard<std::mutex> l(g.mu); return g.clock; }
+JNI(void,volume)(JNIEnv*,jclass,jfloat v){ std::lock_guard<std::mutex> l(g.mu); g.volume=v; }
+JNI(void,graphics)(JNIEnv*,jclass,jint detail,jboolean shadows,jfloat sharp){ std::lock_guard<std::mutex> l(g.mu); g.detail=detail<0?0:detail>3?3:detail; g.shadows=shadows; g.sharp=sharp; g.gfx=true; }
 JNI(jstring,status)(JNIEnv* e,jclass){ std::string s; { std::lock_guard<std::mutex> l(g.mu); s=g.status; } return e->NewStringUTF(s.c_str()); }

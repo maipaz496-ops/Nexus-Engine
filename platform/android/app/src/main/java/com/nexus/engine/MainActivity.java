@@ -25,6 +25,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final Handler ui = new Handler(Looper.getMainLooper());
     private TextView message;
     private Controls controls;
+    private SettingsPanel panel;
     private boolean started;
     private SurfaceHolder waiting;
     private int w, h;
@@ -40,6 +41,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         controls = new Controls(this);
         controls.setVisibility(View.INVISIBLE);
         root.addView(controls);
+        panel = new SettingsPanel(this, controls);
+        controls.onSettings = panel::toggle;
+        root.addView(panel, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         message = new TextView(this);
         message.setTextColor(Color.WHITE);
         message.setTextSize(17);
@@ -67,6 +71,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi);
             ui.post(() -> {
                 Native.start(new File(base, "nexus").getPath(), new File(getFilesDir(), "project").getPath(), mi.totalMem);
+                panel.apply();
                 started = true;
                 if (waiting != null) Native.surface(waiting.getSurface(), w, h);
             });
@@ -110,6 +115,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private void fail(String why) {
         controls.setVisibility(View.GONE);
+        panel.setVisibility(View.GONE);
         message.setVisibility(View.VISIBLE);
         message.setBackgroundColor(0xE0000000);
         message.setText("No se pudo abrir el juego\n\n" + why + "\n\n" + Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE + "\nMandame una captura de esta pantalla.");
@@ -123,6 +129,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override public void surfaceDestroyed(SurfaceHolder s) { waiting = null; if (started) Native.surface(null, 0, 0); }
     @Override protected void onPause() { super.onPause(); if (started) Native.paused(true); controls.reset(); }
     @Override protected void onResume() { super.onResume(); if (started) Native.paused(false); }
+
+    @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (panel.isOpen()) panel.toggle(); else super.onBackPressed(); }
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);

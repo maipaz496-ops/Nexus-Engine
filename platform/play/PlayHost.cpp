@@ -16,7 +16,7 @@ namespace nx::play {
 // Declaration order = reverse destruction order: editor, world, scene, assets, renderer, jobs. The device outlives the host.
 struct PlayHost::Impl {
   rhi::IRenderDevice* device=nullptr; std::unique_ptr<JobSystem> jobs; std::unique_ptr<Renderer> renderer; std::unique_ptr<AssetManager> assets;
-  std::unique_ptr<Scene> scene; std::unique_ptr<World> world; std::unique_ptr<editor::Editor> ed; RenderStats last; float fps=0.f; int lit=-1;
+  std::unique_ptr<Scene> scene; std::unique_ptr<World> world; std::unique_ptr<editor::Editor> ed; RenderStats last; float fps=0.f; int lit=-1; bool fixedRes=false;
   void lamps(){   // street lamps only at night: also saves the light cost during the day
     const bool on=ed->environmentSystem().daylight()<.35f; if(lit==(int)on) return; lit=on; for(ObjectId id:world->allIds()){ Object* o=world->find(id); if(o&&o->light&&o->name.rfind("Luz de calle",0)==0) o->visible=on; } world->touch(); }
 };
@@ -33,7 +33,7 @@ static RenderSettings phoneSettings(Quality q,bool fixedRes){
   s.renderScale=1.f; s.aaQuality=AaQuality::Low; s.sharpness=.7f; auto& d=s.dynamicResolution; d.enabled=!fixedRes; d.targetFrameMs=26.f;   /* leaves room for the final pass, which the timer does not see */ d.minScale=.7f; d.maxScale=1.f; d.step=.05f; d.settleFrames=20;
   return s; }
 bool PlayHost::start(rhi::IRenderDevice& device,const HostDesc& d,std::string* error){
-  Impl& m=*i_; m.device=&device; setModelTextureLimit(1024);
+  Impl& m=*i_; m.fixedRes=d.fixedResolution; m.device=&device; setModelTextureLimit(1024);
   m.renderer=std::make_unique<Renderer>(device); m.jobs=std::make_unique<JobSystem>(); m.renderer->setJobSystem(m.jobs.get());
   AssetManagerDesc ad; ad.backgroundThread=d.backgroundLoading; ad.autoLod.enabled=true; m.assets=std::make_unique<AssetManager>(*m.renderer,ad);
   m.renderer->settings=phoneSettings(d.quality,d.fixedResolution); if(d.deviceMemory) m.renderer->configureMemory(d.deviceMemory,d.deviceMemory/3); m.renderer->textures().setMaxDimension(1024);
@@ -54,6 +54,13 @@ void PlayHost::zoom(float f){ if(i_->ed) i_->ed->playerZoom(f); }
 void PlayHost::jump(){ if(i_->ed) i_->ed->playerJump(); }
 void PlayHost::cycleCamera(){ if(i_->ed&&i_->ed->rig()) i_->ed->rig()->cycleMode(); }
 void PlayHost::setTimeOfDay(float h){ if(!i_->ed) return; for(ObjectId id:i_->world->allIds()){ const Object* o=i_->world->find(id); if(o&&o->environment){ i_->world->setProperty(id,"Environment","timeOfDay",Json(h)); break; } } }
+float PlayHost::timeOfDay()const{ return i_->ed?(float)i_->ed->environmentSystem().timeOfDay():0.f; }
+void PlayHost::setGraphics(const GraphicsOptions& o){ Impl& m=*i_; if(!m.renderer) return;
+  const RenderSettings n=phoneSettings(o.detail==Detail::Full?Quality::Medium:Quality::Low,m.fixedRes); RenderSettings& s=m.renderer->settings;   // the rest (sky, fog, wind, water, memory) is driven by the running systems
+  s.quality=n.quality; s.lite=n.lite; s.depthPrepass=n.depthPrepass; s.maxLightsPerObject=n.maxLightsPerObject; s.antiAliasing=n.antiAliasing; s.aaQuality=n.aaQuality;
+  s.shadows=n.shadows; s.shadows.enabled=o.shadows; s.ssao=n.ssao; s.bloom=n.bloom; s.probes=n.probes; s.dynamicResolution=n.dynamicResolution; s.renderScale=n.renderScale;
+  s.sharpness=std::max(0.f,std::min(1.f,o.sharpness));
+  if(o.detail==Detail::Smooth){ s.renderScale=.7f; s.dynamicResolution.minScale=.8f; } else if(o.detail==Detail::Sharp) s.dynamicResolution.enabled=false; }
 void PlayHost::teleport(float x,float y,float z){ if(i_->ed&&i_->ed->rig()) i_->ed->rig()->teleport({x,y,z}); }
 bool PlayHost::swimming()const{ return i_->ed&&i_->ed->rig()&&i_->ed->rig()->swimming(); }
 float PlayHost::feetX()const{ return i_->ed&&i_->ed->rig()?i_->ed->rig()->feet().x:0.f; }

@@ -13,8 +13,10 @@ final class Native {
     static native void zoom(float f);
     static native void jump();
     static native void camera();
-    static native void night();
-    static native void sound(boolean on);
+    static native void setHour(float h);                   // 0..24
+    static native float hour();
+    static native void volume(float v);                    // 0..1
+    static native void graphics(int detail, boolean shadows, float sharpness);   // detail: 0 fluido, 1 medio, 2 nítido, 3 máximo
     static native String status();                         // "cargando" | "error: ..." | "ok\n<datos>"
     private Native() {}
 }
