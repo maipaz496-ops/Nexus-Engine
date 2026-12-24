@@ -523,6 +523,7 @@ private:
     anisotropy_=sup.samplerAnisotropy==VK_TRUE;
     VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,nullptr}; f2.features=features_; const float prio=1.f; VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}; qi.queueFamilyIndex=family_; qi.queueCount=1; qi.pQueuePriorities=&prio;
     std::vector<const char*> ext; if(desc_.surface) ext.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+    { uint32_t en=0; vkEnumerateDeviceExtensionProperties(phys_,nullptr,&en,nullptr); std::vector<VkExtensionProperties> ep(en); vkEnumerateDeviceExtensionProperties(phys_,nullptr,&en,ep.data()); for(auto& e:ep) if(!std::strcmp(e.extensionName,"VK_KHR_portability_subset")){ ext.push_back("VK_KHR_portability_subset"); break; } }   // MoltenVK (iPhone, Mac)
     VkDeviceCreateInfo di{VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,&f2}; di.queueCreateInfoCount=1; di.pQueueCreateInfos=&qi; di.enabledExtensionCount=(uint32_t)ext.size(); di.ppEnabledExtensionNames=ext.data();
     if(vkCreateDevice(phys_,&di,nullptr,&dev_)!=VK_SUCCESS){ if(err) *err="vkCreateDevice failed"; return false; } return true;
   }

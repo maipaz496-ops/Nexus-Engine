@@ -1,0 +1,13 @@
+run 20
+hour 11
+run 40
+shot plaza
+passes
+tp 1560 0.3 197
+look -350 0
+run 40
+shot dia
+hour 21.5
+run 40
+shot noche
+passes

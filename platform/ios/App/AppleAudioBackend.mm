@@ -27,12 +27,18 @@ public:
       return noErr; }];
     [engine_ attachNode:node_]; [engine_ connect:node_ to:engine_.mainMixerNode format:fmt];
     NSError* e2=nil; if(![engine_ startAndReturnError:&e2]){ NSLog(@"[nexus-audio] engine: %@",e2); engine_=nil; node_=nil; return false; }
+    AVAudioEngine* e=engine_; void(^again)(NSNotification*)=^(NSNotification*){ if(!e.isRunning){ NSError* x=nil; [[AVAudioSession sharedInstance] setActive:YES error:&x]; [e startAndReturnError:&x]; } };   // headphones in or out, a call, back from the background
+    NSMutableArray* names=[NSMutableArray arrayWithObject:AVAudioEngineConfigurationChangeNotification];
+#if TARGET_OS_IPHONE
+    [names addObjectsFromArray:@[AVAudioSessionInterruptionNotification,@"UIApplicationDidBecomeActiveNotification"]];
+#endif
+    seen_=[NSMutableArray array]; for(NSString* n in names) [seen_ addObject:[[NSNotificationCenter defaultCenter] addObserverForName:n object:nil queue:[NSOperationQueue mainQueue] usingBlock:again]];
     return true; }
-  void stop() override{ if(engine_){ [engine_ stop]; engine_=nil; node_=nil; } }
+  void stop() override{ for(id o in seen_) [[NSNotificationCenter defaultCenter] removeObserver:o]; seen_=nil; if(engine_){ [engine_ stop]; engine_=nil; node_=nil; } }
   int sampleRate()const override{ return rate_; }
   const char* name()const override{ return "AVAudioEngine"; }
 private:
-  AVAudioEngine* engine_=nil; AVAudioSourceNode* node_=nil; Callback cb_; int rate_=48000; std::vector<float> scratch_;
+  AVAudioEngine* engine_=nil; AVAudioSourceNode* node_=nil; NSMutableArray* seen_=nil; Callback cb_; int rate_=48000; std::vector<float> scratch_;
 };
 }
 std::unique_ptr<IAudioBackend> makeAppleAudioBackend(){ return std::make_unique<AppleAudioBackend>(); }

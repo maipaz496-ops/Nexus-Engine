@@ -1,6 +1,6 @@
 name: CI
 on:
-  push: { branches-ignore: ["android-*"] }   # those have their own workflow (android.yml) and need no Mac
+  push: { branches-ignore: ["android-*", "ios-*", "apk-build", "ipa-build"] }   # those have their own workflow (android.yml) and need no Mac
   pull_request:
   workflow_dispatch:
 jobs:

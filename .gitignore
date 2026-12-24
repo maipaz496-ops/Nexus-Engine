@@ -7,3 +7,4 @@ __pycache__/
 platform/android/**/build/
 platform/android/.gradle/
 platform/android/**/.cxx/
+platform/ios/MoltenVK/

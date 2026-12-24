@@ -1,0 +1,56 @@
+name: iOS Nexus Park
+# Unsigned IPA of the game for iPhone (platform/ios/Park). Signing happens on the phone, with the owner's Apple ID.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ios-*"]
+permissions:
+  contents: read
+jobs:
+  assets:   # shaders and models: the same files as inside the APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y glslang-tools spirv-tools spirv-cross
+      - run: tools/android/collect_assets.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: game-assets, path: platform/android/app/build/nexus-assets, retention-days: 3 }
+
+  ipa:
+    needs: assets
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: game-assets, path: platform/android/app/build/nexus-assets }
+      - run: tools/ios/fetch_moltenvk.sh
+      - run: tools/ios/install_xcodegen.sh
+      - name: Build unsigned IPA
+        env: { NEXUS_SCHEME: NexusPark, NEXUS_BUNDLE_ID: com.nexus.park, MARKETING_VERSION: "1.9", BUILD_NUMBER: "${{ github.run_number }}" }
+        run: tools/ios/build_unsigned_ipa.sh "$RUNNER_TEMP/ipa" > build.log 2>&1 || { grep -E "error|Undefined|symbol" build.log | sort -u | head -60; tail -30 build.log; exit 1; }
+      - run: tail -8 build.log; unzip -l "$RUNNER_TEMP/ipa/NexusPark.ipa" | grep -E "Payload/NexusPark.app/(Info.plist|NexusPark|nexus/models/park/ciudad2.glb|nexus/shaders/manifest.json)$"
+      - uses: actions/upload-artifact@v4
+        with: { name: NexusPark-ipa, path: "${{ runner.temp }}/ipa/NexusPark.ipa*", if-no-files-found: error }
+
+  picture:   # draws the game on a Mac through the same MoltenVK: do all shaders survive the translation, does it look right
+    needs: assets
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15-intel] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: game-assets, path: platform/android/app/build/nexus-assets }
+      - run: tools/ios/fetch_moltenvk.sh
+      - run: |
+          M=$PWD/platform/ios/MoltenVK
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNX_BUILD_TESTS=OFF -DNX_BUILD_VULKAN=ON -DVulkan_INCLUDE_DIR=$M/include -DVulkan_LIBRARY=$M/macos/libMoltenVK.dylib -DCMAKE_BUILD_RPATH=$M/macos
+          cmake --build build --parallel --target play_preview
+      - run: |
+          mkdir -p shots; A=$PWD/platform/android/app/build/nexus-assets/nexus
+          for q in low medium; do ./build/play_preview $A/shaders/manifest.json $A $RUNNER_TEMP/p$q shots/$q- 1128x504 $q < tools/preview/tour.txt 2>&1 | tee shots/$q.log | tail -40; done
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: "shots-${{ matrix.os }}", path: shots }
