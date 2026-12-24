@@ -91,15 +91,16 @@ for x in np.arange(.06, 1, .125):                                               
     d = np.hypot((gx[None] - x), (gy[:, None] - .22)); L += 210 * np.exp(-(d / .035) ** 2)[..., None]; a += 70 * np.exp(-(d / .02) ** 2)[..., None]; shape(x - .002, x + .002, 0, .2, (34, 34, 36), .6)
 fr = np.minimum(np.arange(S) % pw, pw - 1 - np.arange(S) % pw)[None] * np.ones((S, 1)); fr = np.minimum(fr, np.minimum(np.arange(S), S - 1 - np.arange(S))[:, None]); g = smooth(2, 4, fr)[..., None]
 save('lobby', a * g + np.array([30, 31, 34.]) * (1 - g)); save('lobby_e', cv2.resize(np.clip(L * g, 0, 255).astype(np.float32), (256, 256), interpolation=cv2.INTER_AREA))
-# interior floors (2.4 m): oak planks and terrazzo, already lit
-n = 512; img = np.zeros((n, n, 3), np.float32); r = np.random.default_rng(70); gr = noise(n, 6, 200, .6, 71, 22); w = n // 16
-for i in range(16):
-    o = r.integers(0, n)
-    for a in range(2): m = (np.arange(n) - o - a * n // 2) % n < n // 2; g = np.roll(gr[:, i * w:(i + 1) * w], r.integers(0, n), 0); c = np.array([176, 134, 92]) * r.normal(1, .07); t = c[None, None] * (1 + .07 * g)[..., None]; img[m, i * w:(i + 1) * w] = t[m]; img[(o + a * n // 2) % n, i * w:(i + 1) * w] *= .55
-    img[:, i * w] *= .55
-save('floor_wood', img * .92)
-base = tint((196, 192, 184), 1 + .02 * noise(n, 2, 10, 1, 72)); ch = noise(n, 26, 60, .2, 73); c2 = noise(n, 26, 60, .2, 74); base[ch > 1.5] = (150, 128, 108); base[ch < -1.7] = (92, 94, 96); base[c2 > 1.8] = (226, 222, 214); e = np.minimum(np.arange(n) % 256, 255 - np.arange(n) % 256); g = smooth(0, 2, np.minimum(e[None], e[:, None]))[..., None]
-save('floor_stone', cv2.GaussianBlur(base, (0, 0), .7) * (.72 + .28 * g) * .95)
+# interior floors (2.4 m): wide pale oak boards and large honed stone slabs (120 x 120 cm)
+n = 512; img = np.zeros((n, n, 3), np.float32); r = np.random.default_rng(70); gr = noise(n, 8, 200, .7, 71, 20); wv = noise(n, 1, 8, 1, 75, 5); w = n // 12
+for i in range(12):
+    x0 = i * n // 12; x1 = (i + 1) * n // 12; o = r.integers(0, n)
+    for a in range(2):
+        m = (np.arange(n) - o - a * n // 2) % n < n // 2; g = np.roll(gr[:, x0:x1], r.integers(0, n), 0) * .030 + np.roll(wv[:, x0:x1], r.integers(0, n), 0) * .035; c = np.array([190, 160, 124]) * r.normal(1, .035); img[m, x0:x1] = (c[None, None] * (1 + g)[..., None])[m]; img[(o + a * n // 2) % n, x0:x1] *= .72
+    img[:, x0] *= .72
+save('floor_wood', img)
+wv = noise(n, 1, 7, 1.3, 72); yv, xv = np.mgrid[0:n, 0:n] / n; v = np.abs(np.sin((xv + yv) * np.pi + noise(n, 1, 14, 2.2, 73) * .5)); base = tint((206, 201, 192), 1 + .022 * wv + .010 * noise(n, 40, 200, 0, 74)); m = smooth(.05, 0, v)[..., None] * .16; base = base * (1 - m) + np.array([150, 142, 132]) * m
+e = np.minimum(np.arange(n) % 256, 255 - np.arange(n) % 256); g = smooth(0, 1.6, np.minimum(e[None], e[:, None]))[..., None]; save('floor_stone', base * (.80 + .20 * g))
 
 # ---------------------------------------------------------------- bark (1 m, vertical plates)
 n = 512; b = noise(n, 5, 34, .5, 60, 3.4); f2 = noise(n, 40, 220, .3, 61, 2.4); rid = 1 - np.abs(np.clip(b, -1.6, 1.6)) / 1.6; h = smooth(.95, .45, rid) + .10 * f2; lich = smooth(1.0, 2.2, noise(n, 3, 24, .6, 62))

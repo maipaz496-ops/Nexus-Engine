@@ -76,7 +76,7 @@ void main() {
     mediump vec2 rip = vec2(cos(w1.x + w1.y * 0.6) * 0.6 + cos(w2.x * 1.3 - w2.y) * 0.35, cos(w1.y - w1.x * 0.5) * 0.6 + cos(w2.y * 1.1 + w2.x * 0.7) * 0.35);
     N = normalize(N + vec3(rip.x, 0.0, rip.y) * (0.03 + 0.06 * nearF)); rough = 0.12; metallic = 0.0; }
 #endif
-  if ((flags & kUnlit) != 0u) { outColor = vec4(base.rgb + emissive, 1.0); return; }
+  if ((flags & kUnlit) != 0u) { outColor = vec4(base.rgb + emissive, 1.0); if (vUV1.y > 0.0) outColor.rgb = nxInterior(base.rgb, vTangent.xyz, vUV1, rough, vWorldPos, toEye / dist, mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w); return; }   // furnished rooms carry their light
   bool glass = rough < 0.1;
 #ifndef NX_MASKED
   if ((flags & kRooms) != 0u) { vec2 tilt; vec3 T = normalize(vTangent.xyz), W = normalize(vNormal); emissive = nxRoom(tBase, smp, uv0, W, T, toEye / dist, em.w, mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w, materials[mi].baseColor.rgb, tilt); base.rgb = vec3(0.0); N = normalize(W + T * tilt.x + vec3(0.0, tilt.y, 0.0)); }

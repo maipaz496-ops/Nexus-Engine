@@ -2,6 +2,15 @@
 // The material's base texture is an atlas of 4 x 4 rooms painted in perspective (tools/park_interiors.py); uv: 8 panes and 4 storeys per unit, two panes per room.
 #ifndef NX_ROOMS_GLSL
 #define NX_ROOMS_GLSL
+// Walk-in ground floors: everything is unlit with its light computed at build time (tools/park_interiors.py). light.x = daylight through the glass, light.y = lamps; tint = TANGENT.
+// Floors (rough < 0.5, tint.x = height of the ceiling) also mirror the grid of ceiling lamps (4.5 x 3.6 m) and the bright windows, with no extra pass.
+vec3 nxInterior(vec3 albedo, vec3 tint, vec2 light, float rough, vec3 P, vec3 V, vec3 sky) {
+  light *= 2.0; vec3 lum = sky * light.x * 1.7 + vec3(1.0, 0.90, 0.77) * light.y;
+  if (rough >= 0.5) return albedo * tint * tint * lum;   // stored as square roots
+  vec3 R = vec3(-V.x, V.y, -V.z); float up = max(R.y, 0.02), t = tint.x / up, fr = 1.0 - up; fr *= fr; fr *= fr; vec2 h = P.xz + R.xz * t, g = vec2(4.5, 3.6), q = abs((fract(h / g + 0.5) - 0.5) * g);
+  float b = rough * (0.35 + 0.16 * t), lamp = (1.0 - smoothstep(1.5 - b, 1.5 + b, q.x)) * (1.0 - smoothstep(0.0, 0.05 + b, q.y)) * 0.10 / (0.05 + b) * clamp(1.5 - t * 0.06, 0.0, 1.0);
+  float k = (0.05 + 0.75 * fr) * (1.0 - 0.45 * rough); vec3 room = lum * 0.42 + vec3(1.0, 0.92, 0.80) * lamp * 2.6 + sky * light.x * smoothstep(0.42, 0.06, up) * 1.5;
+  return albedo * lum * (1.0 - k) + room * k; }
 float roomHash(vec2 p, float s) { p = fract(p * vec2(0.1031, 0.1130) + s * 0.071); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
 // N, T: wall normal and direction of +u; V: towards the eye; night 0..1; sky: daylight colour. tilt: tiny lean of each pane, so reflections break from pane to pane.
 vec3 nxRoom(texture2D atlas, sampler smp, vec2 uv, vec3 N, vec3 T, vec3 V, float night, vec3 sky, vec3 tint, out vec2 tilt) {
