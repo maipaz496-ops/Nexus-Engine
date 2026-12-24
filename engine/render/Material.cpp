@@ -201,6 +201,7 @@ bool MaterialLibrary::setTwoSided(MaterialHandle h,bool t){ Entry* e=get(h); if(
 bool MaterialLibrary::setSwitches(MaterialHandle h,uint32_t s){ Entry* e=get(h); if(!e) return false; e->switches=s&kAllMaterialSwitches; e->propOverride|=4; markDirty(h.index); return true; }
 BlendMode MaterialLibrary::blendMode(MaterialHandle h){ Entry* e=get(h); if(!e) return BlendMode::Opaque; resolve(h.index); return e->rBlend; }
 bool MaterialLibrary::twoSided(MaterialHandle h){ Entry* e=get(h); if(!e) return false; resolve(h.index); return e->rTwoSided; }
+uint32_t MaterialLibrary::switches(MaterialHandle h){ Entry* e=get(h); if(!e) return 0; resolve(h.index); return e->rSwitches; }
 const MaterialGPU& MaterialLibrary::gpuData(MaterialHandle h){
   static const MaterialGPU none{}; Entry* e=get(h); if(!e) return none; resolve(h.index); return e->gpu;
 }

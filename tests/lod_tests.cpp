@@ -121,4 +121,21 @@ static void testWorldLod(){
   CHECK(w.removeComponent(s,"LodGroup")); w.sync(); CHECK(lodOf(s)==0xFFFFFFFFu); st=r.render(sc,cam); CHECK(st.lodSwitches==0&&st.triangles==(uint32_t)MeshData::makeSphere(.5f,32,16).indices.size()/3);
 }
 
-int main(){ testOptimizer(); testSimplify(); testRendererLod(); testWorldLod(); std::printf(fails?"FAILED %d\n":"lod tests OK\n",fails); return fails?1:0; }
+// Skinned characters: the shadow passes draw one merged, simplified mesh, the camera still sees every part.
+static void testShadowProxy(){
+  std::printf("skinned shadow proxy\n");
+  MeshData a=MeshData::makeSphere(.5f,96,64), b=a; for(MeshData* m:{&a,&b}){ m->skin.resize(m->vertices.size()); for(SkinVertex& s:m->skin){ s.joints[0]=m==&b; s.weights[0]=1.f; } } for(Vertex& v:b.vertices) v.px+=.6f; b.computeBounds();
+  const size_t full=(a.indices.size()+b.indices.size())/3; const MeshData p=shadowProxy({&a,&b},.06f), q=shadowProxy({&a,&b},.15f);
+  CHECK(validMesh(p)&&validMesh(q)&&p.skin.size()==p.vertices.size()); CHECK(p.indices.size()/3<full/2&&q.indices.size()<p.indices.size()&&!q.indices.empty());
+  bool j0=false,j1=false,onSurface=true; for(size_t i=0;i<p.vertices.size();i++){ const bool k=p.skin[i].joints[0]==1; j0|=!k; j1|=k; const Vertex& v=p.vertices[i]; onSurface&=std::fabs(length(Vec3{v.px-(k?.6f:0.f),v.py,v.pz})-.5f)<1e-3f; } CHECK(j0&&j1&&onSurface);
+  CHECK(p.bounds.max.x>1.f&&p.bounds.min.x<-.4f); CHECK(shadowProxy({&a},0.f).indices.empty()&&shadowProxy({},.1f).indices.empty());
+  MockDevice dev; Scene sc; { Renderer r(dev); r.settings.shadows.enabled=true; const uint32_t slot=r.createSkin(2); CHECK(slot!=kNoSkin); Entity e=sc.create("h"); sc.get(e).position={0,0,-4}; sc.updateTransforms(); Camera cam; cam.position={0,0,0};
+    GpuMesh ga=r.uploadMesh(a), gb=r.uploadMesh(b); Drawable da; da.mesh=ga; da.entity=e; da.skin=slot; Drawable db=da; db.mesh=gb; r.add(da); r.add(db);
+    RenderStats s0=r.render(sc,cam); CHECK(s0.shadowTriangles>=full&&s0.shadowDrawCalls>0); const uint32_t id=r.createShadowProxy(p,q,1e9f); CHECK(id!=kNoSkin);
+    int k=0; r.forEachDrawable([&](Drawable& d){ d.shadowProxy=k++?kShadowMerged:id; }); RenderStats s1=r.render(sc,cam);
+    CHECK(s1.triangles==s0.triangles&&s1.drawn==s0.drawn); CHECK(s1.shadowDrawCalls*2==s0.shadowDrawCalls&&s1.shadowTriangles==s1.shadowDrawCalls*(p.indices.size()/3));
+    const uint32_t c=r.createShadowProxy(p,q,1e-6f); r.forEachDrawable([&](Drawable& d){ if(d.shadowProxy==id) d.shadowProxy=c; }); r.releaseShadowProxy(id); CHECK(r.render(sc,cam).shadowTriangles==s1.shadowDrawCalls*(q.indices.size()/3));
+    r.releaseShadowProxy(c); r.releaseShadowProxy(c); r.releaseShadowProxy(kShadowMerged); r.releaseMesh(ga); r.releaseMesh(gb); }
+}
+
+int main(){ testOptimizer(); testSimplify(); testRendererLod(); testWorldLod(); testShadowProxy(); std::printf(fails?"FAILED %d\n":"lod tests OK\n",fails); return fails?1:0; }

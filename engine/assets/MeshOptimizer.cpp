@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
+#include <unordered_set>
 namespace nx {
 
 float computeAcmr(const std::vector<uint32_t>& idx,uint32_t cacheSize){
@@ -133,6 +134,20 @@ MeshData simplifyMesh(const MeshData& m,float ratio,SimplifyStats* st){
   if(o.indices.empty()){ s.trianglesAfter=s.trianglesBefore; s.verticesAfter=s.verticesBefore; return m; }
   o.bounds=m.bounds; o.computeTangents();
   s.trianglesAfter=o.indices.size()/3; s.verticesAfter=o.vertices.size(); return o;
+}
+
+MeshData shadowProxy(const std::vector<const MeshData*>& parts,float cell){
+  MeshData o; if(!(cell>0.f)) return o; struct Cl { double p[3]={0,0,0}; uint32_t n=0, best=0; float d=1e30f; }; std::unordered_map<uint64_t,uint32_t> cells; std::vector<Cl> cl; std::vector<uint32_t> of; const float inv=1.f/cell;
+  std::vector<Vertex> V; std::vector<SkinVertex> S; std::vector<uint32_t> I;
+  for(const MeshData* m:parts){ if(!m||m->skin.size()!=m->vertices.size()) continue; const uint32_t b=(uint32_t)V.size(); V.insert(V.end(),m->vertices.begin(),m->vertices.end()); S.insert(S.end(),m->skin.begin(),m->skin.end());
+    for(size_t t=0;t+2<m->indices.size();t+=3){ const uint32_t* k=&m->indices[t]; if(std::max({k[0],k[1],k[2]})>=m->vertices.size()) continue; for(int j=0;j<3;j++) I.push_back(b+k[j]); } }
+  for(size_t i=0;i<V.size();i++){ const Vertex& v=V[i]; const SkinVertex& s=S[i]; int j=0; for(int k=1;k<4;k++) if(s.weights[k]>s.weights[j]) j=k; auto g=[&](float x){ return (uint64_t)(int64_t)std::floor(x*inv)&0xFFFFull; };
+    const uint32_t c=cells.emplace(g(v.px)|g(v.py)<<16|g(v.pz)<<32|(uint64_t)s.joints[j]<<48,(uint32_t)cl.size()).first->second; if(c==cl.size()) cl.emplace_back(); Cl& C=cl[c]; C.p[0]+=v.px; C.p[1]+=v.py; C.p[2]+=v.pz; C.n++; of.push_back(c); }
+  for(size_t i=0;i<V.size();i++){ Cl& C=cl[of[i]]; const Vertex& v=V[i]; const float d=length(Vec3{v.px,v.py,v.pz}-Vec3{(float)(C.p[0]/C.n),(float)(C.p[1]/C.n),(float)(C.p[2]/C.n)}); if(d<C.d){ C.d=d; C.best=(uint32_t)i; } }
+  for(const Cl& C:cl){ o.vertices.push_back(V[C.best]); o.skin.push_back(S[C.best]); }
+  std::unordered_set<uint64_t> seen; if(cl.size()>=(1u<<21)) return MeshData{};
+  for(size_t t=0;t<I.size();t+=3){ const uint32_t a=of[I[t]],b=of[I[t+1]],c=of[I[t+2]]; if(a==b||b==c||c==a) continue; uint64_t q[3]={a,b,c}; std::sort(q,q+3); if(!seen.insert(q[0]|q[1]<<21|q[2]<<42).second) continue; o.indices.insert(o.indices.end(),{a,b,c}); }
+  optimizeVertexCache(o); optimizeVertexFetch(o); o.computeBounds(); return o;
 }
 
 std::vector<MeshData> generateLodChain(const MeshData& m,const std::vector<float>& ratios,uint32_t minTriangles){

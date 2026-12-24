@@ -1,4 +1,4 @@
-import sys;sys.path.insert(0,'/home/claude/calle/anim')
+import sys;sys.path.insert(0,'/home/claude/v13/legs')
 from rt import *;import cv2,os
 REST=M.gr;ANK={s:M.gt[I[s+'Foot']] for s in('Left','Right')};BALL={s:M.gt[I[s+'ToeBase']] for s in('Left','Right')}
 ht=BALL['Left'][1]                                   # height of the toe joint: the ball of the foot is right below it
@@ -73,11 +73,13 @@ def startleft(c):   # phase 0 = left foot touches down
 def to30(c):
     T=(len(c.G)-1)/c.fps;F=max(2,int(round(T*30)))+1;d=resample(c,F) if c.loop else resample(c,F);d.T=T;return d
 OUT={}
-src=retarget(LIB,'Walking_Woman');W_=startleft(locomotion(src,.94,1.45,.030,(.20,.58),.062,arm=.95,out=7,head=.75,curl=.55,duty=.54,ctr0=.045))
-run=retarget(LIB,'Running');R_=startleft(locomotion(run,.70,3.2,.045,(.25,.45),.055,amp_leg=.74,lift=.80,arm=.72,out=15,lean=-3,head=.75,curl=.95,bounce=.95,duty=.27,ctr0=.0))
-S_=startleft(locomotion(run,.58,5.4,.045,(.25,.40),.045,amp_leg=1.0,lift=1.0,arm=.95,out=13,lean=5,head=.7,curl=1.1,duty=.22,ctr0=-.03))
-if __name__=='__main__':
-    ims=[]
-    for n,c in(('walk',W_),('run',R_),('sprint',S_)):
-        print(n,len(c.G),c.contact,'hip y',c.hip[:,1].min().round(3),c.hip[:,1].max().round(3));ims.append(np.hstack([stick(c,'side',lab=n,n=10),stick(c,'front',n=4)]))
-    cv2.imwrite('/tmp/an1.png',np.vstack(ims))
+def perp(v,u):v=v-u*(v*u).sum(-1,keepdims=True);return v/np.linalg.norm(v,axis=-1,keepdims=True)
+def frameq(d0,l0,d,l):   # rotation taking (direction d0, lateral l0) to (d,l)
+    from scipy.spatial.transform import Rotation as R
+    d0=d0/np.linalg.norm(d0);l0=perp(l0,d0);d=d/np.linalg.norm(d,axis=-1,keepdims=True);l=perp(l,d);A=np.stack([l0,d0,np.cross(l0,d0)],1);Bm=np.stack([l,d,np.cross(l,d)],-1);return R.from_matrix(Bm@A.T).as_quat()
+l1={s:np.linalg.norm(M.t[I[s+'Leg']]) for s in('Left','Right')};l2={s:np.linalg.norm(M.t[I[s+'Foot']]) for s in('Left','Right')}
+def leg(c,s,target,pole):
+    """hip -> knee -> ankle on target, knee in the plane of `pole`, kneecap (mesh) looking exactly along the plane: no twist left over"""
+    F=len(c.G);pole=np.broadcast_to(pole,(F,3));h=c.pos()[:,I[s+'UpLeg']];d=target-h;L=np.linalg.norm(d,axis=1);a,b=l1[s],l2[s];u=d/L[:,None];L2=np.clip(L,.05,(a+b)*.9992);k=perp(pole,u);x=(a*a-b*b+L2*L2)/(2*L2);y=np.sqrt(np.maximum(a*a-x*x,0));K=h+u*x[:,None]+k*y[:,None];T=h+u*L2[:,None];n=np.cross(k,-u)*-1
+    n=n*np.sign(n[:,:1]);r=M.gt;R1=frameq(r[I[s+'Leg']]-r[I[s+'UpLeg']],X,K-h,n);R2=frameq(r[I[s+'Foot']]-r[I[s+'Leg']],X,T-K,n)
+    c.G[:,I[s+'UpLeg']]=qn(qmul(R1,REST[I[s+'UpLeg']]));c.G[:,I[s+'Leg']]=qn(qmul(R2,REST[I[s+'Leg']]));return L/(a+b),R2

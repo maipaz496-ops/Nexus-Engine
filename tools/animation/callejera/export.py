@@ -1,5 +1,5 @@
 from poses import *;import json,struct
-OUTP='/home/claude/nexus-engine/assets/animations/NX_Callejera'
+OUTP='/home/claude/v13/legs/NX_Callejera'
 S=M.j;keep=[i for i,n in enumerate(S['nodes']) if n['name'].startswith(B) or n['name']=='Rig'];mp={o:k for k,o in enumerate(keep)}
 nodes=[]
 for o in keep:
@@ -17,7 +17,7 @@ anims=[];meta=[];ims=[]
 LOOP={'CJ_Stand','CJ_Idle','CJ_Walk','CJ_Run','CJ_Sprint','CJ_Air','CJ_Fall'}
 for nm,c in [('CJ_Stand',Clip(IDLE.G[:2].copy(),IDLE.hip[:2].copy(),30))]+AL:
     if nm=='CJ_Stand':c.G[1]=c.G[0];c.hip[1]=c.hip[0];c.T=1/30
-    T=(len(c.G)-1)/c.fps if nm in('CJ_Walk','CJ_Run','CJ_Sprint') else c.T;F=int(round(T*30))+1;d=resample(c,F) if F!=len(c.G) else c
+    T=(len(c.G)-1)/c.fps if nm in('CJ_Walk','CJ_Run','CJ_Sprint') else c.T;R=60 if nm in('CJ_Walk','CJ_Run','CJ_Sprint') else 30;F=int(round(T*R))+1;d=resample(c,F) if F!=len(c.G) else c
     if nm in('CJ_Walk','CJ_Run','CJ_Sprint'):d.contact=c.contact
     r,t=d.local();tm=put(np.linspace(0,T,F),'SCALAR',True);t1=None;sm=[];chn=[];anim_bones=0
     for k,n in enumerate(M.names):

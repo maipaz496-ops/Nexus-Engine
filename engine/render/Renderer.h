@@ -29,10 +29,10 @@ class JobSystem;
 constexpr uint32_t kDFGLutSize=32;
 
 struct GpuMesh { rhi::BufferHandle vb, ib; uint32_t indexCount=0; AABB bounds{}; rhi::BufferHandle skinVb; size_t bytes=0; };   // skinVb: valid for meshes with JOINTS/WEIGHTS (Stage 7)
-constexpr uint32_t kNoSkin=0xFFFFFFFFu;
+constexpr uint32_t kNoSkin=0xFFFFFFFFu, kShadowMerged=0xFFFFFFFEu;   // kShadowMerged (Drawable::shadowProxy): another drawable of the same character casts this one's shadow
 struct Drawable { GpuMesh mesh; Entity entity; MaterialHandle material; bool castShadows=true; bool visible=true;
                   uint32_t skin=kNoSkin;    // Stage 7: skin slot (createSkin): GPU palette skinning or, for CPU-skinned slots, bounds only
-                  uint32_t dyn=kNoSkin;
+                  uint32_t dyn=kNoSkin, shadowProxy=kNoSkin;   // shadowProxy: Renderer::createShadowProxy id, the mesh the shadow passes draw instead of this one
                   float wind=0.f;
                   bool occluder=false; float occluderInset=.85f;
                   // Stage 10.2 LOD: lodGroup = Renderer::createLodGroup id (levels[0] is the mesh the drawable was created with); lodOverride = createLodOverride id.
@@ -53,7 +53,7 @@ struct RenderStats {
   uint32_t pipelineSwitches=0, materialSwitches=0, textureBinds=0, vertexBufferBinds=0, materialUploads=0;
   uint32_t drawCalls=0, instancedDraws=0, passes=0, particles=0, particleBatches=0;                  // drawCalls: every draw* call of the frame
   uint32_t skinnedDrawn=0, skinPalettes=0, skinBytes=0, skinCulled=0; // Stage 7: GPU-skinned instances drawn, palettes uploaded this frame, bytes of bone matrices, skinned drawables culled
-  uint32_t lightsVisible=0, lightsShadowed=0, shadowViews=0, shadowCasters=0, shadowDrawCalls=0, probeFaces=0, planarReflections=0, refractionCopies=0;
+  uint32_t lightsVisible=0, lightsShadowed=0, shadowViews=0, shadowCasters=0, shadowDrawCalls=0, shadowTriangles=0, probeFaces=0, planarReflections=0, refractionCopies=0;
   uint32_t textureUpgrades=0, textureDowngrades=0, streamedTextures=0; size_t textureBytes=0, meshBytes=0, textureSavedBytes=0; float memoryPressure=0.f;   // Stage 10.2 memory
   uint32_t triangles=0, lodSwitches=0, lodFading=0, lodShadowProxies=0, lodCulled=0, lodLevelCount[4]={0,0,0,0};   // Stage 10.2 (triangles: main-pass triangles submitted)
   uint32_t boundsReused=0, bvhNodes=0, bvhVisited=0, bvhRebuilds=0, bvhRefits=0, occluders=0, occlusionTested=0, occluded=0, smallCulled=0;   // Stage 10.2 visibility
@@ -101,6 +101,8 @@ public:
   uint32_t createDynamicMesh(size_t vertexCount);                // ring of per-frame vertex buffers (CPU skinning fallback)
   bool updateDynamicMesh(uint32_t id,const Vertex* v,size_t count);
   void destroyDynamicMesh(uint32_t id);
+  uint32_t createShadowProxy(const MeshData& skinned,const MeshData& coarse={},float coarseTexel=0.f);   // light stand-in for the shadow passes (same skeleton as the drawable that refers to it), `coarse` where a shadow texel is at least coarseTexel metres; kNoSkin on failure
+  void releaseShadowProxy(uint32_t id);
   // ---- particles (Stage 9.2) ----
   // submitParticles: instanced sprites for THIS frame (call before render(); the list is cleared by render()). Drawn in the HDR lighting pass after the
   // translucent meshes, depth-tested against the scene, no depth write. additive: dst += src, otherwise premultiplied alpha. texture invalid = soft round sprite.
@@ -157,7 +159,7 @@ private:
   struct Probe { ReflectionProbeDesc desc; uint32_t gen=0, res=0, facesDone=0, mips=0; bool used=false, ready=false, pending=true;
                  rhi::TextureHandle capture, filtered; std::string name; };
   struct FrameState;                                     // per-frame scratch (Renderer.cpp)
-  rhi::PipelineHandle meshPipeline(PassKind k,BlendMode b,bool twoSided,bool mrt,bool prepass,bool skinned=false,bool fade=false);
+  rhi::PipelineHandle meshPipeline(PassKind k,BlendMode b,bool twoSided,bool mrt,bool prepass,bool skinned=false,bool fade=false,uint32_t person=0 /*0 no, 1 clothes, 2 skin, 3 hair (lite only)*/);
   rhi::PipelineHandle fullscreenPipeline(const char* fs,const rhi::PixelFormat* formats,uint32_t count,rhi::BlendMode blend,
                                          bool depth,bool mrtSkyMask=false);
   void fullscreenPass(const char* name,const char* fs,rhi::TextureHandle out,uint32_t level,uint32_t slice,
@@ -197,7 +199,7 @@ private:
   std::vector<InstanceGPU> instances_;
   struct SkinSlot { std::vector<float> palette; uint32_t joints=0; AABB bounds{}; bool hasBounds=false, used=false, cpu=false; uint64_t stamp=0; uint32_t base=0; };
   struct DynMesh { std::vector<rhi::BufferHandle> ring; size_t count=0; bool used=false, dirty=false; std::vector<Vertex> pending; };   // pending: latest CPU-skinned vertices, uploaded inside the frame
-  std::vector<SkinSlot> skins_; std::vector<uint32_t> freeSkins_; std::vector<DynMesh> dyns_; std::vector<uint32_t> freeDyns_;
+  std::vector<SkinSlot> skins_; std::vector<uint32_t> freeSkins_; std::vector<DynMesh> dyns_; std::vector<uint32_t> freeDyns_; struct ShadowProxy { GpuMesh fine, coarse; float texel=0.f; }; std::vector<ShadowProxy> shadowProxies_; float shadowTexel_=0.f /* of the view being drawn */;
   std::vector<float> boneScratch_; std::vector<rhi::BufferHandle> boneBuffers_; size_t boneCapacity_=0; bool boneFrozen_=false;
   DynamicResolution dynres_; SkyState sky_; Mat4 prevViewProj_; bool havePrev_=false;
   JobSystem* jobs_=nullptr; uint64_t frame_=0; uint32_t w_=1,h_=1; float time_=0; RenderStats stats_;

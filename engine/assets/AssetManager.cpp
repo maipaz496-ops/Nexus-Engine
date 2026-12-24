@@ -230,6 +230,11 @@ bool AssetManager::upload(Entry& e,ModelData&& data,std::string& err){
             if(levels.size()>=2) gp.lodGroup=renderer_.createLodGroup(levels); } } }
       prims.push_back(gp);
     }
+    if(desc_.shadowProxy.cell>0.f){ std::vector<const MeshData*> parts; size_t first=prims.size(), tris=0;
+      for(size_t k=0;k<prims.size();k++){ const ModelPrimitive& p=mesh.primitives[k]; if(p.mesh.skin.empty()||!prims[k].mesh.indexCount) continue; if(p.material>=0&&p.material<(int)data.materials.size()&&data.materials[p.material].alphaMode!=ModelAlphaMode::Opaque) continue;
+        first=std::min(first,k); parts.push_back(&p.mesh); tris+=p.mesh.indices.size()/3; }
+      if(tris>=desc_.shadowProxy.minTriangles){ const MeshData sp=shadowProxy(parts,desc_.shadowProxy.cell);
+        if(!sp.indices.empty()&&sp.indices.size()/3*4<tris*3) if(const uint32_t id=renderer_.createShadowProxy(sp,shadowProxy(parts,desc_.shadowProxy.coarseCell),desc_.shadowProxy.coarseCell); id!=0xFFFFFFFFu) for(size_t k=0;k<prims.size();k++) if(!mesh.primitives[k].mesh.skin.empty()) prims[k].shadowProxy=k==first?id:kShadowMerged; } }
     a.meshes.push_back(std::move(prims));
   }
   if(!desc_.keepCpuGeometry) data.releaseGeometry(true);     // skinned primitives keep their bind-pose vertices + weights (CPU skinning fallback, picking)
@@ -238,7 +243,7 @@ bool AssetManager::upload(Entry& e,ModelData&& data,std::string& err){
 }
 void AssetManager::unload(Entry& e){
   ModelAsset& a=e.asset;
-  for(auto& prims:a.meshes) for(GpuPrimitive& p:prims){ if(p.lodGroup!=0xFFFFFFFFu) renderer_.releaseLodGroup(p.lodGroup); for(GpuMesh& l:p.lods) renderer_.releaseMesh(l); p.lods.clear();
+  for(auto& prims:a.meshes) for(GpuPrimitive& p:prims){ renderer_.releaseShadowProxy(p.shadowProxy); if(p.lodGroup!=0xFFFFFFFFu) renderer_.releaseLodGroup(p.lodGroup); for(GpuMesh& l:p.lods) renderer_.releaseMesh(l); p.lods.clear();
     if(p.mesh.vb.valid()||p.mesh.ib.valid()) renderer_.releaseMesh(p.mesh); }
   for(MaterialHandle m:a.materials) renderer_.materials().destroy(m);       // releases their texture references
   if(a.defaultMaterial.valid()) renderer_.materials().destroy(a.defaultMaterial);
@@ -271,7 +276,7 @@ ModelInstance AssetManager::instantiate(ModelHandle h,Scene& scene,Entity parent
         SkinPart sp; sp.node=ni; sp.skin=n.skin; sp.mesh=n.mesh; const uint32_t jc=(uint32_t)d.skins[n.skin].joints.size();
         if(!opt.forceCpuSkinning) sp.slot=renderer_.createSkin(jc,false);
         if(sp.slot==kNoSkin){ sp.cpu=true; sp.slot=renderer_.createSkin(0,true); }
-        for(const GpuPrimitive& p:a.meshes[n.mesh]){ uint32_t dyn=kNoSkin; Drawable dr; dr.mesh=p.mesh; dr.entity=inst.root; dr.material=p.material; dr.skin=sp.slot;
+        for(const GpuPrimitive& p:a.meshes[n.mesh]){ uint32_t dyn=kNoSkin; Drawable dr; dr.mesh=p.mesh; dr.entity=inst.root; dr.material=p.material; dr.skin=sp.slot; if(!sp.cpu) dr.shadowProxy=p.shadowProxy;
           if(!p.mesh.indexCount){ sp.dyn.push_back(kNoSkin); continue; }
           if(sp.cpu){ const ModelPrimitive* mp=nullptr; size_t pi=sp.dyn.size(); if(pi<d.meshes[n.mesh].primitives.size()) mp=&d.meshes[n.mesh].primitives[pi];
             if(mp&&!mp->mesh.vertices.empty()){ dyn=renderer_.createDynamicMesh(mp->mesh.vertices.size()); dr.dyn=dyn; renderer_.updateDynamicMesh(dyn,mp->mesh.vertices.data(),mp->mesh.vertices.size()); } }

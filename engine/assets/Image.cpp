@@ -355,10 +355,10 @@ private:
   static void idct(const int* in,uint8_t* out,uint32_t stride){
     struct CosTable { float v[8][8]; CosTable(){ for(int x=0;x<8;x++)for(int u=0;u<8;u++) v[x][u]=(u?1.f:std::sqrt(.5f))*std::cos((2*x+1)*u*3.14159265358979f/16.f)*.5f; } };
     static const CosTable table; const auto& cosTab=table.v;   // thread-safe one-time init
-    float tmp[64];
-    for(int y=0;y<8;y++)for(int u=0;u<8;u++){ float s=0; for(int v=0;v<8;v++) s+=cosTab[y][v]*(float)in[v*8+u]; tmp[y*8+u]=s; }
-    for(int y=0;y<8;y++)for(int x=0;x<8;x++){ float s=0; for(int u=0;u<8;u++) s+=cosTab[x][u]*tmp[y*8+u];
-      int v=(int)std::lround(s+128.f); out[y*stride+x]=(uint8_t)(v<0?0:v>255?255:v); }
+    float tmp[64]; int rows=0, cols=0; for(int k=0;k<64;k++) if(in[k]){ rows=std::max(rows,(k>>3)+1); cols=std::max(cols,(k&7)+1); }   // most blocks only have a few low frequencies: the rest of the sums is zero
+    for(int y=0;y<8;y++)for(int u=0;u<cols;u++){ float s=0; for(int v=0;v<rows;v++) s+=cosTab[y][v]*(float)in[v*8+u]; tmp[y*8+u]=s; }
+    for(int y=0;y<8;y++)for(int x=0;x<8;x++){ float s=0; for(int u=0;u<cols;u++) s+=cosTab[x][u]*tmp[y*8+u];
+      int v=(int)(s+128.5f); out[y*stride+x]=(uint8_t)(v<0?0:v>255?255:v); }
   }
   void handleRestart(){
     resetBits();
@@ -394,7 +394,7 @@ private:
     while(pos_+1<n_&&!(p_[pos_]==0xFF&&p_[pos_+1]!=0x00&&!(p_[pos_+1]>=0xD0&&p_[pos_+1]<=0xD7))) pos_++;
     resetBits();
   }
-  static uint8_t clamp8(float v){ int i=(int)std::lround(v); return (uint8_t)(i<0?0:i>255?255:i); }
+  static uint8_t clamp8(float v){ int i=(int)(v+.5f); return (uint8_t)(i<0?0:i>255?255:i); }
   // Bilinear sample of a (possibly subsampled) component at full-resolution pixel (x,y), centred siting.
   float sampleComp(const JComp& c,uint32_t x,uint32_t y)const{
     if(c.h==hmax_&&c.v==vmax_) return c.plane[(size_t)y*c.stride+x];

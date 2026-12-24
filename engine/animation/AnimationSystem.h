@@ -14,6 +14,7 @@
 #include "ModelRig.h"
 #include "Locomotion.h"
 #include "SpringBones.h"
+#include "FaceLife.h"
 #include "../world/World.h"
 #include "../render/DebugDraw.h"
 #include <unordered_set>
@@ -65,7 +66,7 @@ private:
     ObjectId id=0; uint64_t instKey=0; std::shared_ptr<RigData> rig; std::unique_ptr<Animator> an; AnimatorC applied; bool hasApplied=false;
     std::shared_ptr<const AnimationController> ctrl; std::vector<Part> parts; AABB bounds{}; bool hasBounds=false;
     bool culled=false, on=true; Vec3 rootVel{}; RootDelta pending{}; int preStep=0; std::vector<int> boneNode; bool poseWritten=false;
-    std::unique_ptr<Locomotion> loco; std::unique_ptr<SpringBones> spring; BoneXform root; float postDt=0;
+    std::unique_ptr<Locomotion> loco; std::unique_ptr<SpringBones> spring; std::unique_ptr<FaceLife> face; BoneXform root; float postDt=0;
   };
   Entry* ensureEntry(ObjectId id,Object& o);
   void applyComponent(Entry& e,const AnimatorC& c,const Object& o);

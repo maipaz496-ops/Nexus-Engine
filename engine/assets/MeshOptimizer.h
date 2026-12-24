@@ -25,6 +25,9 @@ struct SimplifyStats { size_t trianglesBefore=0, trianglesAfter=0, verticesBefor
 // ratio * triangles (0<ratio<1). Not UV-seam or border aware (acceptable for distant LODs); bounds are copied from the input so culling stays stable across levels.
 // Skinned meshes are not supported (returns the input unchanged).
 MeshData simplifyMesh(const MeshData& m,float ratio,SimplifyStats* stats=nullptr);
+// One light mesh that casts the shadow of a whole skinned character: the parts are merged, vertices closer than `cell` that follow the same main joint become the one nearest to their
+// average (it keeps its own weights, so the proxy moves exactly like the surface), triangles that collapse or repeat disappear. For shadow maps whose texels are not much smaller than `cell`.
+MeshData shadowProxy(const std::vector<const MeshData*>& parts,float cell);
 // Convenience: LOD chain; ratios are relative to the original triangle count (e.g. {.5,.25,.1}). Levels that would not shrink the mesh by at least 10 % or drop below `minTriangles` are omitted.
 std::vector<MeshData> generateLodChain(const MeshData& m,const std::vector<float>& ratios,uint32_t minTriangles=24);
 }

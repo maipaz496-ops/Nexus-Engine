@@ -116,9 +116,9 @@ void Renderer::setSkyTexture(TextureId t){
 }
 
 // ------------------------------------------------------------------------------------------------ pipelines
-rhi::PipelineHandle Renderer::meshPipeline(PassKind k,BlendMode b,bool twoSided,bool mrt,bool prepass,bool skinned,bool fade){
+rhi::PipelineHandle Renderer::meshPipeline(PassKind k,BlendMode b,bool twoSided,bool mrt,bool prepass,bool skinned,bool fade,uint32_t person){
   if((k==PassKind::Shadow||k==PassKind::Prepass)&&b==BlendMode::Translucent) return {};
-  uint64_t key=(uint64_t)k|((uint64_t)b<<4)|((uint64_t)twoSided<<8)|((uint64_t)mrt<<9)|((uint64_t)prepass<<10)|((uint64_t)skinned<<11)|((uint64_t)fade<<12)|((uint64_t)(settings.lite&&!mrt)<<13);
+  uint64_t key=(uint64_t)k|((uint64_t)b<<4)|((uint64_t)twoSided<<8)|((uint64_t)mrt<<9)|((uint64_t)prepass<<10)|((uint64_t)skinned<<11)|((uint64_t)fade<<12)|((uint64_t)(settings.lite&&!mrt)<<13)|((uint64_t)person<<14);
   auto it=meshPipelines_.find(key); if(it!=meshPipelines_.end()) return it->second;
   rhi::PipelineDesc pd; pd.cullBack=!twoSided; pd.depthFormat=kDepth;
   switch(k){
@@ -131,6 +131,7 @@ rhi::PipelineHandle Renderer::meshPipeline(PassKind k,BlendMode b,bool twoSided,
       pd.vertexFunction=skinned?"vs_main_skinned":"vs_main";
       pd.fragmentFunction= b==BlendMode::Opaque?(gb?"fs_opaque_gb":"fs_opaque"):(b==BlendMode::Masked?(gb?"fs_masked_gb":"fs_masked"):"fs_translucent");
       if(settings.lite&&!gb) pd.fragmentFunction=b==BlendMode::Translucent?"fs_lite_blend":(b==BlendMode::Masked||fade?"fs_lite_masked":"fs_lite");
+      if(settings.lite&&!gb&&person&&!fade&&b!=BlendMode::Translucent) pd.fragmentFunction=b==BlendMode::Masked?(person==3?"fs_lite_hair_masked":"fs_lite_masked"):person==3?"fs_lite_hair":person==2?"fs_lite_skin":"fs_lite_char";
       pd.colorCount=gb?2:1; pd.colorFormats[0]=kHDR; pd.colorFormats[1]=gb?kLDR:rhi::PixelFormat::Invalid;
       if(b==BlendMode::Translucent){ pd.blend=rhi::BlendMode::PremultipliedAlpha; pd.depthWrite=false; pd.colorWrite[1]=false; }
       else if(pre){ pd.depthCompare=rhi::CompareFunction::LessEqual; pd.depthWrite=fade; }   // depth already laid down by the prepass; cross-fading LOD instances skip the prepass (dithered) and write their own depth
@@ -208,6 +209,11 @@ uint32_t Renderer::createDynamicMesh(size_t count){
 bool Renderer::updateDynamicMesh(uint32_t id,const Vertex* v,size_t count){
   if(id>=dyns_.size()||!dyns_[id].used||count!=dyns_[id].count||!v) return false; DynMesh& d=dyns_[id]; d.pending.assign(v,v+count); d.dirty=true; return true; }   // uploaded by render() after dev_.beginFrame() (ring-buffer writes are only legal inside a frame)
 void Renderer::destroyDynamicMesh(uint32_t id){ if(id>=dyns_.size()||!dyns_[id].used) return; for(auto b:dyns_[id].ring) dev_.destroy(b); dyns_[id]=DynMesh{}; freeDyns_.push_back(id); }
+uint32_t Renderer::createShadowProxy(const MeshData& m,const MeshData& coarse,float coarseTexel){
+  auto up=[&](const MeshData& d){ GpuMesh g; if(d.indices.empty()||d.skin.size()!=d.vertices.size()) return g; g=uploadMesh(d); if(!g.vb.valid()||!g.ib.valid()||!g.skinVb.valid()) releaseMesh(g); return g; };
+  ShadowProxy p; p.fine=up(m); if(!p.fine.indexCount) return kNoSkin; p.coarse=up(coarse); p.texel=coarseTexel;
+  uint32_t id=0; while(id<shadowProxies_.size()&&shadowProxies_[id].fine.indexCount) id++; if(id==shadowProxies_.size()) shadowProxies_.emplace_back(); shadowProxies_[id]=p; return id; }
+void Renderer::releaseShadowProxy(uint32_t id){ if(id>=shadowProxies_.size()||!shadowProxies_[id].fine.indexCount) return; releaseMesh(shadowProxies_[id].fine); if(shadowProxies_[id].coarse.indexCount) releaseMesh(shadowProxies_[id].coarse); }
 void Renderer::ensureBoneBuffers(size_t count){
   uint32_t frames=std::max(1u,dev_.caps().framesInFlight);
   if(count>boneCapacity_||boneBuffers_.empty()){
@@ -273,7 +279,8 @@ void Renderer::drawBatches(const FrameState& fs,const std::vector<Batch>& batche
     BlendMode bm=materials_.blendMode(m);
     const bool sk=gpuSkinned(d); const bool fd=d.fadeMode!=0&&!suppressFade_;
     if(fd&&kind==PassKind::Prepass) continue;                      // dithered instances are not part of the depth prepass
-    rhi::PipelineHandle p=meshPipeline(kind,bm,materials_.twoSided(m),mrt,prepass,sk,fd&&kind==PassKind::Main);
+    const uint32_t sw=fullMaterial&&settings.lite?materials_.switches(m):0u, person=sw&kSwitchHair?3u:sw&kSwitchSkin?2u:sw&kSwitchCharacter?1u:0u;
+    rhi::PipelineHandle p=meshPipeline(kind,bm,materials_.twoSided(m),mrt,prepass,sk,fd&&kind==PassKind::Main,person);
     if(!p.valid()){ stats_.skipped+=b.count; continue; }
     if(p!=curPipe_){ dev_.setPipeline(p); curPipe_=p; stats_.pipelineSwitches++; }
     uint32_t mi=materials_.gpuIndex(m);
@@ -287,13 +294,15 @@ void Renderer::drawBatches(const FrameState& fs,const std::vector<Batch>& batche
       if(probe!=curProbe){ curProbe=probe;
         rhi::TextureHandle t= probe<fs.probeIndex.size()?probes_[fs.probeIndex[probe]].filtered:skyProbe_.filtered;
         dev_.setFragmentTexture(t,kTexLocalProbe); stats_.textureBinds++; } }
-    if(d.mesh.vb!=curVB){ dev_.setVertexBuffer(d.mesh.vb,kBufVertices); curVB=d.mesh.vb; stats_.vertexBufferBinds++; }
-    if(sk&&d.mesh.skinVb!=curSkinVB){ dev_.setVertexBuffer(d.mesh.skinVb,kBufSkinVerts); curSkinVB=d.mesh.skinVb; stats_.vertexBufferBinds++; }
-    dev_.drawIndexed(d.mesh.ib,d.mesh.indexCount,true,b.count,b.firstInstance); stats_.drawCalls++;
+    const ShadowProxy* sp=kind==PassKind::Shadow&&sk&&d.shadowProxy<shadowProxies_.size()&&shadowProxies_[d.shadowProxy].fine.indexCount?&shadowProxies_[d.shadowProxy]:nullptr;
+    const GpuMesh& gm=!sp?d.mesh:sp->coarse.indexCount&&shadowTexel_>=sp->texel?sp->coarse:sp->fine;
+    if(gm.vb!=curVB){ dev_.setVertexBuffer(gm.vb,kBufVertices); curVB=gm.vb; stats_.vertexBufferBinds++; }
+    if(sk&&gm.skinVb!=curSkinVB){ dev_.setVertexBuffer(gm.skinVb,kBufSkinVerts); curSkinVB=gm.skinVb; stats_.vertexBufferBinds++; }
+    dev_.drawIndexed(gm.ib,gm.indexCount,true,b.count,b.firstInstance); stats_.drawCalls++;
     if(b.count>1) stats_.instancedDraws++;
     if(kind==PassKind::Main) stats_.triangles+=(d.mesh.indexCount/3u)*b.count;
     if(kind==PassKind::Main){ stats_.drawn+=b.count; if(sk) stats_.skinnedDrawn+=b.count; }
-    if(kind==PassKind::Shadow) stats_.shadowDrawCalls++;
+    if(kind==PassKind::Shadow){ stats_.shadowDrawCalls++; stats_.shadowTriangles+=(gm.indexCount/3u)*b.count; }
   }
 }
 void Renderer::fillFrameUniforms(FrameUniforms& fu,const Mat4& view,const Mat4& proj,Vec3 eye,float nearZ,float farZ,uint32_t w,uint32_t h,
@@ -319,7 +328,7 @@ void Renderer::fillFrameUniforms(FrameUniforms& fu,const Mat4& view,const Mat4& 
   { const WaterRenderSettings& W=s.water; set4(fu.waterParams,(fs.planarTex.valid()&&!forCapture)?1.f:0.f,(fs.refrTex.valid()&&!forCapture)?1.f:0.f,std::max(0.f,std::min(4.f,std::isfinite(W.reflectionStrength)?W.reflectionStrength:1.f)),std::max(0.f,std::min(.5f,std::isfinite(W.refractionStrength)?W.refractionStrength:.03f))); }
   for(int i=0;i<8;i++){ const float* r=s.water.ripples[i]; const bool ok=!forCapture&&std::isfinite(r[0])&&std::isfinite(r[1])&&std::isfinite(r[2])&&std::isfinite(r[3]); set4(fu.waterRipples[i],ok?r[0]:0.f,ok?r[1]:0.f,ok?r[2]:0.f,ok?r[3]:0.f); }
   set4(fu.waterCaustics,(!forCapture&&s.water.caustics&&std::isfinite(s.water.causticLevel))?1.f:0.f,std::isfinite(s.water.causticLevel)?s.water.causticLevel:0.f,std::max(0.f,std::min(4.f,std::isfinite(s.water.causticStrength)?s.water.causticStrength:1.f)),0.f);
-  set4(fu.aoParams,(fs.ssao&&!forCapture)?1.f:0.f,1.f,s.probes.intensity,0.f);
+  set4(fu.aoParams,(fs.ssao&&!forCapture)?1.f:0.f,1.f,s.probes.intensity,s.lite&&!forCapture?.045f+.03f*sky_.nightFactor:0.f);   // w: fill and rim of people (scene_lite.frag NX_CHAR)
   set4(fu.renderParams,1.f/(float)w,1.f/(float)h,1.f,0.f);
 }
 
@@ -766,7 +775,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     BlendMode bm=materials_.blendMode(d.material); bool ts=materials_.twoSided(d.material);
     uint64_t variant=(uint64_t)bm*2+(ts?1:0);
     if(bm==BlendMode::Translucent){ Vec3 c=(worldBounds_[i].min+worldBounds_[i].max)*.5f; translucent_.push_back({variant,i,dot(c-cam.position,fwd)}); }
-    else opaque_.push_back({((uint64_t)(d.fadeMode!=0)<<62)|(variant<<56)|((uint64_t)fs.probeOf[i]<<48)|((uint64_t)(materials_.gpuIndex(d.material)&0xFFFFFFu)<<24)|(d.mesh.vb.id&0xFFFFFFu),i,0.f});
+    else opaque_.push_back({((uint64_t)(d.fadeMode!=0)<<62)|((uint64_t)(d.skin==kNoSkin||bm!=BlendMode::Opaque)<<61)|(variant<<56)|((uint64_t)fs.probeOf[i]<<48)|((uint64_t)(materials_.gpuIndex(d.material)&0xFFFFFFu)<<24)|(d.mesh.vb.id&0xFFFFFFu),i,0.f});
   }
   std::sort(opaque_.begin(),opaque_.end(),[](const DrawItem& a,const DrawItem& b){ return a.key<b.key; });
   std::sort(translucent_.begin(),translucent_.end(),[](const DrawItem& a,const DrawItem& b){ return a.depth>b.depth; });
@@ -775,7 +784,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   fs.shadowBatches.resize(fs.shadowViews.size());
   std::vector<DrawItem> casters;                                   // Stage 10: material lookups + sort keys of the shadow casters are computed once, not once per cascade / light view
   if(!fs.shadowViews.empty()){ casters.reserve(n);
-    for(uint32_t i=0;i<n;i++){ if(visible_[i]==2||!drawables_[i].castShadows||drawables_[i].noShadow) continue; const Drawable& d=drawables_[i];
+    for(uint32_t i=0;i<n;i++){ if(visible_[i]==2||!drawables_[i].castShadows||drawables_[i].noShadow||drawables_[i].shadowProxy==kShadowMerged) continue; const Drawable& d=drawables_[i];
       MaterialHandle m=materials_.alive(d.material)?d.material:def; BlendMode bm=materials_.blendMode(m); if(bm==BlendMode::Translucent) continue;
       uint64_t matKey=bm==BlendMode::Masked?materials_.gpuIndex(m):0xFFFFFFu;
       casters.push_back({((uint64_t)(bm==BlendMode::Masked)<<60)|((uint64_t)materials_.twoSided(m)<<59)|((uint64_t)matKey<<24)|(d.mesh.vb.id&0xFFFFFFu),i,0.f}); } }
@@ -818,7 +827,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
       dev_.setVertexBufferOffset(fs.instBuf,0,kBufInstances); dev_.setFragmentBuffer(fs.instBuf,0,kBufInstances);
       if(fs.boneBuf.valid()) dev_.setVertexBufferOffset(fs.boneBuf,0,kBufBones);
       dev_.setFragmentBuffer(fs.matBuf,0,kBufMaterials); dev_.setFragmentSampler(textures_.defaultSampler(),kSampMaterial);
-      drawBatches(fs,fs.shadowBatches[v],PassKind::Shadow,false,false,scene);
+      shadowTexel_=sv.texelWorld; drawBatches(fs,fs.shadowBatches[v],PassKind::Shadow,false,false,scene);
     }
     dev_.endRenderPass(); }
 

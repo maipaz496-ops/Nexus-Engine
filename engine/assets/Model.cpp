@@ -7,6 +7,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <thread>
 namespace nx {
 const char* toString(ModelFormat f){ switch(f){ case ModelFormat::GLTF: return "glTF"; case ModelFormat::GLB: return "GLB"; case ModelFormat::OBJ: return "OBJ"; default: return "unknown"; } }
 const char* toString(AnimationPath p){ switch(p){ case AnimationPath::Translation: return "translation"; case AnimationPath::Rotation: return "rotation";
@@ -81,14 +82,18 @@ void shrinkImageToLimit(Image& img,uint32_t maxSide){
       for(uint32_t x=0;x<h.width;x++) for(int c=0;c<4;c++) h.pixels[((size_t)y*h.width+x)*4+c]=(uint8_t)((r0[(2*x)*4+c]+r0[(2*x+1)*4+c]+r1[(2*x)*4+c]+r1[(2*x+1)*4+c]+2)/4); }
     img=std::move(h); } }
 void decodeModelImages(ModelData& model){
-  for(size_t i=0;i<model.images.size();i++){
+  std::vector<std::string> warn(model.images.size()); std::atomic<size_t> next{0}; const uint32_t limit=gTexLimit.load()*(model.skins.empty()?1u:2u);   // characters are seen from much closer than scenery
+  auto work=[&]{ for(size_t i;(i=next++)<model.images.size();){
     ModelImage& im=model.images[i]; if(im.decodeAttempted) continue; im.decodeAttempted=true;
     std::string err; bool ok= im.embedded() ? (!im.encoded.empty()&&decodeImage(im.encoded.data(),im.encoded.size(),im.decoded,&err))
                                             : loadImageFile(im.path,im.decoded,&err);
     if(im.embedded()&&im.encoded.empty()&&err.empty()) err="no image data";
-    if(!ok){ im.error=err; model.warnings.push_back("image "+std::to_string(i)+(im.name.empty()?"":" '"+im.name+"'")+" not loaded ("+err+"); slot falls back to default texture"); }
-    else { shrinkImageToLimit(im.decoded,gTexLimit.load()); std::vector<uint8_t>().swap(im.encoded); }              // decoded pixels replace the compressed bytes
-  }
+    if(!ok){ im.error=err; warn[i]=("image "+std::to_string(i)+(im.name.empty()?"":" '"+im.name+"'")+" not loaded ("+err+"); slot falls back to default texture"); }
+    else { shrinkImageToLimit(im.decoded,limit); std::vector<uint8_t>().swap(im.encoded); }              // decoded pixels replace the compressed bytes
+  } };
+  size_t todo=0; for(const ModelImage& im:model.images) todo+=!im.decodeAttempted;
+  std::vector<std::thread> pool; for(size_t t=1;t<std::min({todo,(size_t)4,(size_t)std::max(1u,std::thread::hardware_concurrency())});t++) pool.emplace_back(work);
+  work(); for(std::thread& t:pool) t.join(); for(std::string& w:warn) if(!w.empty()) model.warnings.push_back(std::move(w));
 }
 
 static std::string lowerExt(const std::string& p){

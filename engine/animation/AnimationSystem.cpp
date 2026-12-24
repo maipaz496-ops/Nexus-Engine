@@ -35,14 +35,14 @@ AnimationSystem::Entry* AnimationSystem::ensureEntry(ObjectId id,Object& o){
   Entry e; e.id=id; e.instKey=key; e.rig=rd; const ModelRig& rig=rd->rig;
   if(rig.empty()){ issue("object "+std::to_string(id)+": the model has no skeleton or animation to drive"); }
   e.an=std::make_unique<Animator>(rig.skeleton,rig.clips,nullptr);
-  e.boneNode=rig.boneToNode; { auto sb=std::make_unique<SpringBones>(*rig.skeleton); if(!sb->empty()) e.spring=std::move(sb); }
+  e.boneNode=rig.boneToNode; { auto sb=std::make_unique<SpringBones>(*rig.skeleton); if(!sb->empty()) e.spring=std::move(sb); auto fl=std::make_unique<FaceLife>(*rig.skeleton,(uint32_t)id+1u); if(!fl->empty()) e.face=std::move(fl); }
   for(const SkinPart& sp:mi->skinParts){ Part p; p.sp=sp; if(sp.skin>=0&&sp.skin<(int)rig.skins.size()){ const SkinBinding& sb=rig.skins[(size_t)sp.skin]; p.palette.resize(sb.jointBone.size());
       std::vector<Mat4> bg; rig.skeleton->bindGlobals(bg); std::vector<Mat4> jg; for(int b:sb.jointBone) jg.push_back(bg[(size_t)b]);
       if(sp.mesh>=0&&sp.mesh<(int)asset->data.meshes.size()) for(const ModelPrimitive& pr:asset->data.meshes[(size_t)sp.mesh].primitives) p.padding=std::max(p.padding,computeSkinPadding(pr.mesh,jg)); p.padding*=1.1f; }
     if(sp.cpu&&sp.mesh>=0&&sp.mesh<(int)asset->data.meshes.size()) p.cpuVerts.resize(asset->data.meshes[(size_t)sp.mesh].primitives.size());
     e.parts.push_back(std::move(p)); }
   auto r=entries_.emplace(id,std::move(e)); Entry& en=r.first->second; Entry* ep=&en;
-  if(en.spring||(o.animator&&!o.animator->controller.empty())) en.an->postProcess=[ep](Pose& p){ if(ep->loco) ep->loco->post(p); if(ep->spring) ep->spring->update(p,ep->root,ep->postDt); };   // map nodes do not move
+  if(en.spring||en.face||(o.animator&&!o.animator->controller.empty())) en.an->postProcess=[ep](Pose& p){ if(ep->loco) ep->loco->post(p); if(ep->spring) ep->spring->update(p,ep->root,ep->postDt); if(ep->face) ep->face->update(p,ep->root,ep->postDt); };   // map nodes do not move
   if(o.animator) applyComponent(en,*o.animator,o); return &en; }
 
 void AnimationSystem::applyComponent(Entry& e,const AnimatorC& c,const Object&){
@@ -130,7 +130,7 @@ void AnimationSystem::update(float dt,const Camera* view,float aspect){
         an.setBool("Grounded",cc->grounded()||cc->swimming()); if(an.paramIndex("Swimming")>=0) an.setBool("Swimming",cc->swimming()); an.setFloat("VerticalSpeed",cc->state().velocity.y); Vec3 mv=cc->state().moved; float fd=phys_->fixedDt(); const float gs=fd>0?std::sqrt(mv.x*mv.x+mv.z*mv.z)/fd:0.f; an.setFloat("GroundSpeed",gs); if(an.paramIndex("GroundSpeed")<0) an.setFloat("Speed",gs);   // the standard humanoid controller (makeHumanoidController) blends on "Speed"
         if(!e->preStep&&o->animator->rootMotion==RootMotionMode::Character){ ObjectId id=e->id; e->preStep=phys_->addPreStep([this,id](float fixed){ auto it=entries_.find(id); if(it==entries_.end()) return;
             if(phys::CharacterController* c2=phys_->character(id)) c2->move(it->second.rootVel,fixed); }); } } } }
-  for(Entry* e:work_) if(e->loco||e->spring) if(Object* o=world_.find(e->id)) driveCharacter(*e,*o,dt,view);
+  for(Entry* e:work_) if(e->loco||e->spring||e->face) if(Object* o=world_.find(e->id)) driveCharacter(*e,*o,dt,view);
   // ---- 3. evaluation (parallel over characters) ----
   auto run=[&](size_t b,size_t en){ for(size_t i=b;i<en;i++){ Entry& e=*work_[i]; e.an->update(dt,!e.culled);
       if(!e.culled&&e.an->poseValid()){ const auto& g=e.an->globals(); evalParts(e,e.an->pose(),g);

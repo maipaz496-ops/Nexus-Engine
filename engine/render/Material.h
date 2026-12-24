@@ -22,9 +22,10 @@ enum MaterialSwitch:uint32_t { kSwitchPackedORM=1u<<0,       // Metallic slot ho
                                kSwitchUnlit=1u<<2,            // emissive + base colour only, no lighting
                                kSwitchMetalRoughGB=1u<<3,
                                kSwitchWater=1u<<4,
-                               kSwitchSplat=1u<<5, kSwitchRooms=1u<<6 /* window panes that show rooms with depth (nx_rooms.glsl, Vulkan) */ };          // Stage 9.5: terrain splat: Base = RGBA layer weights, Normal / Metallic / Roughness / AO slots = layer 0..3 albedo (tiled by world XZ x UVTiling)          // Stage 9.4: water surface shading (fine ripple normals, Fresnel opacity, low roughness)   // glTF metallicRoughnessTexture in the Metallic slot (G=Roughness,
+                               kSwitchSplat=1u<<5, kSwitchRooms=1u<<6 /* window panes that show rooms with depth (nx_rooms.glsl, Vulkan) */,
+                               kSwitchCharacter=1u<<7, kSwitchSkin=1u<<8, kSwitchHair=1u<<9 /* people in RenderSettings::lite: they choose the pipeline (Renderer::meshPipeline) and never reach the GPU flags; Skin and Hair imply Character */ };          // Stage 9.5: terrain splat: Base = RGBA layer weights, Normal / Metallic / Roughness / AO slots = layer 0..3 albedo (tiled by world XZ x UVTiling)          // Stage 9.4: water surface shading (fine ripple normals, Fresnel opacity, low roughness)   // glTF metallicRoughnessTexture in the Metallic slot (G=Roughness,
                                                               // B=Metallic); AO stays in its own slot (R). PackedORM wins if both set.
-constexpr uint32_t kAllMaterialSwitches=kSwitchPackedORM|kSwitchNormalGreenDown|kSwitchUnlit|kSwitchMetalRoughGB|kSwitchWater|kSwitchSplat|kSwitchRooms;
+constexpr uint32_t kAllMaterialSwitches=kSwitchPackedORM|kSwitchNormalGreenDown|kSwitchUnlit|kSwitchMetalRoughGB|kSwitchWater|kSwitchSplat|kSwitchRooms|kSwitchCharacter|kSwitchSkin|kSwitchHair;
 // Flags written to MaterialGPU::flags (switches + derived bits). Must match Shaders.metal.
 enum MaterialGpuFlags:uint32_t { kGpuPackedORM=1u<<0, kGpuNormalGreenDown=1u<<1, kGpuUnlit=1u<<2, kGpuHasNormalMap=1u<<3,
                                  kGpuMasked=1u<<4, kGpuTranslucent=1u<<5, kGpuTwoSided=1u<<6, kGpuMetalRoughGB=1u<<7, kGpuWater=1u<<8, kGpuSplat=1u<<9, kGpuRooms=1u<<10 };
@@ -90,6 +91,7 @@ public:
   bool setSwitches(MaterialHandle h,uint32_t switches);
   BlendMode blendMode(MaterialHandle h);
   bool twoSided(MaterialHandle h);
+  uint32_t switches(MaterialHandle h);
 
   const MaterialGPU& gpuData(MaterialHandle h);          // resolved, packed
   uint32_t gpuIndex(MaterialHandle h)const{ return h.index; }

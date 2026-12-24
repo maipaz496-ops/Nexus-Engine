@@ -4,7 +4,12 @@ precision highp float; precision highp int;
 // Scene shading for small mobile GPUs (RenderSettings::lite). Same inputs and look as scene.frag at a fraction of the cost:
 //   one or two directional lights (sun / moon) with a single 4-tap shadow lookup, Lambert street lamps, analytic sky ambient (no probes, DFG table, SSAO, planar copy),
 //   textures only when the material really has them, 16-bit maths (mediump) for colours, and no `discard` in the opaque variant so tile GPUs can reject hidden pixels.
+//   Characters (-DNX_CHAR, picked by MaterialSwitch, the city never pays for it): fs_lite_char (clothes) | fs_lite_skin (+NX_SKIN) | fs_lite_hair (+NX_HAIR) | fs_lite_hair_masked (+NX_HAIR NX_MASKED).
+//   They add a camera-side fill and a rim (f.aoParams.w, follows the time of day) and drop windows, rooms and unlit.
 //   fs_lite (opaque) | fs_lite_masked (-DNX_MASKED, also LOD cross-fades) | fs_lite_blend (-DNX_TRANSLUCENT, water included)
+#if defined(NX_MASKED) && !defined(NX_HAIR)
+#define NX_LEAVES
+#endif
 #include "nx_types.glsl"
 #include "nx_rooms.glsl"
 layout(location = 0) in vec3 vWorldPos;
@@ -49,7 +54,7 @@ vec3 glassSky(vec3 R) {
   s += f.sunColor.rgb * (0.10 * g + 0.45 * pow(g, 24.0)); return mix(s * 0.22, s, smoothstep(h - 0.05, h + 0.05, R.y)); }
 void main() {
   uint mi = inst[vInstance].meta.x, flags = materials[mi].flags.x, uvSets = materials[mi].flags.y;
-#ifdef NX_MASKED
+#ifdef NX_LEAVES
   uint fw = inst[vInstance].meta.w;
   if ((fw & 4u) != 0u) { float t = float(fw >> 24) * (1.0 / 255.0), n = ign(gl_FragCoord.xy); if (((fw & 8u) != 0u) ? (n < t) : (n >= t)) discard; }
 #endif
@@ -58,13 +63,20 @@ void main() {
   mediump vec4 base = TEX(tBase, UV(kSlotBase)) * materials[mi].baseColor;
 #ifdef NX_MASKED
   base.a *= 1.0 + 0.30 * max(0.0, textureQueryLod(sampler2D(tBase, smp), uv0).x);   // the averaged alpha of the small mips would eat distant leaves
+#ifdef NX_LEAVES
   { vec3 gn = cross(dFdx(vWorldPos), dFdy(vWorldPos)); float e = dot(gn, f.cameraPos.xyz - vWorldPos); base.a *= smoothstep(0.004, 0.06, e * e / max(dot(gn, gn) * dot(f.cameraPos.xyz - vWorldPos, f.cameraPos.xyz - vWorldPos), 1e-20)); }   // cards seen edge-on would show as streaks
+#endif
   if (base.a < materials[mi].aoClip.y) discard;
 #endif
   mediump vec4 mr = materials[mi].mrsn; mediump float metallic = mr.x, rough = mr.y;
   if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec2 gb = TEX(tMetal, UV(kSlotMetal)).gb; rough *= gb.x; metallic *= gb.y; }
   mediump vec3 emissive = vec3(0.0); vec4 em = materials[mi].emissive; if (em.w * (em.x + em.y + em.z) > 0.0) emissive = TEX(tEmissive, UV(kSlotEmissive)).rgb * em.rgb * em.w;
   mediump vec3 N = normalize(vNormal); if (!gl_FrontFacing) N = -N;
+#ifdef NX_CHAR
+  mediump vec3 Ng = N;
+#else
+#define Ng vNormal
+#endif
   vec3 toEye = f.cameraPos.xyz - vWorldPos; float dist = length(toEye); mediump vec3 V = toEye / dist;
   if ((flags & kHasNormalMap) != 0u) {
     mediump vec3 nt = TEX(tNormal, UV(kSlotNormal)).xyz * 2.0 - 1.0; if ((flags & kNormalGreenDown) == 0u) nt.y = -nt.y; nt.xy *= mr.w;
@@ -76,26 +88,49 @@ void main() {
     mediump vec2 rip = vec2(cos(w1.x + w1.y * 0.6) * 0.6 + cos(w2.x * 1.3 - w2.y) * 0.35, cos(w1.y - w1.x * 0.5) * 0.6 + cos(w2.y * 1.1 + w2.x * 0.7) * 0.35);
     N = normalize(N + vec3(rip.x, 0.0, rip.y) * (0.03 + 0.06 * nearF)); rough = 0.12; metallic = 0.0; }
 #endif
+#ifndef NX_CHAR
   if ((flags & kUnlit) != 0u) { outColor = vec4(base.rgb + emissive, 1.0); if (vUV1.y > 0.0) outColor.rgb = nxInterior(base.rgb, vTangent.xyz, vUV1, rough, vWorldPos, toEye / dist, mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w); return; }   // furnished rooms carry their light
   bool glass = rough < 0.1;
-#ifndef NX_MASKED
+#else
+  const bool glass = false;
+#endif
+#if !defined(NX_MASKED) && !defined(NX_CHAR)
   if ((flags & kRooms) != 0u) { vec2 tilt; vec3 T = normalize(vTangent.xyz), W = normalize(vNormal); emissive = nxRoom(tBase, smp, uv0, W, T, toEye / dist, em.w, mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w, materials[mi].baseColor.rgb, tilt); base.rgb = vec3(0.0); N = normalize(W + T * tilt.x + vec3(0.0, tilt.y, 0.0)); }
 #endif
   rough = clamp(rough, 0.08, 1.0); metallic = saturate(metallic);
   mediump vec3 diffuse = base.rgb * (1.0 - metallic), f0 = mix(vec3(0.08 * mr.z), base.rgb, metallic);
   mediump float NoV = saturate(dot(N, V)), fr = 1.0 - NoV; fr *= fr; fr *= fr;
-#ifdef NX_MASKED
+#ifdef NX_LEAVES
   fr = 0.0;   // the soft normals of foliage are not real surfaces: no rim reflection
 #endif
   mediump vec3 lit = vec3(0.0), spec = vec3(0.0);
+#ifdef NX_HAIR   // Kajiya-Kay along the strand (v of the UV map, root to tip): white-ish lobe towards the root, broad tinted lobe towards the tip, both broken up by the painted strands
+  mediump vec3 S = normalize(cross(N, vTangent.xyz)) * vTangent.w; mediump float SoV = dot(S, V), jit = (base.g - 0.3) * 0.3;
+#endif
   uint dirs = min(f.counts.x, 2u);
   for (uint i = 0u; i < dirs; i++) {
     mediump vec3 L = -lights[i].directionType.xyz; mediump float NoL = dot(N, L);
-#ifdef NX_MASKED   // foliage: light wraps around the crown and glows through the leaves when the sun is behind them
+#ifdef NX_HAIR
+    { mediump float sh = sunShadow(i, Ng), VoL = dot(V, L), il = inversesqrt(max(2.0 + 2.0 * VoL, 0.02)), SoH = (dot(S, L) + SoV) * il, NoH = (NoL + dot(N, V)) * il;
+      mediump float a = SoH - NoH * (0.10 + jit), b = SoH + NoH * (0.14 - jit), back = saturate(-VoL), wrap = saturate(NoL * 0.65 + 0.35); a = saturate(1.0 - a * a); b = saturate(1.0 - b * b);
+      a *= a; a *= a; a *= a; a *= a; a *= a; b *= b; b *= b; b *= b;
+      mediump vec3 rad = lights[i].color.rgb * sh; lit += rad * ((wrap + back * back * (0.25 + 0.75 * fr)) * (1.0 / kPI)); spec += rad * wrap * (a * 0.05 + b * 0.11 * base.rgb); continue; }
+#endif
+#ifdef NX_SKIN   // light bleeds past the terminator and into the shadow edge, red furthest
+    { const mediump vec3 w = vec3(0.34, 0.13, 0.08); if (NoL <= -0.34) continue; mediump float sh = sunShadow(i, Ng);
+      lit += lights[i].color.rgb * saturate((NoL + w) / (1.0 + w)) * vec3(sqrt(sh), sh, sh) * (1.0 / kPI); if (NoL <= 0.0) continue;
+      mediump vec3 rad = lights[i].color.rgb * (NoL * sh); spec += rad * (fr * saturate(-dot(V, L)) * 0.35);
+      vec3 H = normalize(V + L); float NoH = saturate(dot(N, H)), VoH = saturate(dot(V, H)), a = max(rough * rough, 0.012), d = (NoH * a * a - NoH) * NoH + 1.0, q = 1.0 - VoH, q2 = q * q;
+      spec += (f0 + (1.0 - f0) * (q2 * q2 * q)) * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad; continue; }
+#endif
+#ifdef NX_LEAVES   // foliage: light wraps around the crown and glows through the leaves when the sun is behind them
     mediump float sh = sunShadow(i, vNormal), back = saturate(-dot(V, L)); back *= back; lit += lights[i].color.rgb * (sh * (saturate(NoL * 0.65 + 0.35) + 0.45 * back * back) * (1.0 / kPI)); continue;
 #endif
     if (NoL <= 0.0) continue;
-    mediump vec3 rad = lights[i].color.rgb * (NoL * sunShadow(i, vNormal)); lit += rad * (1.0 / kPI);
+    mediump vec3 rad = lights[i].color.rgb * (NoL * sunShadow(i, Ng)); lit += rad * (1.0 / kPI);
+#ifdef NX_CHAR
+    spec += rad * (fr * saturate(-dot(V, L)) * 0.35);
+#endif
     if (rough < 0.8) {   // GGX with the cheap visibility term of Karis (mobile); highp where the lobe is sharp
       vec3 H = normalize(V + L); float NoH = saturate(dot(N, H)), VoH = saturate(dot(V, H)), a = max(rough * rough, 0.012), d = (NoH * a * a - NoH) * NoH + 1.0;
       spec += (f0 + (1.0 - f0) * pow(1.0 - VoH, 5.0)) * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad; }
@@ -103,16 +138,33 @@ void main() {
   uint n = inst[vInstance].meta.z & 255u;
   for (uint k = 0u; k < n; k++) {
     uint li = (inst[vInstance].lights[k >> 2] >> ((k & 3u) * 8u)) & 255u; vec3 d = lights[li].positionRange.xyz - vWorldPos; float d2 = dot(d, d), rg = lights[li].positionRange.w;
-    if (d2 >= rg * rg) continue; float x = d2 / (rg * rg), w = 1.0 - x * x, att = w * w / (d2 + 1.0) * saturate(dot(N, d) * inversesqrt(d2));
+    if (d2 >= rg * rg) continue; float x = d2 / (rg * rg), w = 1.0 - x * x, att = w * w / (d2 + 1.0) * saturate(
+#if defined(NX_SKIN) || defined(NX_HAIR)
+      0.2 + 0.8 *
+#endif
+      dot(N, d) * inversesqrt(d2));
     if (uint(lights[li].directionType.w) == 2u) att *= spotAttenuation(dot(-d * inversesqrt(d2), lights[li].directionType.xyz), lights[li].spot.x, lights[li].spot.y);
-#ifndef NX_MASKED
+#if !defined(NX_MASKED) && !defined(NX_CHAR)
     if (glass && rg > 20.0) { float a = max(dot(reflect(-V, N), d) * inversesqrt(d2), 0.0); a *= a; a *= a; a *= a; a *= a; a *= a; spec += lights[li].color.rgb * (0.05 * w * w / (d2 * 0.05 + 1.0) * a * a * a); }   // street lamps mirrored in the glass
 #endif
     lit += lights[li].color.rgb * (att * (1.0 / kPI)); }
   mediump vec3 amb = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.5 + 0.5 * N.y) * f.skyZenith.w;
+#ifdef NX_HAIR   // the underside of a lock is lit through the thin hair above it
+  if (!gl_FrontFacing) amb = mix(amb, f.skyHorizon.rgb * (1.8 * f.skyZenith.w), saturate(-1.4 * N.y - 0.1));
+#endif
+#ifdef NX_CHAR   // never a black cut-out: a soft light from the camera where no other light falls, and a rim from the sky behind
+  mediump vec3 rim = (amb * 0.35 + f.aoParams.w * 1.5) * (fr * (0.6 + 0.4 * N.y)); amb += f.aoParams.w * (0.35 + 0.65 * NoV) * saturate(1.0 - 2.0 * lit.g);
+#endif
   mediump vec3 col = diffuse * (lit + amb) + spec + emissive; mediump float alpha = 1.0;
+#ifdef NX_HAIR
+  { mediump float il = inversesqrt(2.0 + 2.0 * abs(V.y)), b = (S.y + SoV) * il + (N.y + NoV) * il * (0.10 - jit); b = saturate(1.0 - b * b); b *= b; b *= b; b *= b; col += (amb * b * 0.28 + rim) * base.rgb; }   // the sky's own soft ring; no mirror
+#else
+#ifdef NX_CHAR
+  col += rim * (0.35 + 0.65 * base.rgb);
+#endif
   if (rough >= 0.6) col += amb * (f0 * 0.8 + fr * (1.0 - rough) * 0.5 * (1.0 - f0));   // rough surfaces: blurred sky
   else { vec3 R = reflect(-V, N); col += (glass ? glassSky(R) : vec3(skyAt(R))) * (f0 + (1.0 - f0) * fr * (1.0 - rough)); }
+#endif
 #ifdef NX_TRANSLUCENT
   alpha = base.a;
   if (water) { alpha = mix(alpha, 1.0, fr); mediump vec3 R = reflect(-V, N); R.y = abs(R.y);

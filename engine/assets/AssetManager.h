@@ -27,7 +27,7 @@ struct ModelHandle { uint32_t index=0xFFFFFFFFu, gen=0; bool valid()const{ retur
 enum class AssetState:uint8_t { Invalid, Loading, Ready, Failed };
 const char* toString(AssetState);
 
-struct GpuPrimitive { GpuMesh mesh; MaterialHandle material; AABB bounds{}; std::vector<GpuMesh> lods; uint32_t lodGroup=0xFFFFFFFFu; };   // Stage 10.2: lods = coarser levels generated at load, lodGroup = Renderer LOD group (mesh = level 0)
+struct GpuPrimitive { GpuMesh mesh; MaterialHandle material; AABB bounds{}; std::vector<GpuMesh> lods; uint32_t lodGroup=0xFFFFFFFFu, shadowProxy=0xFFFFFFFFu; };   // Stage 10.2: lods = coarser levels generated at load, lodGroup = Renderer LOD group (mesh = level 0)
 struct ModelAsset {
   std::string key;                                        // canonical path (cache key)
   ModelData data;                                         // hierarchy, skins, animations, material descriptions, bounds;
@@ -52,7 +52,10 @@ struct AssetStats { uint32_t ready=0, loading=0, failed=0, instances=0; uint64_t
 // Stage 10.2: simplified LOD levels are generated from the CPU geometry when a model is uploaded (non-skinned primitives with at least minTriangles triangles);
 // ratios are relative to the original triangle count. Costs load time and ~(sum of ratios) x the geometry memory; off by default.
 struct AutoLodDesc { bool enabled=false; std::vector<float> ratios{.5f,.25f,.1f}; uint32_t minTriangles=300; };
-struct AssetManagerDesc { bool backgroundThread=true; bool keepCpuGeometry=false; uint32_t maxFinalizePerUpdate=4; ModelImportOptions import; AutoLodDesc autoLod; };
+// Skinned models with at least minTriangles triangles per mesh cast their shadow with one merged, simplified mesh (MeshOptimizer.h shadowProxy) instead of every part at full detail,
+// once per cascade. cell: metres. 0 = off. Fine alpha-cut parts are not in it.
+struct ShadowProxyDesc { float cell=.012f, coarseCell=.028f /* used where a shadow texel is at least this big */; uint32_t minTriangles=8000; };
+struct AssetManagerDesc { bool backgroundThread=true; bool keepCpuGeometry=false; uint32_t maxFinalizePerUpdate=4; ModelImportOptions import; AutoLodDesc autoLod; ShadowProxyDesc shadowProxy; };
 
 class AssetManager {
 public:

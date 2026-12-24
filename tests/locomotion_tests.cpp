@@ -24,7 +24,7 @@ static Skeleton chain(){ Skeleton s; BoneXform h; h.t={0,1.5f,0}; int b=s.addBon
   int a=s.addBone("spring_hair_back_1",b,r); BoneXform c; c.t={0,.1f,0}; a=s.addBone("spring_hair_back_2",a,c); s.addBone("spring_hair_back_3",a,c); return s; }
 static void testSprings(){
   std::printf("spring bones\n"); Skeleton sk=chain(); Pose bind; bind.setBind(sk); BoneXform root;
-  { SpringBones sb(sk); CHECK(sb.count()==3); SpringParams calm=SpringBones::defaults("spring_hair_x"); calm.wind=0; sb.setParams("spring_",calm);
+  { SpringBones sb(sk); CHECK(sb.count()==3); HairParams calm=SpringBones::hairDefaults("spring_hair_x"); calm.wind=0; sb.setHair("spring_",calm);
     for(int i=0;i<120;i++){ Pose p=bind; sb.update(p,root,1.f/60); CHECK(poseIsFinite(p)); } CHECK(sb.maxAngleDeg()<.5f);                         // at rest it keeps the modelled shape
     float moving=0; for(int i=0;i<60;i++){ root.t.z+=5.f/60; Pose p=bind; sb.update(p,root,1.f/60); moving=std::max(moving,sb.maxAngleDeg()); } CHECK(moving>4.f&&moving<=33.f);   // trails when the head starts to run
     for(int i=0;i<180;i++){ Pose p=bind; sb.update(p,root,1.f/60); } CHECK(sb.maxAngleDeg()<1.f);                                                // and settles again
