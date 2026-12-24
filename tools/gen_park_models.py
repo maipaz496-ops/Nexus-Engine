@@ -218,11 +218,25 @@ class Bld:
         for k, (o, d, n, L) in enumerate(s.sides(x0, x1, z0, z1)):
             c = max(2, round(L / 7.2))
             if not s.lod:
-                for j in range(c + 1): a = min(max(j * L / c, .35), L - .35); s.obox('concrete', o, d, n, a - .35, a + .35, 0, h, 0, .7, 'flr')
+                at = [min(max(j * L / c, .35), L - .35) for j in range(c + 1)]
+                if k == side: at = [a for a in at if abs(a - L / 2) > w / 2 + 1.2] + [L / 2 - w / 2 - .1, L / 2 + w / 2 + .1]      # nothing stands in front of the door
+                for a in at: s.obox('concrete', o, d, n, a - .35, a + .35, 0, h, 0, .7, 'flr'); p, q = o + d * (a - .35), o + d * (a + .35) + n * .7; s.solid(min(p[0], q[0]), max(p[0], q[0]), 0, h, min(p[2], q[2]), max(p[2], q[2]))
             if k == side:
                 m = L / 2; s.obox(mat, o, d, n, m - w / 2, m + w / 2, h - .9, h - .55, 0, 3.6); s.obox('wood', o, d, n, m - w / 2 + .1, m + w / 2 - .1, h - .95, h - .9, 0, 3.5, 'b')
-                for a in (m - 1.43, m + 1.35): s.obox('metal', o, d, n, a, a + .08, 0, h - .9, .02, .14, 'flr')
-                s.obox('metal', o, d, n, m - 1.43, m + 1.43, 2.6, 2.72, .02, .14, 'ftb')
+                s.entrance(o, d, n, m, h - .9, w)
+    def entrance(s, o, d, n, m, top, w):
+        """timber portal with a light line, two glass leaves slid open, a mat and planters"""
+        t = min(top, 3.3); s.obox('wood', o, d, n, m - 1.75, m - 1.36, 0, t, -.2, .75, 'flr'); s.obox('wood', o, d, n, m + 1.36, m + 1.75, 0, t, -.2, .75, 'flr'); s.obox('wood', o, d, n, m - 1.75, m + 1.75, 2.72, t, -.2, .75, 'ftb')
+        s.obox('led', o, d, n, m - 1.36, m - 1.33, .1, 2.70, .60, .66, 'flr'); s.obox('led', o, d, n, m + 1.33, m + 1.36, .1, 2.70, .60, .66, 'flr'); s.obox('led', o, d, n, m - 1.33, m + 1.33, 2.69, 2.72, .60, .66, 'fb')
+        s.obox('metal', o, d, n, m - 1.2, m + 1.2, .046, .062, .85, 2.3, 'flrt')
+        if s.lod: return
+        for a in (m - w / 2 + 1.2, m + w / 2 - 1.2): s.obox('led', o, d, n, a - .05, a + .05, top - .07, top - .055, .6, 3.2, 'b')
+        for e in (-1, 1):
+            a = m + e * 2.55; s.obox('metal', o, d, n, a - .55, a + .55, 0, .55, .25, .85, 'flrt'); P = o + d * a + n * .55
+            for q in range(5): x = (q - 2) * .2; s.green(o, d, n, a + x - .3, a + x + .3, .12, .62 + .08 * (q % 2), .95, .6) if q % 2 == 0 else None
+            p, q = o + d * (a - .55), o + d * (a + .55) + n * .85; s.solid(min(p[0], q[0]), max(p[0], q[0]), 0, .9, min(p[2], q[2]), max(p[2], q[2]))
+            g0, g1 = (m - 2.62, m - 1.38) if e < 0 else (m + 1.38, m + 2.62)                                                       # the open leaf, behind the fixed glass
+            for u in (g0, g1 - .05): s.obox('metal', o, d, n, u, u + .05, .06, 2.6, -.16, -.10, 'flr'); s.me.rect('metal', o + d * (u + .05) - n * .16 + V(0, .06, 0), d * -.05, V(0, 2.54, 0), -n)
     def inside(s, x0, x1, z0, z1, h, side, theme):
         """ground floor: near level = furnished storey behind clear glass with an open doorway; far level = painted shop windows"""
         t = .15; F = .055; sd = s.sides(x0, x1, z0, z1); m = sd[side][3] / 2
@@ -319,19 +333,24 @@ def shifted_boxes(l):                                          # stacked white f
     s.roof(a0, a1, b0, b1, y, 'white', 6); return s
 def cultural(l):                                               # low pavilion: timber screens under a floating roof
     s = Bld(6, l); x0, x1, z0, z1 = 254.5, 309.5, 339.5, 384.5; s.apron(x0, x1, z0, z1, 6., hole=[(x0 + 3, x1 - 3, z0 + 3, z1 - 3)]); s.solid(x0, x1, 9.4, 10.3, z0, z1); a0, a1, b0, b1 = x0 + 3, x1 - 3, z0 + 3, z1 - 3
-    s.inside(a0, a1, b0, b1, 9.4, 2, 'museo'); s.slab('white', x0, x1, z0, z1, 9.4, 10.3, 2.2); s.slab('wood', x0, x1, z0, z1, 9.36, 9.4, 2.0, 'y')
+    s.inside(a0, a1, b0, b1, 9.4, 2, 'museo'); s.entrance(V(a0, 0, b0), V(0, 0, 1), V(-1, 0, 0), (b1 - b0) / 2, 4.4, 9.); s.slab('white', x0, x1, z0, z1, 9.4, 10.3, 2.2); s.slab('wood', x0, x1, z0, z1, 9.36, 9.4, 2.0, 'y')
     for q, (o, d, n, L) in enumerate(s.sides(a0, a1, b0, b1)):
         s.obox('metal', o, d, n, 0, L, 4.5, 4.8, 0, .15, 'ftb')
         for a, b in ((0, L * .24), (L * .70, L)): s.obox('wood', o, d, n, a, b, 1.0 if a else 0, 8.6, .5, .85)
         c = round(L / 8)
-        for j in range(c + 1): a = j * L / c; s.obox('white', o, d, n, a - .16, a + .16, 0, 9.4, 3.2, 3.52, 'flr' if not l else 'f')
+        for j in [j for j in range(c + 1) if q != 2 or abs(j * L / c - L / 2) > 2]: a = j * L / c; s.obox('white', o, d, n, a - .16, a + .16, 0, 9.4, 3.2, 3.52, 'flr' if not l else 'f')
     s.box('white', x0 + 14, x1 - 14, 10.3, 14.6, z0 + 12, z1 - 12); s.solid(x0 + 14, x1 - 14, 10, 14.6, z0 + 12, z1 - 12); s.glass(x0 + 13.98, x1 - 13.98, 11.2, 13.8, z0 + 11.98, z1 - 11.98, 'office', fh=2.6); s.roof(x0 + 14, x1 - 14, z0 + 12, z1 - 12, 14.6, 'white', 4); return s
+def paths():   # paved ways from the sidewalks to every door
+    me = Mesh()
+    for a, b, c, e in ((215., 236., 43., 47.), (268., 272., 74., 103.5), (273., 277., 166.5, 185.), (304., 318.5, 43., 47.), (381.5, 400., 44., 48.), (270., 274., 215., 226.), (315.5, 325.5, 338., 342.), (315.5, 319.5, 215., 338.), (215., 248.5, 360., 364.)):
+        me.box('pavers', V(a, -.1, c), V(b, .045, e), 'xXzZY'); solids.append((a, b, -.1, .045, c, e))
+    return me
 def pad(hi, lo):   # every level needs the same materials: two coin-sized quads at opposite corners stand in for what a level drops (and keep the size that the level switch is computed from)
     A = np.concatenate([np.array(q['p']) for q in hi.m.values()]); lo3, hi3 = A.min(0) + .5, A.max(0) - .5; lo3[1] = .5
-    for a, b in ((hi, lo), (lo, hi)):
-        for k in sorted(set(a.m) - set(b.m)):
+    for a, b in ((lo, hi), (hi, hi), (hi, lo)):
+        for k in sorted(set(a.m) if b is hi else set(a.m) - set(b.m)):
             for c in (lo3, hi3): b.quad(k, [c, c + V(.01, 0, 0), c + V(.01, .01, 0), c + V(0, .01, 0)], V(0, 0, 1), V(1, 0, 0), [(0, 0)] * 4)
-city = dict(streets); nodes = [(k, k, (0, 0, 0), 0, 1) for k in streets]; solids = []
+city = dict(streets); solids = []; city['Senderos_NOLOD'] = paths(); nodes = [(k, k, (0, 0, 0), 0, 1) for k in city]
 for nm, f in (('TorreBalcones', tower_balconies), ('OficinasVidrio', office_glass), ('LoftLadrillo', brick_loft), ('Terrazas', terraces), ('Cajas', shifted_boxes), ('CentroCultural', cultural)):
     hi, lo = f(0), f(1); q = hi.me.m.pop('interior'); P3 = np.array(q['p']).reshape(-1, 4, 3); C = P3.mean(1); mid = (P3.min((0, 1)) + P3.max((0, 1))) / 2; four = (C[:, 0] > mid[0]) * 2 + (C[:, 2] > mid[2])
     for w in range(4):                                                                                                       # furniture in four pieces: only what the camera can see is drawn
@@ -344,7 +363,7 @@ R_ = dict(tex='rooms.jpg', emis=(1, 1, 1), power=0, rough=.09, ior=1.9); G = dic
 CITY = dict(asphalt=dict(tex='asphalt.jpg', normal='asphalt_n.jpg', rough=.88), paint=dict(tex='paint.jpg', rough=.75), yellow=dict(tex='paint.jpg', base=(.98, .76, .20), rough=.75), manhole=dict(tex='manhole.jpg', rough=.6, metal=.3),
     pavers=dict(tex='pavers.jpg', normal='pavers_n.jpg', rough=.78), band=dict(tex='concrete.jpg', base=(.48, .49, .51), rough=.8), kerb=dict(tex='concrete.jpg', base=(.80, .80, .79), rough=.85), tactile=dict(tex='tactile.jpg', rough=.85), soil=dict(tex='soil.jpg', rough=1),
     concrete=dict(tex='concrete.jpg', base=(.82, .81, .79), rough=.85), white=dict(tex='plaster.jpg', base=(1, 1, 1), rough=.7), brick=dict(tex='brick.jpg', normal='brick_n.jpg', rough=.88), wood=dict(tex='wood.jpg', rough=.7), metal=dict(base=(.17, .175, .19), rough=.45, metal=.35),
-    fin=dict(base=(.80, .82, .84), rough=.4, metal=.5), rail=dict(base=(.52, .66, .68), rough=.12, metal=.1), solar=dict(base=(.05, .08, .17), rough=.2, metal=.2), gravel=dict(tex='concrete.jpg', base=(.60, .59, .57), rough=1),
+    fin=dict(base=(.80, .82, .84), rough=.4, metal=.5), rail=dict(base=(.52, .66, .68), rough=.12, metal=.1), led=dict(base=(.95, .95, .92), emis=(1, .90, .74), power=1, rough=.4), solar=dict(base=(.05, .08, .17), rough=.2, metal=.2), gravel=dict(tex='concrete.jpg', base=(.60, .59, .57), rough=1),
     windows=dict(R_), office=dict(R_, base=(.80, .95, 1.0)), lobby=dict(G, tex='lobby.jpg', emisTex='lobby_e.jpg'), interior=dict(tex='interior.png', unlit=True), int_wood=dict(tex='floor_wood.jpg', unlit=True), int_stone=dict(tex='floor_stone.jpg', unlit=True), leaf=dict(base=(.86, .84, .86), tex='leaf_platano_small.png', mask=True, rough=.85),
     vidrio=dict(base=(.55, .70, .72), alpha=.10, rough=.09, ior=1.9))
 cv2.imwrite(f'{T}/leaf_platano_small.png', cv2.resize(cv2.imread(f'{T}/leaf_platano.png', -1), (512, 512), interpolation=cv2.INTER_AREA))
