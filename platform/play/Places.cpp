@@ -16,7 +16,7 @@ std::shared_ptr<const audio::AudioClip> loadClip(const std::string& f){ std::sha
 void Places::shot(const std::string& n,float vol,float pitch){ auto it=clips_.find(n); if(it==clips_.end()) it=clips_.emplace(n,loadClip(assets_+"/audio/park/"+n+".wav")).first; if(!it->second) return; audio::VoiceParams p; p.volume=vol; p.pitch=pitch; p.spatial=false; p.priority=7; ed_->audioSystem().mixer().play(it->second,p); }
 void Places::create(World& w,Renderer& r,editor::Editor& e,const std::string& assets){
   w_=&w; r_=&r; ed_=&e; assets_=assets; std::ifstream in(assets+"/models/park/park_layout.json",std::ios::binary); const std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>()); Json L; std::string pe; if(!Json::parse(text,L,&pe)||!L["places"].isArray()||!L["storeys"].isObject()) return;
-  for(char k:{'A','B','C','H'}){ const Json& s=L["storeys"][std::string(1,k)]; if(!s.isObject()) return; Storey& o=kinds_[k]; o.w=s["w"].asFloat(); o.d=s["d"].asFloat(); o.h=s["h"].asFloat();
+  for(char k:{'A','B','C','H'}){ const Json& s=L["storeys"][std::string(1,k)]; if(!s.isObject()) return; Storey& o=kinds_[k]; o.w=s["w"].asFloat(); o.d=s["d"].asFloat(); o.h=s["h"].asFloat(); if(s["floors"].isArray()) for(const Json& q:s["floors"].items()) o.floors.push_back({q.at(0).asFloat(),q.at(1).asFloat(),q.at(2).asFloat(),q.at(3).asFloat(),q.at(4).asFloat()});
     for(const Json& b:s["solids"].items()){ std::array<float,6> v; for(size_t i=0;i<6;i++) v[i]=b.at(i).asFloat(); o.solids.push_back(v); } for(const Json& b:s["doors"].items()){ std::array<float,4> v; for(size_t i=0;i<4;i++) v[i]=b.at(i).asFloat(); o.doors.push_back(v); } }
   half_=L["lift"]["half"].asFloat(); depth_=L["lift"]["depth"].asFloat(); liftZ_=L["lift"]["z"].asFloat(); width_=L["lift"]["door"].asFloat(); std::map<std::string,ObjectId> id;
   for(ObjectId i:w.allIds()){ const Object* o=w.find(i); if(o&&o->name.rfind("Lugar ",0)==0) id[o->name.substr(6)]=i; }
@@ -91,4 +91,8 @@ void Places::screens(float,bool night){
     if(cabPlace_>=0) number(cabLevel_>places_[(size_t)cabPlace_].floors?30:cabLevel_); else number(0); }
   const int pic=(int)(clock_/7.f)%4; const float in=std::fmod(clock_,7.f), v[2]={(pic%2)*.5f,(pic/2)*.25f}, fade=std::min(1.f,std::min(in,7.f-in)*4.f); for(auto m:screens_){ M.setVector(m,"UVOffset",v,2); M.setScalar(m,"EmissiveIntensity",(night?.95f:1.9f)*(.15f+.85f*fade)); }
   for(auto m:signs_) M.setScalar(m,"EmissiveIntensity",night?.85f:.80f); for(auto m:numbers_) M.setScalar(m,"EmissiveIntensity",night?1.1f:1.7f); const float b=std::fmod(clock_,1.6f)<.35f?1.f:0.f; for(auto m:beacons_) M.setScalar(m,"EmissiveIntensity",(night?6.f:2.5f)*b+.05f); }
+int Places::floorAt(Vec3 q)const{
+  if(cur_<0||away_) return -1; if(inCab_) return 7; const Place& p=places_[(size_t)cur_]; auto it=kinds_.find(p.kind); if(it==kinds_.end()) return -1; const Storey& s=it->second; const Vec3 l=in(p,q);
+  if(onRoof_&&q.y>levelY(p,level_)-1.f) return l.z<-5.4f?4:2; if((p.floors&&level_<1)||std::fabs(l.x)>s.w||std::fabs(l.z)>s.d||std::fabs(q.y-levelY(p,level_))>1.2f) return -1;
+  int g=6; for(const auto& f:s.floors) if(l.x>=f[1]&&l.x<=f[2]&&l.z>=f[3]&&l.z<=f[4]) g=(int)f[0]; return g; }
 }

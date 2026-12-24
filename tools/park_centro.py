@@ -309,7 +309,7 @@ def storey(kind, s, floors):
         m = Mesh(); d = m.part('interior'); keep = [v for t in np.nonzero(four == w)[0] for v in range(t * 4, t * 4 + 4)]
         for key in 'pntul': d[key] = [q[key][v] for v in keep]
         d['i'] = [v for t in range(len(keep) // 4) for v in (t * 4, t * 4 + 1, t * 4 + 2, t * 4, t * 4 + 2, t * 4 + 3)]; M_[f'Piso{kind}{w}_NOLOD'] = m
-    M_[f'Piso{kind}Suelo_NOLOD'] = fm; glb(f'{O}/piso_{kind.lower()}.glb', borrow(CMAT, used(M_)), M_, [(k, k, (0, 0, 0), 0, 1) for k in M_]); MODS[kind] = dict(w=W, d=D, h=s.H, solids=[[round(float(v), 3) for v in b] for b in s.k.solids] + [[-W, W, -.30, 0, -D, D], [-W, W, s.H, s.H + .25, -D, D]], doors=[list(d) for d in s.doors])
+    M_[f'Piso{kind}Suelo_NOLOD'] = fm; glb(f'{O}/piso_{kind.lower()}.glb', borrow(CMAT, used(M_)), M_, [(k, k, (0, 0, 0), 0, 1) for k in M_]); MODS[kind] = dict(floors=[[5 if q_[0] == 'int_wood' else 6, *[round(float(v), 2) for v in q_[1:]]] for q_ in floors], w=W, d=D, h=s.H, solids=[[round(float(v), 3) for v in b] for b in s.k.solids] + [[-W, W, -.30, 0, -D, D], [-W, W, s.H, s.H + .25, -D, D]], doors=[list(d) for d in s.doors])
 c_ = PP.CW
 def split(W, D, x1, zb): return [('int_stone', -W, W, -c_, c_)] + [r for a in (-1, 1) for b in (-1, 1) for r in ((('int_wood', *sorted((0, a * x1)), *sorted((b * c_, b * D)))), ('int_wood', *sorted((a * x1, a * W)), *sorted((b * zb, b * D))), ('int_stone', *sorted((a * x1, a * W)), *sorted((b * c_, b * zb))))]
 storey('A', PP.housing(15., 11., 2.95, 8.5, 5.6, 2.6, 1, True), split(15., 11., 8.5, 5.6)); storey('B', PP.housing(13., 8.2, 2.8, 7.6, 4.1, 2.3, 2, False), split(13., 8.2, 7.6, 4.1))

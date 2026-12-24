@@ -36,6 +36,12 @@ struct PlayHost::Impl {
     const bool on=best<kReach&&(inside||lit==1); g->enabled=on; f->enabled=on&&!inside; if(!on) return;
     const Camera c=ed->viewCamera(); Vec3 t{c.position.x-p.x,0,c.position.z-p.z}; t=t*(1.f/std::max(.01f,length(t)));
     if(inside) at=at+t*1.6f; g->position=at; f->position=p+t*1.5f+Vec3{0,2.6f,0}; f->intensity=power*.16f*std::min(1.f,(kReach-best)/6.f); }
+  std::vector<uint8_t> soil; uint32_t soilN=0, soilK=0, soilC=0;   // suelo.bin (tools/park_suelo.py)
+  int underfoot(Vec3 p)const{                                        // for the footsteps: index of editor::ParkAudio::Ground
+    using P=editor::ParkAudio; if(const int f=places.floorAt(p);f>=0) return f; if(p.x>400.f&&p.x<1200.f&&std::fabs(p.z-200.f)<14.7f&&p.y>-.3f) return std::fabs(p.z-200.f)<10.f?P::Asphalt:P::Paving;
+    if(p.x>=0&&p.z>=0&&p.x<400.f&&p.z<400.f&&soilN){ const uint32_t i=(uint32_t)(p.x*2.f), j=(uint32_t)(p.z*2.f); return soil[std::min(j,soilN-1)*soilN+std::min(i,soilN-1)]; }
+    float u=0,v=0; const int c=city2.cornerAt(p.x,p.z,u,v); if(c>=0&&(uint32_t)c<soilK){ const uint32_t i=std::min((uint32_t)(u*2.f),soilC-1), j=std::min((uint32_t)(v*2.f),soilC-1); return soil[(size_t)soilN*soilN+((size_t)c*soilC+j)*soilC+i]; }
+    return P::SandG; }
   void scenery(const std::string& only=""){   // only: a zone that has just been loaded, the rest is done already
     // per-material touches the model file cannot carry: leaves sway, flat ground casts no shadow, windows and lamp heads glow at night
     size_t n=0; renderer->forEachDrawable([&](const Drawable&){ n++; }); if(n==tuned&&only.empty()) return; tuned=n; if(only.empty()) car.retune(); places.retune(); MaterialLibrary& M=renderer->materials();
@@ -80,6 +86,8 @@ bool PlayHost::start(rhi::IRenderDevice& device,const HostDesc& d,std::string* e
     for(ObjectId id:m.world->allIds()){ const Object* o=m.world->find(id); if(o&&o->light&&o->name=="Luz de local"){ LightDesc l=o->light->desc; m.world->find(id)->visible=false; m.world->touch(); l.enabled=false; m.power=l.intensity; m.glow=m.renderer->addLight(l); l.range=6.f; m.fill=m.renderer->addLight(l); } }
     m.world->incrementalSync=true; }
   m.zones.create(*m.world,*m.renderer,*m.assets,*m.ed,d.assetsRoot); m.city2.create(*m.world,*m.renderer,*m.scene,d.assetsRoot); m.places.create(*m.world,*m.renderer,*m.ed,d.assetsRoot); m.car.create(*m.world,*m.renderer,*m.ed,d.assetsRoot);
+  { std::ifstream in(d.assetsRoot+"/models/park/suelo.bin",std::ios::binary); char h[4]{}; uint32_t n[3]{}; in.read(h,4); in.read((char*)n,12); const size_t size=(size_t)n[0]*n[0]+(size_t)n[1]*n[2]*n[2];
+    if(in&&std::string(h,4)=="SUE1"&&n[0]==800&&n[2]==200&&size<(64u<<20)){ m.soil.resize(size); in.read((char*)m.soil.data(),(std::streamsize)size); if(in){ m.soilN=n[0]; m.soilK=n[1]; m.soilC=n[2]; } } m.ed->parkAudio().underfoot=[&m](Vec3 p){ return m.underfoot(p); }; }
   m.ed->update(); m.assets->waitIdle(std::chrono::milliseconds(20000)); m.ed->update();
   if(!m.ed->play(&e)||!m.ed->playerActive()){ if(error) *error="play: "+e; return false; }
   m.zones.settle(m.ed->rig()->feet()); m.tuned=0; m.scenery(); m.city2.update(m.ed->rig()->feet(),{},m.lit==1);
@@ -117,8 +125,8 @@ bool PlayHost::attachAudio(std::unique_ptr<audio::IAudioBackend> b){ setVolume(1
 void PlayHost::setVolume(float v){ if(i_->ed) i_->ed->audioSystem().setMasterVolume(v*1.4f); }   // phone speakers are small; the mixer's limiter catches the peaks
 void PlayHost::renderAudio(float* s,int n){ if(i_->ed) i_->ed->audioSystem().mixer().render(s,n); }
 std::string PlayHost::zones()const{ return i_->city2.inside()?i_->city2.report():i_->zones.report(); }
-std::string PlayHost::audioReport()const{ if(!i_->ed) return ""; const auto& c=i_->ed->parkAudio().count; const auto m=i_->ed->audioSystem().mixer().stats(); char b[256];
-  std::snprintf(b,sizeof b,"steps %d water %d jumps %d landings %d splashes %d strokes %d birds %d gulls %d | voices %d peak %.2f limited %llu",c.steps,c.waterSteps,c.jumps,c.landings,c.splashes,c.strokes,c.birds,c.gulls,m.active,m.peak,(unsigned long long)m.limited); return b; }
+std::string PlayHost::audioReport()const{ if(!i_->ed) return ""; const auto& c=i_->ed->parkAudio().count; const auto m=i_->ed->audioSystem().mixer().stats(); char b[320];
+  std::snprintf(b,sizeof b,"cesped %d asfalto %d vereda %d tierra %d grava %d madera %d piso %d metal %d arena %d | steps %d water %d jumps %d landings %d splashes %d strokes %d birds %d gulls %d | voices %d peak %.2f limited %llu",c.ground[0],c.ground[1],c.ground[2],c.ground[3],c.ground[4],c.ground[5],c.ground[6],c.ground[7],c.ground[8],c.steps,c.waterSteps,c.jumps,c.landings,c.splashes,c.strokes,c.birds,c.gulls,m.active,m.peak,(unsigned long long)m.limited); return b; }
 std::string PlayHost::stats()const{ const Impl& m=*i_; if(!m.renderer) return ""; char b[256];
   std::snprintf(b,sizeof b,"%.0f fps | GPU %.1f ms | CPU %.1f ms\nsim %.1f + draw %.1f | %ux%u | draws %u | %.0f MB | zona %s",m.fps,m.device->lastGpuFrameMs(),m.cpu,m.cpuSim,m.cpu-m.cpuSim,m.last.renderWidth,m.last.renderHeight,m.last.drawCalls,m.device->allocatedBytes()/1048576.0,zones().c_str()); return b; }
 }

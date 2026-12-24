@@ -22,8 +22,9 @@ public:
   void update(float dt,bool night,bool away); void retune(){ mats_=false; }          // away: in the car, nothing to use
   void use(); void go(int level); PlaceState state()const; void screens(float dt,bool night);
   bool onRoof()const{ return onRoof_; }
+  int floorAt(Vec3 p)const;                                                                                          // 5 wood, 6 stone, 7 the plate of the lift, 2/4 roof; -1: on the ground, or outside
 private:
-  struct Storey { float w=0,d=0,h=0; std::vector<std::array<float,6>> solids; std::vector<std::array<float,4>> doors; ObjectId model=0; std::vector<ObjectId> boxes; };
+  struct Storey { float w=0,d=0,h=0; std::vector<std::array<float,6>> solids; std::vector<std::array<float,4>> doors; std::vector<std::array<float,5>> floors; ObjectId model=0; std::vector<ObjectId> boxes; };
   struct Place { int kind=0; std::string name; Vec3 at{}; float yaw=0,first=0,fh=0,roof=0; int floors=0; };
   enum Lift { Closed, Called, Opening, Open, Closing, Moving };
   float levelY(const Place& p,int l)const{ return l<=0?p.at.y:l>p.floors?p.roof:p.first+(float)(l-1)*p.fh; }

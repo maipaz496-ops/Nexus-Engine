@@ -18,6 +18,7 @@ public:
   bool update(Vec3 at,Vec3 velocity,bool night);          // true when pieces were added or taken away
   bool inside()const{ return ok_&&at_.x>x0_-800.f+2.f; }
   bool away()const{ return first_.level!=0; }             // the first city is drawn as one mesh
+  int cornerAt(float x,float z,float& u,float& v)const;    // which kind of corner lies there and where in it (metres from its north-west); -1: none
   std::string report()const;                              // "2 D7": the corner the player is at (row letter, column number), or "puente"
   const std::vector<Vec3>& posts()const{ return posts_; } // trunks and lamp posts next to the player: x, radius, z
   static bool land(float x,float z,float in,Vec3& push,float& depth);   // false: outside the drivable ground, with the way back

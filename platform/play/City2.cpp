@@ -69,5 +69,6 @@ void City2::pools(bool night){
   for(size_t i=0;i<lights_.size();i++) if(LightDesc* l=r_->light(lights_[i])){ l->enabled=night&&i<L.size(); if(l->enabled) l->position=L[i].p; }
   posts_.clear(); for(const Near& n:P) posts_.push_back(n.p);
   for(size_t i=0;i<solids_.size();i++){ Transform t=w_->worldTransform(solids_[i]); const Vec3 to=i<P.size()&&P[i].p.y>0.f?Vec3{P[i].p.x,1.5f+(P[i].p.x<x0_?15.f:0.f),P[i].p.z}:Vec3{0,-90.f,0}; if(length(t.position-to)>.01f){ t.position=to; w_->setWorldTransform(solids_[i],t); } } }
+int City2::cornerAt(float x,float z,float& u,float& v)const{ if(!ok_) return -1; const int i=(int)std::floor((x-x0_)/size_), j=(int)std::floor((z-z0_)/size_); if(i<0||j<0||i>=ni_||j>=nj_) return -1; u=x-x0_-size_*(float)i; v=z-z0_-size_*(float)j; return kind_[(size_t)(j*ni_+i)]; }
 std::string City2::report()const{ if(at_.x<x0_) return "puente"; const int i=std::max(0,std::min(ni_-1,(int)((at_.x-x0_)/size_))), j=std::max(0,std::min(nj_-1,(int)((at_.z-z0_)/size_))); return std::string("2-")+(char)('A'+j)+std::to_string(i+1); }
 }
