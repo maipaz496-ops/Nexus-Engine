@@ -40,7 +40,7 @@ void run(){
       d.surface=[](VkInstance vi)->VkSurfaceKHR{ VkAndroidSurfaceCreateInfoKHR ci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR}; ci.window=g.have; VkSurfaceKHR s=VK_NULL_HANDLE; return g.have&&vkCreateAndroidSurfaceKHR(vi,&ci,nullptr,&s)==VK_SUCCESS?s:VK_NULL_HANDLE; };
       dev=nx::rhi::createVulkanDevice(d,&err); if(!dev){ setStatus("error: Video (Vulkan): "+err); dead=true; continue; }
       LOGI("GPU: %s",dev->deviceName().c_str()); { std::lock_guard<std::mutex> l(g.mu); g.gpu=dev->deviceName(); }
-      nx::play::HostDesc hd; hd.assetsRoot=g.assets; hd.projectDir=g.data; hd.width=w; hd.height=h; hd.deviceMemory=g.memory; hd.quality=nx::play::Quality::Low;
+      nx::play::HostDesc hd; hd.assetsRoot=g.assets; hd.projectDir=g.data; hd.width=w; hd.height=h; hd.deviceMemory=g.memory; hd.quality=nx::play::Quality::Low; hd.economy=1;
       host=std::make_unique<nx::play::PlayHost>(); bool ok=false; try{ ok=host->start(*dev,hd,&err); } catch(const std::exception& e){ err=e.what(); }
       if(!ok){ setStatus("error: "+err+" ["+dev->deviceName()+"]"); dead=true; continue; }
       { auto a=nx::audio::makeAAudioBackend(); nx::audio::AndroidAudio* p=a.get(); if(host->attachAudio(std::move(a))) audio=p; }

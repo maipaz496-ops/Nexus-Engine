@@ -84,8 +84,8 @@ bool ScenePhysics::buildEntry(ObjectId id,const Object& o,const Transform& wt,co
   if(e.hasRb){ const RigidbodyC& r=e.rb; d.mass=r.mass; d.useGravity=r.useGravity; d.linearDamping=r.drag; d.angularDamping=r.angularDrag; d.continuous=r.continuous; d.allowSleep=r.allowSleep;
     d.freezePosition=r.freezePosition; d.freezeRotation=r.freezeRotation; d.linearVelocity=carryLin?*carryLin:r.linearVelocity; d.angularVelocity=carryAng?*carryAng:r.angularVelocity; }
   e.h=pw_.create(d,&err); if(!e.h.valid()){ issue("'"+o.name+"': body rejected: "+err); return false; }
-  e.meshKey=key; e.mesh=mesh; e.lastPos=wt.position; e.lastRot=wt.rotation; entries_[id]=std::move(e); return true; }
-void ScenePhysics::destroyEntry(ObjectId id){ auto it=entries_.find(id); if(it==entries_.end()) return; BodyHandle h=it->second.h; entries_.erase(it); pw_.destroy(h); }
+  e.meshKey=key; e.mesh=mesh; e.lastPos=wt.position; e.lastRot=wt.rotation; entries_[id]=std::move(e); looseStale_=true; return true; }
+void ScenePhysics::destroyEntry(ObjectId id){ auto it=entries_.find(id); if(it==entries_.end()) return; BodyHandle h=it->second.h; entries_.erase(it); looseStale_=true; pw_.destroy(h); }
 
 bool ScenePhysics::start(std::string* first){
   if(running_) return true; issues_.clear(); issueSet_.clear(); log_.clear(); acc_=0; steps_=0; pw_.clear(); applySettings();
@@ -96,7 +96,7 @@ bool ScenePhysics::start(std::string* first){
     if(!o->collider||!world_.effectiveVisible(id)) continue; buildEntry(id,*o,world_.worldTransform(id),nullptr,nullptr); }
   markSynced(); if(first&&!issues_.empty()) *first=issues_[0]; return true; }
 void ScenePhysics::stop(){
-  if(!running_) return; running_=false; chars_.clear(); hinges_.clear(); entries_.clear(); pw_.onEvent=nullptr; pw_.clear(); meshCache_.clear(); deferred_.clear(); pendingDestroy_.clear(); }
+  if(!running_) return; running_=false; chars_.clear(); hinges_.clear(); entries_.clear(); looseStale_=true; pw_.onEvent=nullptr; pw_.clear(); meshCache_.clear(); deferred_.clear(); pendingDestroy_.clear(); }
 
 // ================================================================================================ World -> physics reconciliation
 void ScenePhysics::reconcile(ObjectId id){ const Object* o=world_.find(id); if(!o) return;       // transforms must be fresh
@@ -141,11 +141,13 @@ void ScenePhysics::runStep(int k,int n){
   const float dt=pw_.settings.fixedDt;
   for(auto& p:preSteps_) if(p.second) p.second(dt);
   const float t=n>0?(float)(k+1)/(float)n:1.f;
-  for(auto& kv:entries_){ Entry& e=kv.second; if(!e.kinMoving) continue;
+  if(looseStale_){ looseStale_=false; loose_.clear(); for(auto& kv:entries_) if(kv.second.type!=BodyType::Static) loose_.push_back({kv.first,&kv.second}); }      // map nodes do not move
+  for(auto& kv:loose_){ Entry& e=*kv.second; if(!e.kinMoving) continue;
     pw_.moveKinematic(e.h,e.kinFrom+(e.kinTo-e.kinFrom)*t,qslerp(e.kinQFrom,e.kinQTo,t)); if(k+1>=n) e.kinMoving=false; }
   pw_.step(); steps_++; }
 void ScenePhysics::writeBack(float alpha){
-  for(auto& kv:entries_){ Entry& e=kv.second; if(e.type!=BodyType::Dynamic) continue;
+  if(looseStale_){ looseStale_=false; loose_.clear(); for(auto& kv:entries_) if(kv.second.type!=BodyType::Static) loose_.push_back({kv.first,&kv.second}); }
+  for(auto& kv:loose_){ Entry& e=*kv.second; if(e.type!=BodyType::Dynamic) continue;
     bool sl=pw_.isSleeping(e.h); if(sl&&e.wasSleeping&&e.written) continue; e.wasSleeping=sl;
     Vec3 p; Quat q; if(!pw_.interpolatedPose(e.h,alpha,p,q)) continue;
     world_.setWorldTransform(kv.first,Transform{p,q,e.scale}); e.lastPos=p; e.lastRot=q; e.written=true; }

@@ -35,6 +35,7 @@ public:
   static bool land(float x,float z,float in,Vec3& push,float& depth);   // false: outside the drivable ground, with the way back
   float tall=70.f;                                        // a building is whole within this distance; its light version is always there
   float show=45.f, mid=200.f, far=1150.f;                 // metres
+  float reach=200.f;                                      // half a side of the square around the player in which the shops can be seen into
 private:
   struct Kind { std::vector<CarSim::Box> solid; std::vector<AABB> hides; std::vector<Vec3> glow; float top=0; }; struct Lot { int kind=0, turn=0; Vec3 at{}; };
   struct Lamp { float x,z,hx,hz,yaw,y; }; struct Tree { int kind; float x,z; }; struct Corner { std::vector<Tree> trees; std::vector<Lamp> lamps; };

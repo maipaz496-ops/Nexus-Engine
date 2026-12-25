@@ -30,6 +30,7 @@ int main(int argc,char** argv){
         in>>n; auto& P=nx::Profiler::instance(); P.setCpuClock(true); P.setEnabled(true); P.reset(); std::map<std::string,double> sum; double all=0; for(int k=0;k<n;k++){ const uint64_t t=nx::cpuClockNs(); host.frame(1.f/30.f); all+=(double)(nx::cpuClockNs()-t)*1e-6; P.endFrame(); for(auto& z:P.lastFrame()) sum[z.name]+=z.ms; }
         std::printf("CPU/frame %.2f ms:",all/n); for(auto& z:sum) if(z.second/n>.01) std::printf(" %s %.2f",z.first.c_str(),z.second/n); std::printf("\n"); P.setEnabled(false); }
       else if(c=="people") std::printf("people: %s\n",host.people().c_str());
+      else if(c=="nivel"){ int k=0; in>>k; host.setEconomy(k); }
       else if(c=="weather"){ int k=0; in>>k; host.setWeather(k); }
       else if(c=="sky") std::printf("sky: %s\n",host.weatherReport().c_str());
       else if(c=="answer"){ int k=0; in>>k; host.answer(k); }

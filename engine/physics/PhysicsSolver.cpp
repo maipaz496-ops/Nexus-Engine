@@ -11,7 +11,7 @@ inline float effMass(float imA,float imB,const Mat3& iA,const Mat3& iB,Vec3 rA,V
 
 // ================================================================================================ velocity integration
 void PhysicsWorld::integrateVelocities(float dt){
-  for(Body& b:bodies_){ if(!b.alive||b.type!=BodyType::Dynamic||b.sleeping) continue;
+  for(uint32_t li:loose_){ Body& b=bodies_[li]; if(!b.alive||b.type!=BodyType::Dynamic||b.sleeping) continue;
     Vec3 acc=b.useGravity?settings.gravity*b.gravityScale:Vec3{}; b.linVel+= (acc+b.force*b.invMass)*dt;
     if(b.quadDrag>0){ float sp=length(b.linVel); if(sp>1e-9f){ float ns=std::max(0.f,sp-b.quadDrag*sp*sp*b.invMass*dt); b.linVel=b.linVel*(ns/sp); } }
     b.angVel+=b.invInertiaWorld*b.torque*dt;
@@ -24,8 +24,7 @@ void PhysicsWorld::integrateVelocities(float dt){
 namespace {
 }
 void PhysicsWorld::prepareContacts(float dt){
-  sb_.resize(bodies_.size());
-  for(size_t i=0;i<bodies_.size();i++){ const Body& b=bodies_[i]; SB& s=sb_[i];
+  for(uint32_t i:loose_){ const Body& b=bodies_[i]; SB& s=sb_[i];
     if(!b.alive||b.type==BodyType::Static){ s=SB(); continue; }
     s.v=b.linVel; s.w=b.angVel; s.im=b.invMass; s.ii=b.invInertiaWorld; }
   auto makeRow=[&](Row& r,Vec3 d,Vec3 rA,Vec3 rB,const SB& A,const SB& B){ r.d=d; r.rnA=cross(rA,d); r.rnB=cross(rB,d); r.wA=A.ii*r.rnA; r.wB=B.ii*r.rnB;
@@ -51,12 +50,12 @@ void PhysicsWorld::solveVelocity(float dt){
         float l2=-rel(A,B,c.t2)*c.t2.mass; float n2=clampf(c.t2Imp+l2,-lim,lim); l2=n2-c.t2Imp; c.t2Imp=n2; apply(A,B,c.t2,l2); }
       for(int i=0;i<p.m.n;i++){ Contact& c=p.m.c[i]; float vn=rel(A,B,c.n); float l=-c.n.mass*(vn-c.vTarget); float nn=std::max(c.nImp+l,0.f); l=nn-c.nImp; c.nImp=nn; apply(A,B,c.n,l); } }
     solveJoints(dt,false); }
-  for(size_t i=0;i<bodies_.size();i++){ Body& b=bodies_[i]; if(!b.alive||b.type!=BodyType::Dynamic||b.sleeping) continue; b.linVel=sb_[i].v; b.angVel=sb_[i].w; } }
+  for(uint32_t i:loose_){ Body& b=bodies_[i]; if(!b.alive||b.type!=BodyType::Dynamic||b.sleeping) continue; b.linVel=sb_[i].v; b.angVel=sb_[i].w; } }
 
 // ================================================================================================ position integration + CCD
 void PhysicsWorld::integratePositions(float dt){
   ccdList_.clear();
-  for(uint32_t i=0;i<bodies_.size();i++){ Body& b=bodies_[i]; if(!b.alive||b.type==BodyType::Static||b.sleeping) continue;
+  for(uint32_t i:loose_){ Body& b=bodies_[i]; if(!b.alive||b.type==BodyType::Static||b.sleeping) continue;
     if(b.freezeP) { if(b.freezeP&FreezeX) b.linVel.x=0; if(b.freezeP&FreezeY) b.linVel.y=0; if(b.freezeP&FreezeZ) b.linVel.z=0; }
     if(b.freezeR) { if(b.freezeR&FreezeX) b.angVel.x=0; if(b.freezeR&FreezeY) b.angVel.y=0; if(b.freezeR&FreezeZ) b.angVel.z=0; }
     if(b.type!=BodyType::Dynamic||b.trigger) continue;
@@ -70,7 +69,7 @@ void PhysicsWorld::integratePositions(float dt){
       if(sweepShape(mover,rel,ShapeRef{&o.shape,o.shapePose()},settings.ccdSkin,h)&&h.toi<best) best=h.toi; };
     staticTree_.query(sw,visit); dynTree_.query(sw,visit); ccdToi_[n]=best; stats_.ccdSweeps++; }
   size_t cn=0;
-  for(uint32_t i=0;i<bodies_.size();i++){ Body& b=bodies_[i]; if(!b.alive||b.type==BodyType::Static||b.sleeping) continue;
+  for(uint32_t i:loose_){ Body& b=bodies_[i]; if(!b.alive||b.type==BodyType::Static||b.sleeping) continue;
     float f=1.f; if(cn<ccdList_.size()&&ccdList_[cn]==i){ f=ccdToi_[cn]; cn++; }
     if(b.type==BodyType::Kinematic&&b.hasTarget){ b.pos=b.tgtPos; b.rot=b.tgtRot; b.hasTarget=false; }
     else { b.pos+=b.linVel*(dt*f); b.rot=integrateQuat(b.rot,b.angVel,dt); }
@@ -144,6 +143,7 @@ void PhysicsWorld::solveJoints(float dt,bool){
 // ================================================================================================ sleeping
 void PhysicsWorld::updateSleeping(float dt){
   if(!settings.sleeping){ for(Body& b:bodies_) if(b.alive) b.sleepTimer=0; return; }
+  { bool any=false; for(uint32_t i:loose_) if(const Body& b=bodies_[i];b.type==BodyType::Dynamic&&!b.sleeping){ any=true; break; } if(!any) return; }
   const size_t n=bodies_.size(); uf_.resize(n); std::iota(uf_.begin(),uf_.end(),0u); islandMin_.assign(n,1e30f); islandSleepOk_.assign(n,1);
   auto find=[&](uint32_t x){ while(uf_[x]!=x){ uf_[x]=uf_[uf_[x]]; x=uf_[x]; } return x; };
   auto unite=[&](uint32_t a,uint32_t b){ a=find(a); b=find(b); if(a!=b) uf_[a]=b; };
@@ -153,11 +153,11 @@ void PhysicsWorld::updateSleeping(float dt){
   for(const Joint& j:joints_){ if(!j.alive) continue; Body& a=bodies_[j.a]; Body& b=bodies_[j.b];
     if(a.type==BodyType::Dynamic&&b.type==BodyType::Dynamic) unite(j.a,j.b); else if(a.type==BodyType::Dynamic) keepAwakeIfMoving(a,b); else if(b.type==BodyType::Dynamic) keepAwakeIfMoving(b,a); }
   const float sl2=settings.sleepLinear*settings.sleepLinear,sa2=settings.sleepAngular*settings.sleepAngular;
-  for(uint32_t i=0;i<n;i++){ Body& b=bodies_[i]; if(!b.alive||b.type!=BodyType::Dynamic||b.sleeping) continue;
+  for(uint32_t i:loose_){ Body& b=bodies_[i]; if(!b.alive||b.type!=BodyType::Dynamic||b.sleeping) continue;
     if(!b.allowSleep||lengthSq(b.linVel)>sl2||lengthSq(b.angVel)>sa2) b.sleepTimer=0; else b.sleepTimer+=dt;
     uint32_t r=find(i); islandMin_[r]=std::min(islandMin_[r],b.sleepTimer); }
   std::unordered_map<uint32_t,uint32_t> ids;
-  for(uint32_t i=0;i<n;i++){ Body& b=bodies_[i]; if(!b.alive||b.type!=BodyType::Dynamic||b.sleeping) continue; uint32_t r=find(i); if(islandMin_[r]<settings.sleepTime) continue;
+  for(uint32_t i:loose_){ Body& b=bodies_[i]; if(!b.alive||b.type!=BodyType::Dynamic||b.sleeping) continue; uint32_t r=find(i); if(islandMin_[r]<settings.sleepTime) continue;
     auto it=ids.find(r); uint32_t id; if(it==ids.end()){ id=nextIsland_++; ids[r]=id; sleepIslands_[id]={}; } else id=it->second;
     b.sleeping=true; b.island=id; b.linVel={}; b.angVel={}; sleepIslands_[id].push_back(i); } }
 }

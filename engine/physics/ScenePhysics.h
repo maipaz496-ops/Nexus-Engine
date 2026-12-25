@@ -130,6 +130,7 @@ private:
   std::string nameOf(ObjectId id)const;
 
   World& world_; PhysicsWorld pw_; bool running_=false; float acc_=0; uint64_t knownRev_=0, knownStruct_=0, knownPose_=0, steps_=0; uint32_t epoch_=0;
+  std::vector<std::pair<ObjectId,Entry*>> loose_; bool looseStale_=true;      // entries that are not static
   std::unordered_map<ObjectId,Entry> entries_; std::unordered_map<ObjectId,CharEntry> chars_; std::unordered_map<ObjectId,Handler> handlers_;
   std::unordered_map<std::string,std::shared_ptr<const TriMesh>> meshCache_;
   std::vector<std::function<void()>> deferred_; std::vector<std::pair<int,std::function<void(float)>>> preSteps_; int nextPre_=1;

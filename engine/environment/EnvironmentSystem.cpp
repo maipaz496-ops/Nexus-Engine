@@ -57,7 +57,8 @@ void EnvironmentSystem::triggerLightning(float dist){
 
 void EnvironmentSystem::update(const Camera& cam,float dt,bool advance){
   auto t0=std::chrono::steady_clock::now(); stats_.active=false; dt=std::max(0.f,std::min(.25f,std::isfinite(dt)?dt:0.f));
-  const ObjectId found=findActive();
+  const Object* same=advance&&obj_&&++look_%60?w_.find(obj_):nullptr;                                 // a running game: the one in use stays while it is on; the whole world is searched once a second
+  const ObjectId found=same&&same->environment&&same->environment->enabled&&w_.effectiveVisible(obj_)?obj_:findActive();
   if(found!=obj_){ obj_=found; haveApplied_=false; }
   Renderer& R=w_.renderer();
   if(!obj_){ if(moon_.valid()){ if(LightDesc* l=R.light(moon_)) l->enabled=false; } stopAmbience(); stats_.precipAlive=rain_.alive()+snow_.alive(); stats_.updateMs=0; return; }

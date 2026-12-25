@@ -37,7 +37,7 @@ BodyHandle PhysicsWorld::create(const BodyDesc& d,std::string* err){
   else if(d.shape.type==ShapeType::Plane&&d.type!=BodyType::Static) return fail("plane colliders are static only");
   if(!(d.material.friction>=0)||!(d.material.restitution>=0)) return fail("friction / restitution must be >= 0");
   uint32_t i; if(!freeBodies_.empty()){ i=freeBodies_.back(); freeBodies_.pop_back(); } else { i=(uint32_t)bodies_.size(); bodies_.emplace_back(); }
-  Body& b=bodies_[i]; uint32_t gen=b.gen; b=Body(); b.gen=gen; b.alive=true; b.type=d.type; b.shape=d.shape; b.shape.center={}; b.shape.rotation=Quat{};
+  Body& b=bodies_[i]; uint32_t gen=b.gen; b=Body(); b.gen=gen; b.alive=true; looseStale_=true; b.type=d.type; b.shape=d.shape; b.shape.center={}; b.shape.rotation=Quat{};
   b.com=d.shape.center; b.shapeRot=d.shape.rotation.normalized(); b.rot=d.rotation.normalized(); b.pos=d.position+b.rot.rotate(b.com); b.prevPos=b.pos; b.prevRot=b.rot;
   b.useGravity=d.useGravity; b.gravityScale=d.gravityScale; b.linDamp=std::max(0.f,d.linearDamping); b.angDamp=std::max(0.f,d.angularDamping); b.quadDrag=std::max(0.f,d.quadraticDrag);
   b.freezeP=d.freezePosition; b.freezeR=d.freezeRotation; b.ccd=d.continuous; b.allowSleep=d.allowSleep; b.trigger=d.isTrigger; b.layer=d.layer; b.mat=d.material; b.user=d.userData;
@@ -53,7 +53,7 @@ bool PhysicsWorld::destroy(BodyHandle h){
   for(size_t k=pairs_.size();k-->0;) if(pairs_[k].a==i||pairs_[k].b==i) removePair((uint32_t)k,true);
   for(size_t k=0;k<joints_.size();k++) if(joints_[k].alive&&(joints_[k].a==i||joints_[k].b==i)){ joints_[k].alive=false; joints_[k].gen++; freeJoints_.push_back((uint32_t)k); }
   if(b->sleeping){ auto it=sleepIslands_.find(b->island); if(it!=sleepIslands_.end()){ auto& v=it->second; v.erase(std::remove(v.begin(),v.end(),i),v.end()); if(v.empty()) sleepIslands_.erase(it); } }
-  removeProxy(*b); b->alive=false; b->gen++; b->shape=ShapeDesc(); freeBodies_.push_back(i); alive_--;
+  removeProxy(*b); looseStale_=true; b->alive=false; b->gen++; b->shape=ShapeDesc(); freeBodies_.push_back(i); alive_--;
   if(!inStep_) deliver(); return true; }
 void PhysicsWorld::clear(){
   for(size_t i=0;i<bodies_.size();i++) if(bodies_[i].alive) destroy({(uint32_t)i,bodies_[i].gen});
@@ -113,7 +113,7 @@ bool PhysicsWorld::setAllowSleep(BodyHandle h,bool a){ Body* b=get(h); if(!b) re
 bool PhysicsWorld::setType(BodyHandle h,BodyType t){
   Body* b=get(h); if(!b) return false; if(b->type==t) return true;
   if(t==BodyType::Dynamic&&(b->shape.type==ShapeType::Plane||b->shape.type==ShapeType::Mesh)) return false;
-  if(b->sleeping) wakeIsland(h.index); float m=b->mass>0?b->mass:1.f; b->type=t; if(t==BodyType::Static){ b->linVel={}; b->angVel={}; } b->hasTarget=false;
+  if(b->sleeping) wakeIsland(h.index); float m=b->mass>0?b->mass:1.f; b->type=t; looseStale_=true; if(t==BodyType::Static){ b->linVel={}; b->angVel={}; } b->hasTarget=false;
   setupMass(*b,m); bool wantStatic=t==BodyType::Static; if(wantStatic!=b->inStatic){ removeProxy(*b); b->inStatic=wantStatic; b->proxy=(wantStatic?staticTree_:dynTree_).create(b->fat,h.index); }
   for(size_t k=pairs_.size();k-->0;) if(pairs_[k].a==h.index||pairs_[k].b==h.index) removePair((uint32_t)k,true);   // relevance changed: pairs are rebuilt
   refreshProxy(h.index,true); return true; }
@@ -214,12 +214,13 @@ int PhysicsWorld::update(float frameDt){
 void PhysicsWorld::step(){
   auto t0=std::chrono::steady_clock::now(); inStep_=true; const float dt=settings.fixedDt; stats_.steps++;
   if(delivered_>=events_.size()){ events_.clear(); delivered_=0; }
-  for(Body& b:bodies_) if(b.alive){ b.prevPos=b.pos; b.prevRot=b.rot;
+  if(looseStale_||sb_.size()!=bodies_.size()){ looseStale_=false; loose_.clear(); for(uint32_t i=0;i<bodies_.size();i++) if(bodies_[i].alive&&bodies_[i].type!=BodyType::Static) loose_.push_back(i); sb_.assign(bodies_.size(),SB()); }   // a city has thousands of static bodies: no loop of a step visits them
+  for(uint32_t li:loose_){ Body& b=bodies_[li]; b.prevPos=b.pos; b.prevRot=b.rot;
     if(b.type==BodyType::Kinematic&&b.hasTarget){ b.linVel=(b.tgtPos-b.pos)*(1.f/dt); Quat d=(b.tgtRot*b.rot.conjugate()).normalized(); if(d.w<0) d={-d.x,-d.y,-d.z,-d.w};
       float s=std::sqrt(d.x*d.x+d.y*d.y+d.z*d.z); float ang=2.f*std::atan2(s,d.w); b.angVel=s>1e-9f?Vec3{d.x,d.y,d.z}*(ang/s/dt):Vec3{}; } }
   auto tp=std::chrono::steady_clock::now(); auto lap=[&](float& dst){ auto n=std::chrono::steady_clock::now(); dst=std::chrono::duration<float,std::milli>(n-tp).count(); tp=n; };
   // broad phase: refit moved proxies (tight AABBs in parallel), then update pairs
-  tmpIdx_.clear(); for(uint32_t i=0;i<bodies_.size();i++) if(bodies_[i].alive&&bodies_[i].type!=BodyType::Static&&isActive(bodies_[i])) tmpIdx_.push_back(i);
+  tmpIdx_.clear(); for(uint32_t i:loose_) if(bodies_[i].alive&&isActive(bodies_[i])) tmpIdx_.push_back(i);
   tmpBoxes_.resize(tmpIdx_.size());
   jobsFor(tmpIdx_.size(),128,[&](size_t lo,size_t hi){ for(size_t k=lo;k<hi;k++){ const Body& b=bodies_[tmpIdx_[k]]; AABB t=tightAABB(b); Vec3 d=b.linVel*dt; tmpBoxes_[k]=aabbUnion(t,{t.min+d,t.max+d}); } });   // swept over this step: continuous collision queries rely on it
   for(size_t k=0;k<tmpIdx_.size();k++){ Body& b=bodies_[tmpIdx_[k]]; if(!aabbContains(b.fat,tmpBoxes_[k])) refreshProxy(tmpIdx_[k],true); }
@@ -227,9 +228,9 @@ void PhysicsWorld::step(){
   integrateVelocities(dt); prepareContacts(dt); prepareJoints(dt); solveVelocity(dt); lap(stats_.phaseSolveMs);
   integratePositions(dt); solvePositions(); lap(stats_.phaseIntegrateMs);
   updateSleeping(dt); emitPairEvents(); lap(stats_.phaseSleepMs);
-  for(Body& b:bodies_) if(b.alive){ b.force={}; b.torque={}; }
+  for(uint32_t li:loose_){ Body& b=bodies_[li]; b.force={}; b.torque={}; }
   stats_.bodies=(uint32_t)alive_; stats_.pairs=(uint32_t)pairs_.size(); stats_.dynamic=stats_.awake=stats_.sleeping=0; uint32_t cc=0;
-  for(const Body& b:bodies_) if(b.alive&&b.type==BodyType::Dynamic){ stats_.dynamic++; if(b.sleeping) stats_.sleeping++; else stats_.awake++; }
+  for(uint32_t li:loose_) if(const Body& b=bodies_[li];b.alive&&b.type==BodyType::Dynamic){ stats_.dynamic++; if(b.sleeping) stats_.sleeping++; else stats_.awake++; }
   for(uint32_t k:active_) cc+=pairs_[k].m.n; stats_.contacts=cc; stats_.joints=0; for(const Joint& j:joints_) if(j.alive) stats_.joints++;
   inStep_=false; deliver(); stepCounter_++;
   stats_.lastStepMs=std::chrono::duration<float,std::milli>(std::chrono::steady_clock::now()-t0).count(); }

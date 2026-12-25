@@ -17,6 +17,8 @@ namespace nx { class Json; namespace play {
 class City2; class Places; class Bits;
 class People {
 public:
+  int walkers=11;                                         // passers-by at once
+
   void create(Renderer& r,Scene& s,City2& c,Places& p,Bits& b,const std::string& assets);
   struct Around { Vec3 at{}, eye{}, look{0,0,-1}, car{}, carV{}; bool driving=false, night=false; float rain=0, cloud=0; float hour=12; };
   void update(float dt,const Around& a);

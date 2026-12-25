@@ -330,7 +330,7 @@ void Renderer::fillFrameUniforms(FrameUniforms& fu,const Mat4& view,const Mat4& 
   { const WaterRenderSettings& W=s.water; set4(fu.waterParams,(fs.planarTex.valid()&&!forCapture)?1.f:0.f,(fs.refrTex.valid()&&!forCapture)?1.f:0.f,std::max(0.f,std::min(4.f,std::isfinite(W.reflectionStrength)?W.reflectionStrength:1.f)),std::max(0.f,std::min(.5f,std::isfinite(W.refractionStrength)?W.refractionStrength:.03f))); }
   for(int i=0;i<8;i++){ const float* r=s.water.ripples[i]; const bool ok=!forCapture&&std::isfinite(r[0])&&std::isfinite(r[1])&&std::isfinite(r[2])&&std::isfinite(r[3]); set4(fu.waterRipples[i],ok?r[0]:0.f,ok?r[1]:0.f,ok?r[2]:0.f,ok?r[3]:0.f); }
   set4(fu.waterCaustics,(!forCapture&&s.water.caustics&&std::isfinite(s.water.causticLevel))?1.f:0.f,std::isfinite(s.water.causticLevel)?s.water.causticLevel:0.f,std::max(0.f,std::min(4.f,std::isfinite(s.water.causticStrength)?s.water.causticStrength:1.f)),0.f);
-  set4(fu.aoParams,(fs.ssao&&!forCapture)?1.f:0.f,1.f,s.probes.intensity,s.lite&&!forCapture?.045f+.03f*sky_.nightFactor:0.f);   // w: fill and rim of people (scene_lite.frag NX_CHAR)
+  set4(fu.aoParams,(fs.ssao&&!forCapture)?1.f:0.f,s.lite?s.economy:1.f,s.probes.intensity,s.lite&&!forCapture?.045f+.03f*sky_.nightFactor:0.f);   // w: fill and rim of people (scene_lite.frag NX_CHAR)
   set4(fu.renderParams,1.f/(float)w,1.f/(float)h,std::max(0.f,std::min(1.f,s.weather.wet)),std::max(0.f,std::min(1.f,s.weather.rain)));
 }
 
@@ -784,7 +784,8 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     fs.probeGpu.push_back(g); fs.probeIndex.push_back(pi); }
   const uint32_t maxL=std::min(s.maxLightsPerObject,kMaxLightsPerInstance);
   std::vector<std::pair<float,uint8_t>> hits; hits.reserve(32);
-  for(uint32_t i=0;i<n;i++){ if(visible_[i]==2) continue;
+  const bool seen=s.lite&&!s.probes.enabled&&!s.mirror.enabled&&!s.water.planarReflection;            // phones: nobody but the camera asks for lamps, so what it does not see gets none
+  for(uint32_t i=0;i<n;i++){ if(visible_[i]==2||(seen&&!visible_[i])) continue;
     const AABB& b=worldBounds_[i]; hits.clear();
     for(uint32_t gi:fs.localGpu){ Vec3 lp{fs.lightGpu[gi].positionRange[0],fs.lightGpu[gi].positionRange[1],fs.lightGpu[gi].positionRange[2]};
       float d=boxDistance(b,lp); if(d<=fs.lightGpu[gi].positionRange[3]) hits.push_back({d/fs.lightGpu[gi].positionRange[3],(uint8_t)gi}); }

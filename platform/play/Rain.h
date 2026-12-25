@@ -14,6 +14,8 @@ class City2;
 enum class Sky:uint8_t { Auto, Clear, Cloudy, Rain, Storm };
 class Rain {
 public:
+  float share=1.f;                                        // of the drops, for weak phones
+
   void create(Renderer& r,editor::Editor& e,City2& c,const std::string& assets); void choose(Sky k); Sky chosen()const{ return want_; }
   void update(float dt,Vec3 at,bool indoors,bool driving,bool night);      // before Editor::simulate
   void look(const Camera& c,float dt,bool night);                          // after it, before Renderer::render

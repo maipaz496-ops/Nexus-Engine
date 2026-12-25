@@ -39,6 +39,7 @@ public:
   const WeatherState& current()const{ return cur_; } float flash()const{ return flash_; } float windStrength()const{ return windNow_; } float windDirection()const{ return windDir_; }
   const EnvironmentStats& stats()const{ return stats_; } std::vector<std::string> issues()const{ return issues_; }
 private:
+  uint32_t look_=0;
   struct Pending { float delay; float volume; };
   void ensureResources(); void stopAmbience(); float rnd(){ rng_^=rng_<<13; rng_^=rng_>>17; rng_^=rng_<<5; return (float)(rng_&0xFFFFFF)*(1.f/16777216.f); }
   World& w_; audio::AudioSystem* audio_; vegetation::VegetationSystem* veg_; ObjectId obj_=0; EnvironmentC applied_; bool haveApplied_=false;

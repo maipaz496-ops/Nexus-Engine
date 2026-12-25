@@ -261,6 +261,7 @@ public:
   bool fillBasin(float depth,std::string* err=nullptr);          // lake tool: floods the terrain basin under the view centre up to `depth` m above its lowest point there
   bool waterPreset(ObjectId id,const std::string& preset,std::string* err=nullptr);   // lake | sea | pool | pond: adds a Water component if needed and sets size / waves / colours (one undo step)
   bool addWater(ObjectId id,std::string* err=nullptr);
+  int natureLook_=0, waterLook_=0; bool waterAny_=false; std::vector<ObjectId> floats_;
   void updateNature(const Camera& cam);                                                  // terrain + vegetation + water (called by update())                                                  // streams chunks (called by update(); no-op without Terrain components)
   // ---------------------------------------------------------------- animation (Stage 7)
   // Runs in play mode (frame order: animation -> physics -> world.sync -> render) and, with animPreview, in the editor (root motion is never applied outside play mode).

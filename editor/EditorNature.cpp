@@ -7,7 +7,7 @@ water::WaterSystem& Editor::waterSystem(){ if(!water_) water_=std::make_unique<w
 environment::EnvironmentSystem& Editor::environmentSystem(){ if(!env_) env_=std::make_unique<environment::EnvironmentSystem>(w_); return *env_; }
 void Editor::updateNature(const Camera& cam){
   bool t=terrain_!=nullptr, v=veg_!=nullptr, wa=water_!=nullptr, en=env_!=nullptr;
-  if(!(t&&v&&wa&&en)) for(ObjectId i:w_.allIds()){ const Object* o=w_.find(i); if(!o) continue; t=t||o->terrain; v=v||o->vegetation; wa=wa||o->water; en=en||o->environment; if(t&&v&&wa&&en) break; }
+  if(!(t&&v&&wa&&en)&&(!playing_||natureLook_++%30==0)) for(ObjectId i:w_.allIds()){ const Object* o=w_.find(i); if(!o) continue; t=t||o->terrain; v=v||o->vegetation; wa=wa||o->water; en=en||o->environment; if(t&&v&&wa&&en) break; }
   if(t) terrainSystem().update(cam);
   // Environment overrides renderer.settings AFTER World::sync (done by the caller) and drives the wind of the vegetation, so it runs before them. The clock only runs in Play / preview.
   if(en){ auto& e=environmentSystem(); e.bindVegetation(veg_.get()); e.bindAudio(playing_?audio_.get():nullptr); const float dt=(float)std::max(0.0,std::min(.25,natureTime_-envLastT_)); envLastT_=natureTime_; e.update(cam,dt,playing_||envPreview_); }
@@ -24,10 +24,10 @@ void Editor::ensureSplashEmitter(){                                             
       c.lifeMin=1.f; c.lifeMax=2.f; c.speedMin=.15f; c.speedMax=.5f; c.gravity=-.12f; c.drag=1.4f; c.turbulence=.6f; c.sizeStart=.05f; c.sizeEnd=.03f; c.sizeVariance=.5f; c.colorStart={.85f,.95f,1.f}; c.colorEnd={.8f,.92f,1.f}; c.alphaStart=.6f; c.alphaEnd=0.f; c.fadeIn=.05f; c.autoDestroy=false; } }
 }
 void Editor::waterInteract(float dt){
-  if(!(dt>0.f)||!sim_) return; bool anyWater=false; for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(o&&o->water){ anyWater=true; break; } } if(!anyWater) return;
+  if(!(dt>0.f)||!sim_) return; if(waterLook_++%30==0){ waterAny_=false; floats_.clear(); for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o) continue; waterAny_=waterAny_||o->water; if(o->rigidbody&&!o->rigidbody->kinematic&&o->collider&&!o->player) floats_.push_back(id); } } if(!waterAny_) return;      // the list of what can float is renewed twice a second
   water::WaterSystem& ws=waterSystem();
   if(rig_&&rig_->active()){ const Vec3 f=rig_->feet(); Vec3 v=havePrevFeet_?(f-prevPlayerFeet_)*(1.f/dt):Vec3{}; prevPlayerFeet_=f; havePrevFeet_=true; if(length(v)>60.f) v={}; ws.actor(rig_->object(),f,v,dt); } else havePrevFeet_=false;
-  for(ObjectId id:w_.allIds()){ const Object* o=w_.find(id); if(!o||!o->rigidbody||o->rigidbody->kinematic||!o->collider||o->player||!w_.effectiveVisible(id)) continue;
+  for(ObjectId id:floats_){ const Object* o=w_.find(id); if(!o||!o->rigidbody||o->rigidbody->kinematic||!o->collider||o->player||!w_.effectiveVisible(id)) continue;
     Vec3 v; if(!sim_->linearVelocity(id,v)) continue; AABB b=w_.worldBounds(id); ws.actor(id,Vec3{(b.min.x+b.max.x)*.5f,b.min.y,(b.min.z+b.max.z)*.5f},v,dt); }
   for(const water::WaterSystem::Splash& s:ws.takeSplashes()){                        // droplets: one shared emitter that is created on the first splash (removed again by Stop, it did not exist in the scene snapshot)
     if(!splashEmitter_) break; Transform t; t.position=s.pos; w_.setWorldTransform(splashEmitter_,t); w_.refreshTransforms(); particleSystem().burst(splashEmitter_,(int)std::max(6.f,std::min(60.f,s.strength*40.f))); }

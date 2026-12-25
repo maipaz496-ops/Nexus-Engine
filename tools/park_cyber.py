@@ -11,6 +11,7 @@ def ngon(n, rad, a0=0., cx_=0., cz_=0.): return [(cx_ + rad * math.cos(a0 + 2 * 
 def spin(P, a, k=1.): c, s = math.cos(a), math.sin(a); return [((x * c - z * s) * k, (x * s + z * c) * k) for x, z in P]
 SCREEN = {**{f'p{i}': (i * 256, 0, 256, 512) for i in range(3)}, 'v0': (768, 0, 128, 512), 'v1': (896, 0, 128, 512), 'w0': (0, 512, 512, 256), 'w1': (512, 512, 512, 256), **{f's{i}': (i % 4 * 256, 768 + i // 4 * 96, 256, 96) for i in range(8)}}
 class Cyber:
+    hole = False                                                                       # far model with its walk-in shops open
     def __init__(s, seed, lod): s.local = None; s.loc = []; s.muros = []; s.me, s.lod, s.r, s.solid, s.occ, s.luz, s.ox, s.oz, s.top = Mesh(), lod, np.random.default_rng(seed), [], [], [], 0., 0., 0.; s.q = np.random.default_rng(seed + 5000)      # q: small things that the far model leaves out, so that both models stay the same building
 
     def P(s, x, y, z): return V(x + s.ox, y, z + s.oz)
@@ -95,12 +96,12 @@ class Cyber:
                 if not bag: bag = [str(v) for v in q.permutation(['ramen', 'lisa', 'arcade', 'ropa', 'puerta', 'farma', 'lisa', 'lobby', str(q.choice(['nox', '404', 'lisa', 'ropa', 'ramen']))])]
                 kind_ = bag.pop(); a, b = k * w + .38, (k + 1) * w - .38; shop = kind_ in TONE; front = s.local and f[2][2] > .9 and n == 7 and k in (2, 3, 4)
                 if front:                                                                        # a shop one can walk into: nothing here but the hole (its closed version is TAPA<k>, tools/locales)
-                    if s.lod: s.fq(f, 'zocalo', a, b, 0, H_, 0, s.local)
+                    if s.lod and not s.hole: s.fq(f, 'zocalo', a, b, 0, H_, 0, s.local)
                     continue
                 if s.lod: s.fq(f, 'zocalo', a, b, 0, H_, 0, kind_); continue
                 s.modulo(f, a, b, kind_, q, H_)
                 if q.random() < .22 and not shop: g_ = a + .5; s.fb(f, 'zocalo', g_, g_ + 1.05, 0, 2.1, 0, .75, 'fdlr', f'maq{int(q.integers(2))}')
-            if s.lod: s.fq(f, 'oscuro', 0, L_, H_, h, 0); [s.fq(f, 'oscuro', max(0, k * w - .38), min(L_, k * w + .38), 0, H_, 0) for k in range(n + 1)]; s.fb(f, 'oscuro', -.5, L_ + .5, 4.6, 5.1, 0, .55, 'fud'); s.ftube(f, -.5, L_ + .5, 4.62, .56, 1.0, col); continue
+            if s.lod: s.fq(f, 'oscuro', 0, L_, H_, h, 0); [s.fq(f, 'oscuro', max(0, k * w - .38), min(L_, k * w + .38), 0, H_, 0) for k in range(n + 1) if not (s.hole and s.local and f[2][2] > .9 and n == 7 and k in (3, 4))]; s.fb(f, 'oscuro', -.5, L_ + .5, 4.6, 5.1, 0, .55, 'fud'); s.ftube(f, -.5, L_ + .5, 4.62, .56, 1.0, col); continue
             for k in range(n + 1):
                 if s.local and f[2][2] > .9 and n == 7 and k in (3, 4): continue
                 u0, u1 = max(0., k * w - .38), min(L_, k * w + .38); u0, u1 = (u0 - (.18 if k == 0 else 0), u1 + (.18 if k == n else 0)); s.fb(f, 'hormigon', u0, u1, 0, H_ + .1, -.02, .18, 'flr'); s.fb(f, 'hormigon', u0 - .06, u1 + .06, 0, .35, .1, .26, 'fdlr')
@@ -287,6 +288,10 @@ KINDS = MEGA + TALL + MID + OPEN; NM, NT, ND = len(MEGA), len(TALL), len(MID); B
 for k, f in enumerate(KINDS):
     L0, L1 = Cyber(300 + k, 0), Cyber(300 + k, 1); L0.first = L1.first = k; f(L0); f(L1); c2[f'EN{k}_NOLOD'] = L0.me; m = L1.me.m.pop('acero', None); L1.me.m.setdefault('oscuro', dict(p=[], n=[], t=[], u=[], i=[])); q_ = L1.me.m['oscuro']; b_ = len(q_['p'])
     if m: [q_[a].extend(m[a]) for a in 'pntu']; q_['i'] += [b_ + v for v in m['i']]
+    if L0.loc:                                                                                       # the same with its shops open, for the 200 m around the player
+        L2_ = Cyber(300 + k, 1); L2_.first = k; Cyber.hole = True; f(L2_); Cyber.hole = False; m = L2_.me.m.pop('acero', None); L2_.me.m.setdefault('oscuro', dict(p=[], n=[], t=[], u=[], i=[])); q_ = L2_.me.m['oscuro']; b_ = len(q_['p'])
+        if m: [q_[a].extend(m[a]) for a in 'pntu']; q_['i'] += [b_ + v for v in m['i']]
+        c2[f'EH{k}_NOLOD'] = L2_.me
     c2[f'EF{k}_NOLOD'] = L1.me; EK.append(dict(solids=L0.solid, occ=L0.occ, luz=L0.luz, muros=L0.muros, loc=L0.loc, top=round(float(L0.top), 1)))
     print(f'  {f.__name__ if k < NM else ("torres", "medianos", "abierto")[(k >= NM + NT) + (k >= NM + NT + ND)]}: {L0.top:.0f} m, {L0.me.tris()} tris, far {L1.me.tris()}, {len(L0.me.m)} / {len(L1.me.m)} materials')
 for k, n in enumerate(LOCALES):                                                                   # the closed front of each kind of premises, for whoever is not next to it

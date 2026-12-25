@@ -191,6 +191,7 @@ private:
   void jobsFor(size_t n,size_t grain,const std::function<void(size_t,size_t)>& fn)const;
   static uint64_t pairKey(uint32_t a,uint32_t b){ return a<b?((uint64_t)a<<32)|b:((uint64_t)b<<32)|a; }
 
+  std::vector<uint32_t> loose_; bool looseStale_=true;    // indices of the bodies that are not static, in order
   std::vector<Body> bodies_; std::vector<uint32_t> freeBodies_; size_t alive_=0;
   DynamicTree staticTree_, dynTree_; std::vector<uint32_t> moved_;
   std::vector<Pair> pairs_; std::unordered_map<uint64_t,uint32_t> pairIndex_;

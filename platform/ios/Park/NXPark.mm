@@ -31,7 +31,7 @@ void run(){
       nx::rhi::VulkanDeviceDesc d; d.width=w; d.height=h; d.framesInFlight=2; d.instanceExtensions={VK_KHR_SURFACE_EXTENSION_NAME,VK_EXT_METAL_SURFACE_EXTENSION_NAME}; d.shaderManifest=g.assets+"/shaders/manifest.json";
       d.surface=[](VkInstance vi)->VkSurfaceKHR{ VkMetalSurfaceCreateInfoEXT ci{VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT}; ci.pLayer=g.layer; VkSurfaceKHR s=VK_NULL_HANDLE; return vkCreateMetalSurfaceEXT(vi,&ci,nullptr,&s)==VK_SUCCESS?s:VK_NULL_HANDLE; };
       dev=nx::rhi::createVulkanDevice(d,&err); if(!dev){ status("error: Video: "+err); dead=true; continue; }
-      nx::play::HostDesc hd; hd.assetsRoot=g.assets; hd.projectDir=g.data; hd.width=w; hd.height=h; hd.deviceMemory=g.memory; hd.quality=nx::play::Quality::Low; host=std::make_unique<nx::play::PlayHost>(); bool ok=false;
+      nx::play::HostDesc hd; hd.assetsRoot=g.assets; hd.projectDir=g.data; hd.width=w; hd.height=h; hd.deviceMemory=g.memory; hd.quality=nx::play::Quality::Low; hd.economy=0; hd.frameMs=16.7f; host=std::make_unique<nx::play::PlayHost>(); bool ok=false;
       try{ ok=host->start(*dev,hd,&err); } catch(const std::exception& e){ err=e.what(); }
       if(!ok){ status("error: "+err+" ["+dev->deviceName()+"]"); dead=true; continue; }
       host->attachAudio(nx::audio::makeAppleAudioBackend()); last=std::chrono::steady_clock::now(); continue; }

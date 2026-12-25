@@ -90,6 +90,7 @@ struct RenderSettings {
   uint32_t maxLightsPerObject=16;   // local lights per draw (directional lights always apply)
   AntiAliasing antiAliasing=AntiAliasing::FXAA;
   AaQuality aaQuality=AaQuality::Medium;
+  float economy=0.f;                   // 0..1, lite only: how much of the far mirrors, puddles and rain rings is left out (platform/play governor)
   bool lite=false;                     // cheap shading and post chain for small mobile GPUs (scene_lite.frag, post_lite.frag). Vulkan only; ignored when a G-buffer is needed
   float sharpness=0.f;                 // 0..1: contrast adaptive sharpening inside the FXAA / upscale pass (0 = off, no cost)
   ShadowSettings shadows; SSAOSettings ssao; BloomSettings bloom; DepthOfFieldSettings dof; MotionBlurSettings motionBlur;
