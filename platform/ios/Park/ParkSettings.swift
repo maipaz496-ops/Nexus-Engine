@@ -10,7 +10,7 @@ final class ParkSettings: UIView {
 
   init(controls: ParkControls) {
     self.controls = controls; super.init(frame: .zero)
-    prefs.register(defaults: ["detalle": 1, "sombras": true, "nitidez": Float(0.7), "datos": true, "volumen": Float(0.8), "camara": Float(0.5), "joystick": Float(0.5)])
+    prefs.register(defaults: ["detalle": 1, "sombras": true, "nitidez": Float(0.7), "datos": true, "volumen": Float(0.8), "camara": Float(0.5), "joystick": Float(0.5), "clima": 0])
     backgroundColor = .white; layer.cornerRadius = 24; layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
     let title = label("Configuración", 21, ink, bold: true), done = plain("Listo", ink, .white); done.addAction(UIAction { [weak self] _ in self?.toggle() }, for: .touchUpInside); done.widthAnchor.constraint(equalToConstant: 84).isActive = true; done.heightAnchor.constraint(equalToConstant: 44).isActive = true; done.layer.cornerRadius = 22
     let head = UIStackView(arrangedSubviews: [title, done]), row = UIStackView(); row.distribution = .fillEqually; row.spacing = 6
@@ -24,7 +24,7 @@ final class ParkSettings: UIView {
     controls.showInfo = prefs.bool(forKey: "datos"); controls.lookSpeed = camera(prefs.float(forKey: "camara")); controls.stickScale = stick(prefs.float(forKey: "joystick"))
   }
   required init?(coder: NSCoder) { fatalError() }
-  func apply() { NXPark.setDetail(Int32(prefs.integer(forKey: "detalle")), shadows: prefs.bool(forKey: "sombras"), sharpness: prefs.float(forKey: "nitidez")); NXPark.setVolume(prefs.float(forKey: "volumen")) }
+  func apply() { NXPark.setDetail(Int32(prefs.integer(forKey: "detalle")), shadows: prefs.bool(forKey: "sombras"), sharpness: prefs.float(forKey: "nitidez")); NXPark.setVolume(prefs.float(forKey: "volumen")); NXPark.setWeather(Int32(prefs.integer(forKey: "clima"))) }
   func toggle() { if isHidden { open(tab) }; isHidden.toggle() }
   private func camera(_ v: Float) -> CGFloat { CGFloat(pow(3, v * 2 - 1)) }
   private func stick(_ v: Float) -> CGFloat { CGFloat(0.7 + 0.6 * v) }
@@ -44,7 +44,13 @@ final class ParkSettings: UIView {
       check("Sombras", "sombras") { [weak self] _ in self?.apply() }; slider("Nitidez", "nitidez", percent) { [weak self] _ in self?.apply() }; check("Mostrar fps y datos", "datos") { [weak self] v in self?.controls.showInfo = v }
     case 1: slider("Volumen", "volumen", percent) { [weak self] _ in self?.apply() }
     case 2: slider("Velocidad de la cámara", "camara", percent) { [weak self] v in guard let s = self else { return }; s.controls.lookSpeed = s.camera(v) }; slider("Tamaño del joystick", "joystick", percent) { [weak self] v in guard let s = self else { return }; s.controls.stickScale = s.stick(v) }
-    default: bar("Hora del día", NXPark.hour() / 24, { let m = min(1437, Int(($0 * 1440).rounded())); return String(format: "%02d:%02d", m / 60, m % 60) }) { NXPark.setHour(min($0 * 24, 23.95)) }
+    default:
+      let now = prefs.integer(forKey: "clima"), row = UIStackView(); row.distribution = .fillProportionally; row.spacing = 5
+      for (i, n) in ["Cambia solo", "Despejado", "Nublado", "Lluvia", "Tormenta"].enumerated() {
+        let b = plain(n, i == now ? blue : soft, i == now ? .white : ink); b.titleLabel?.font = .boldSystemFont(ofSize: 12); b.titleLabel?.minimumScaleFactor = 0.7; b.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        b.addAction(UIAction { [weak self] _ in self?.prefs.set(i, forKey: "clima"); NXPark.setWeather(Int32(i)); self?.open(3) }, for: .touchUpInside); row.addArrangedSubview(b) }
+      body.addArrangedSubview(label("Clima", 16, ink)); body.addArrangedSubview(row)
+      bar("Hora del día", NXPark.hour() / 24, { let m = min(1437, Int(($0 * 1440).rounded())); return String(format: "%02d:%02d", m / 60, m % 60) }) { NXPark.setHour(min($0 * 24, 23.95)) }
     }
   }
   private func label(_ s: String, _ z: CGFloat, _ c: UIColor, bold: Bool = false) -> UILabel { let l = UILabel(); l.text = s; l.font = bold ? .boldSystemFont(ofSize: z) : .systemFont(ofSize: z); l.textColor = c; l.adjustsFontSizeToFitWidth = true; l.minimumScaleFactor = 0.7; return l }

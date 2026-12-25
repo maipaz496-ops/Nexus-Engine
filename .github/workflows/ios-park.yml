@@ -19,7 +19,7 @@ jobs:
           curl -fsSL --retry 4 -o /tmp/xg.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip && unzip -q /tmp/xg.zip -d /tmp/xg && sudo /tmp/xg/xcodegen/install.sh || true
           tools/ios/install_xcodegen.sh
       - name: Build unsigned IPA
-        env: { NEXUS_SCHEME: NexusPark, NEXUS_BUNDLE_ID: com.nexus.park, MARKETING_VERSION: "1.9", BUILD_NUMBER: "${{ github.run_number }}" }
+        env: { NEXUS_SCHEME: NexusPark, NEXUS_BUNDLE_ID: com.nexus.park, MARKETING_VERSION: "2.0", BUILD_NUMBER: "${{ github.run_number }}" }
         run: tools/ios/build_unsigned_ipa.sh "$RUNNER_TEMP/ipa" > build.log 2>&1 || { grep -E "error|Undefined|symbol" build.log | sort -u | head -60; tail -30 build.log; exit 1; }
       - run: tail -8 build.log; unzip -l "$RUNNER_TEMP/ipa/NexusPark.ipa" | grep -E "Payload/NexusPark.app/(Info.plist|NexusPark|nexus/models/park/ciudad2.glb|nexus/shaders/manifest.json)$"
       - uses: actions/upload-artifact@v4

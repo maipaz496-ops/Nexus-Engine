@@ -15,6 +15,10 @@ final class ParkSurface: UIView { override class var layerClass: AnyClass { CAMe
 final class ParkViewController: UIViewController {
   private let surface = ParkSurface(), controls = ParkControls(), message = UILabel(), place = UILabel()
   private var district = ""
+  private let city = CityMap()
+  private lazy var mini = MapView(city, small: true)
+  private lazy var atlas = MapView(city, small: false)
+  private var mapTimer: Timer?
   private lazy var panel = ParkSettings(controls: controls)
   private var started = false, ready = false, active = true
   private var timer: Timer?
@@ -28,6 +32,8 @@ final class ParkViewController: UIViewController {
     view.backgroundColor = .black; view.isMultipleTouchEnabled = true
     for v in [surface, controls] as [UIView] { v.frame = view.bounds; v.autoresizingMask = [.flexibleWidth, .flexibleHeight]; view.addSubview(v) }
     controls.isHidden = true; controls.onSettings = { [weak self] in self?.panel.toggle() }
+    mini.isHidden = true; view.addSubview(mini); atlas.isHidden = true; atlas.frame = view.bounds; atlas.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    controls.onMap = { [weak self] in self?.atlas.centre(); self?.atlas.isHidden = false }; atlas.onClose = { [weak self] in self?.atlas.isHidden = true }
     panel.isHidden = true; panel.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(panel)
     let wide = panel.widthAnchor.constraint(equalTo: view.widthAnchor); wide.priority = .defaultHigh
     NSLayoutConstraint.activate([panel.centerXAnchor.constraint(equalTo: view.centerXAnchor), panel.bottomAnchor.constraint(equalTo: view.bottomAnchor), panel.widthAnchor.constraint(lessThanOrEqualToConstant: 560), wide, panel.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.72)])
@@ -37,6 +43,7 @@ final class ParkViewController: UIViewController {
     place.layer.shadowColor = UIColor.black.cgColor; place.layer.shadowOpacity = 0.9; place.layer.shadowRadius = 6; place.layer.shadowOffset = .zero
     place.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(place)
     NSLayoutConstraint.activate([place.centerXAnchor.constraint(equalTo: view.centerXAnchor), place.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 84)])
+    view.addSubview(atlas)
     let nc = NotificationCenter.default
     nc.addObserver(self, selector: #selector(leave), name: UIApplication.willResignActiveNotification, object: nil)
     nc.addObserver(self, selector: #selector(enter), name: UIApplication.didBecomeActiveNotification, object: nil)
@@ -50,7 +57,7 @@ final class ParkViewController: UIViewController {
     layer.contentsScale = scale; layer.isOpaque = true
     let w = Int32((b.width * scale).rounded()), h = Int32((b.height * scale).rounded())
     if started { NXPark.resizeWidth(w, height: h); return }
-    started = true
+    started = true; city.load(Bundle.main.bundlePath + "/nexus/models/park/mapa.txt")
     let fm = FileManager.default, base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]; try? fm.createDirectory(at: base, withIntermediateDirectories: true)
     panel.apply()
     NXPark.start(withAssets: Bundle.main.bundlePath + "/nexus", data: base.appendingPathComponent("project").path, layer: layer, width: w, height: h)
@@ -59,16 +66,24 @@ final class ParkViewController: UIViewController {
   private func poll() {
     let s = NXPark.status()
     if s.hasPrefix("error") {
-      timer?.invalidate(); controls.isHidden = true; panel.isHidden = true; message.isHidden = false; message.backgroundColor = UIColor(white: 0, alpha: 0.88)
+      timer?.invalidate(); mapTimer?.invalidate(); mini.isHidden = true; atlas.isHidden = true; controls.isHidden = true; panel.isHidden = true; message.isHidden = false; message.backgroundColor = UIColor(white: 0, alpha: 0.88)
       message.text = "No se pudo abrir el juego\n\n\(s.dropFirst(6).trimmingCharacters(in: .whitespacesAndNewlines))\n\n\(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)\nMandame una captura de esta pantalla."
     } else if s.hasPrefix("ok") {
-      if !ready { ready = true; message.isHidden = true; controls.isHidden = false; controls.start(); setNeedsUpdateOfHomeIndicatorAutoHidden() }
+      if !ready { ready = true; message.isHidden = true; controls.isHidden = false; controls.start(); mini.isHidden = false; mapTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in self?.mapStep() }; setNeedsUpdateOfHomeIndicatorAutoHidden() }
       let parts = s.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
       let f = parts[0].dropFirst(3).split(separator: "|", omittingEmptySubsequences: false).map(String.init), name = f.first ?? ""
       if f.count > 2 { controls.setMoney(f[1], f[2]) }
       if name != district { district = name; if !name.isEmpty { show(name) } }
       controls.info = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
     }
+  }
+  private func mapStep() {
+    let v = NXPark.mapState().map { CGFloat(truncating: $0) }; guard v.count >= 8 else { return }
+    city.here = CGPoint(x: v[0], y: v[1]); city.heading = v[2]; city.driving = v[3] > 0; city.car = CGPoint(x: v[4], y: v[5]); city.indoors = v[7] > 0
+    var d: [CityMap.Dot] = []; for i in stride(from: 8, to: v.count - 2, by: 3) { d.append(CityMap.Dot(p: CGPoint(x: v[i], y: v[i + 1]), kind: Int(v[i + 2]))) }; city.dots = d
+    let m = Int((NXPark.hour() * 60).rounded()) % 1440; mini.clock = String(format: "%02d:%02d", m / 60, m % 60)
+    if mini.frame != controls.mapFrame { mini.frame = controls.mapFrame }
+    if atlas.isHidden { mini.step() } else { atlas.setNeedsDisplay() }
   }
   private func show(_ name: String) {
     place.layer.removeAllAnimations(); place.text = name.uppercased(); place.alpha = 0

@@ -19,6 +19,11 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)setDetail:(int)d shadows:(BOOL)s sharpness:(float)k;
 + (float)car:(int)i;                                     // near, driving, km/h, gear (0 P, 1 R, 2 D), lights, inside, braking, number, manual
 + (float)place:(int)i;                                   // prompt, in cabin, moving, floors, level, target
++ (NSString*)dialog;                                     // "" or name, line and answers with tabs between them
++ (void)answer:(int)option;                              // -1: leave
++ (NSString*)captions;                                   // what others say: lines "x|y|size|text"
++ (NSArray<NSNumber*>*)mapState;                            // for the map: x z heading driving carX carZ night indoors, then x z kind of every dot
++ (void)setWeather:(int)kind;                            // 0 by itself, 1 clear, 2 clouds, 3 rain, 4 storm
 + (NSString*)status;                                     // "cargando", "error: ...", "ok\n..."
 @end
 NS_ASSUME_NONNULL_END

@@ -11,3 +11,15 @@ hour 21.5
 run 40
 shot noche
 passes
+weather 3
+run 200
+tp 1779.4 0.4 20.5
+run 40
+use
+run 50
+shot charla
+answer -1
+tp 1745 0.3 9
+run 120
+shot lluvia
+weather 1
