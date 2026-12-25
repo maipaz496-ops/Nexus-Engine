@@ -44,14 +44,19 @@ final class Controls extends View {
         invalidate();
     }
     private final Runnable hush = new Runnable() { @Override public void run() { note = ""; invalidate(); } };
+    /** El signo Ƀ no está en todas las fuentes de los teléfonos: se escribe una B y se le dibuja la barra. */
+    private void drawBits(Canvas c, String s, float x, float y) {
+        String b = s.replace('\u0243', 'B'); float h = paint.getTextSize(); c.drawText(b, x, y, paint);
+        for (int k = s.indexOf('\u0243'); k >= 0; k = s.indexOf('\u0243', k + 1)) { float at = x + paint.measureText(b, 0, k); c.drawRect(at - .10f * h, y - .27f * h, at + .32f * h, y - .18f * h, paint); }
+    }
     private void drawMoney(Canvas c) {
         if (money.isEmpty()) return;
         paint.setStyle(Paint.Style.FILL); paint.setTextAlign(Paint.Align.LEFT); paint.setTextSize(17 * dp); paint.setFakeBoldText(true);
-        float x = 16 * dp, w = paint.measureText(money); box.set(x, 12 * dp, x + w + 24 * dp, 40 * dp);
-        paint.setColor(0xB3081013); c.drawRoundRect(box, 14 * dp, 14 * dp, paint); paint.setColor(0xFF2FE3FF); c.drawText(money, x + 12 * dp, 32 * dp, paint);
+        float x = 16 * dp, w = paint.measureText(money.replace('\u0243', 'B')); box.set(x, 12 * dp, x + w + 24 * dp, 40 * dp);
+        paint.setColor(0xB3081013); c.drawRoundRect(box, 14 * dp, 14 * dp, paint); paint.setColor(0xFF2FE3FF); drawBits(c, money, x + 12 * dp, 32 * dp, paint);
         if (!note.isEmpty()) {
-            boolean bad = note.startsWith("No"); paint.setTextSize(15 * dp); w = paint.measureText(note); box.set(x, 46 * dp, x + w + 24 * dp, 72 * dp);
-            paint.setColor(0xCC081013); c.drawRoundRect(box, 13 * dp, 13 * dp, paint); paint.setColor(bad ? ROSE : note.startsWith("+") ? TEAL : 0xFFFFFFFF); c.drawText(note, x + 12 * dp, 64 * dp, paint);
+            boolean bad = note.startsWith("No"); paint.setTextSize(15 * dp); w = paint.measureText(note.replace('\u0243', 'B')); box.set(x, 46 * dp, x + w + 24 * dp, 72 * dp);
+            paint.setColor(0xCC081013); c.drawRoundRect(box, 13 * dp, 13 * dp, paint); paint.setColor(bad ? ROSE : note.startsWith("+") ? TEAL : 0xFFFFFFFF); drawBits(c, note, x + 12 * dp, 64 * dp, paint);
         }
         paint.setFakeBoldText(false);
     }

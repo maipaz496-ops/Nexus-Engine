@@ -19,10 +19,15 @@ final class ParkControls: UIView {
     }
     setNeedsDisplay()
   }
-  private func pill(_ s: String, _ y: CGFloat, _ size: CGFloat, _ color: UIColor) {
-    let a: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: size), .foregroundColor: color], z = (s as NSString).size(withAttributes: a), r = CGRect(x: L + 16, y: T + y, width: z.width + 24, height: size + 11)
+  /// The sign Ƀ is missing from some fonts: a B is written and its bar is drawn.
+  private func pill(_ t: String, _ y: CGFloat, _ size: CGFloat, _ color: UIColor) {
+    let a: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: size), .foregroundColor: color], s = t.replacingOccurrences(of: "\u{0243}", with: "B"), z = (s as NSString).size(withAttributes: a), r = CGRect(x: L + 16, y: T + y, width: z.width + 24, height: size + 11)
     UIColor(red: 8/255, green: 16/255, blue: 19/255, alpha: 0.75).setFill(); UIBezierPath(roundedRect: r, cornerRadius: r.height / 2).fill()
     (s as NSString).draw(at: CGPoint(x: r.minX + 12, y: r.midY - z.height / 2), withAttributes: a)
+    color.setFill(); let base: CGFloat = r.midY - z.height / 2 + UIFont.boldSystemFont(ofSize: size).ascender
+    for (k, ch) in t.enumerated() where ch == "\u{0243}" {
+      let before: CGFloat = (String(s.prefix(k)) as NSString).size(withAttributes: a).width, x: CGFloat = r.minX + 12 + before
+      UIBezierPath(rect: CGRect(x: x - 0.10 * size, y: base - 0.27 * size, width: 0.42 * size, height: 0.09 * size)).fill() }
   }
   private func drawMoney() {
     if money.isEmpty { return }
