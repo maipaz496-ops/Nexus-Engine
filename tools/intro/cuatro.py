@@ -17,6 +17,12 @@ cut=np.abs((yy-318)-(xx-W/2)*-.055-16)<2.4;TT[cut]=0;TM[cut]=0                  
 f=np.clip((yy-250)/(405-250),0,1)[...,None];TT=(TT*((1-f)*np.array([1.,1.,1.])+f*np.array([.62,.60,.86]))).astype('u1')
 YT,YM=layer(lambda l:l.text('2099',W/2+250,478,46,'Michroma',RD,1,30));SW=Swarm(TT,56000,1);SY=Swarm(YT,9000,3)
 NT,NM=layer(lambda l:mark(l,W/2,292,.98));SN=Swarm(NT,46000,5)
+LI,AZ,GA=(.788,.843,.984),(.42,.49,.97),(.66,.71,.84)
+def aether(l,cx,cy,k):                                                               # the studio's mark, from the picture its owner sent
+    p=lambda *q:[(cx+(x-585)*k,cy+(y-151)*k) for x,y in q];c=l.c
+    for P in(p((585,64),(705,238),(465,238)),p((585,151),(619,205),(551,205))):c.move_to(*P[0]);[c.line_to(*q) for q in P[1:]];c.close_path()
+    c.set_fill_rule(1);c.set_source_rgb(*LI);c.fill();l.poly(p((540,205),(630,205),(650,238),(520,238)),AZ)
+AT,AM=layer(lambda l:aether(l,W/2,232,1.08));SA=Swarm(AT,40000,8)
 def pulse(t,x):                                                                      # height of the line at x while a beat runs along it
     u=(x-(150+ (t*620)%1500))/26.;return -46*math.exp(-u*u)+30*math.exp(-((u-1.5)/.8)**2)-12*math.exp(-((u+2.2)/.9)**2)
 VR=np.random.default_rng(12);VX=VR.random((230,5))
@@ -40,10 +46,10 @@ def para(l,rows,t,y0,k):                                                        
                     old=i<st-14 or z==' ';l.text(z if old else 'ltrscxez70'[int(r.integers(10))],X,y,sz if old else sz*.9,fo,co if old else RD,k,0,'l')
                 X+=a
 B_='Rajdhani'
-P1=[('© 2026 Julieta. BLOODLINE 2099, Nexus Engine y sus logos pertenecen a su autora.',27,MED,SO,0),('Todos los derechos reservados.',27,MED,SO,38),('Vulkan es una marca registrada de The Khronos Group Inc.',27,MED,SO,58),('Este programa usa MoltenVK (licencia Apache 2.0) y cgltf (licencia MIT).',27,MED,SO,38),('Las demás marcas son de sus dueños.',27,MED,SO,38)]
+P1=[('© 2026 Aether Interactive. BLOODLINE 2099, Nexus Engine y sus logos son de Aether Interactive.',27,MED,SO,0),('Todos los derechos reservados.',27,MED,SO,38),('Vulkan es una marca registrada de The Khronos Group Inc.',27,MED,SO,58),('Este programa usa MoltenVK (licencia Apache 2.0) y cgltf (licencia MIT).',27,MED,SO,38),('Las demás marcas son de sus dueños.',27,MED,SO,38)]
 P2=[('UNA HISTORIA INVENTADA',34,B_,RD,0),('Los personajes, las empresas, los lugares y los hechos de este juego no existen.',29,MED,BONE,58),('Si algo se parece a la vida real, es casualidad.',29,MED,BONE,40),('Vas a ver violencia, sangre y delitos, y a escuchar lenguaje fuerte.',29,MED,BONE,62),('Que aparezcan en la historia no quiere decir que estemos de acuerdo con ellos.',29,MED,BONE,40)]
 P3=[('ATENCIÓN: RIESGO DE CONVULSIONES',38,B_,RD,0),('Las luces y los destellos de este juego pueden causar convulsiones o desmayos',29,MED,BONE,58),('en algunas personas, aunque nunca les haya pasado antes.',29,MED,BONE,40),('Si vos o alguien de tu familia tiene epilepsia, hablá con un médico antes de jugar.',29,MED,BONE,62),('Si te mareás, ves borroso o tu cuerpo se mueve sin que lo controles,',29,MED,BONE,62),('dejá de jugar enseguida y pedí ayuda médica.',29,MED,BONE,40)]
-T1,T2,T3_,T4,T5,T6,T7=7.6,10.6,14.6,17.8,23.2,30.0,39.2;END=T7+11.
+T1,T2,T3_,T4,T5,T6,T7=7.6,12.2,16.2,19.4,24.8,31.6,40.8;END=T7+11.
 _f=cv2.imread('/home/claude/campo/final_ok.png');FI=_f if _f is not None else np.full((900,1600,3),40,'u1');EM=np.random.default_rng(4).random((70,5))
 def scene(t):                                                                        # the still, alive: a slow push, a lamp that fails, mist, sparks, city lights
     z=(W/1600)*(1.0+.045*ss(0,11,t));cx,cy=800+18*ss(0,11,t),450;im=cv2.warpAffine(FI,np.float32([[z,0,W/2-cx*z],[0,z,H/2-cy*z]]),(W,H),flags=1).astype('f4');X=lambda x,y:((x-cx)*z+W/2,(y-cy)*z+H/2)
@@ -71,7 +77,13 @@ def draw(t,n):
             im=cv2.addWeighted(im,1,cv2.GaussianBlur(cv2.merge([TM]*3),(0,0),14),-.45*k,0);im=cv2.add(im,dim(glow(f,34,.26),k));im=cv2.add(im,glow(b,16,1.));im=cv2.add(im,dim(glow(YT,20,.8),k*out(3.2,3.9,t)))
         g=.9*math.exp(-abs(t-2.62)*7)+(.45 if 4.92<t<5.06 else 0)+.55*ss(6.3,6.55,t)*(1-ss(6.6,7.,t))
     elif t<T2:
-        u=t-T1;k=win(u,.15,2.9,.35,.35);l=L();q=out(.2,1.2,u);l.text('UN JUEGO DE',W/2,328,24,B_,SO,k,9);l.text('JULIETA',W/2+10,402,54,'Michroma',WH,k,20+30*(1-q));l.rect(W/2-160*q,432,320*q,2.4,RD,k);a,_=l.img();im=glow(a,20,.5);g=.6*math.exp(-abs(u-.25)*8)
+        u=t-T1;e=ss(.05,1.3,u);so=ss(1.05,1.5,u);bye=ss(3.75,4.45,u)
+        if so<1:im=cv2.add(im,SA.draw(e,t,1.05,(1-so)*.95,.3))
+        if bye>0:im=cv2.add(im,SA.draw(1-bye*.92,t,1.4,(1-bye)**1.2,.3))
+        k=so*(1-ss(3.7,3.9,u))
+        if k>0:
+            f=AT if not 1.7<u<2.4 else sweep_(AT,AM,(u-1.7)/.7,480,800);im=cv2.add(im,dim(glow(f,30,.35),k));l=L();q=out(1.2,2.1,u);l.text('AETHER',W/2,460,66,S6,WH,q*k,2+16*(1-q));l.text('INTERACTIVE',W/2,524,38,S6,GA,ss(1.5,2.1,u)*k,1);l.text('Presenta',W/2,578,26,S3,GA,ss(2.,2.6,u)*k,.6);a,_=l.img();im=cv2.add(im,glow(a,18,.35))
+        g=.7*math.exp(-abs(u-1.2)*8)+.4*ss(3.5,3.72,u)*(1-ss(3.75,4.1,u))
     elif t<T3_:
         u=t-T2;e=ss(.0,1.25,u);so=ss(1.0,1.45,u);k=so*(1-ss(3.45,3.85,u));im=cv2.add(im,SN.draw(e,t,1.05,(1-so)*.95,.3)) if so<1 else im
         if k>0:f=NT if not 1.6<u<2.3 else sweep_(NT,NM,(u-1.6)/.7,480,800);im=cv2.add(im,dim(glow(f,30,.45),k));l=L();q=out(1.2,2.1,u);l.text('NEXUS',W/2+8,506,46,'Michroma',WH,q*k,20+22*(1-q));l.text('ENGINE',W/2+10,550,25,B_,CY,ss(1.6,2.2,u)*k,20);a,_=l.img();im=cv2.add(im,glow(a,18,.5))
@@ -91,7 +103,7 @@ if __name__=='__main__':
     m=Mix(END+.1);r=np.random.default_rng(5)
     def air(t,d,g):x=T(d);u=x/d;m.add(bp(m.noise(d),1800,11000)*np.sin(np.pi*u)**2*np.repeat(r.random(len(x)//900+1),900)[:len(x)],t,g*.35,0,.6)
     m.drone(.2,7.4,[36.7,55,73.4],.65,340,2.,1.);air(.4,2.3,.9);m.rise(.9,1.72,1.);m.boom(2.62,1.6);m.glitch(2.6,.35,.7);[m.beat(q,.8) for q in(3.45,4.6,5.75)];m.tone(3.3,293.7,3.5,.5,-.2);m.tone(3.9,440,3.5,.45,.25);m.tone(4.5,349.2,3.5,.4);m.glitch(4.92,.14,.7);m.glitch(6.35,.4,.7);air(6.5,1.1,.9)
-    m.drone(T1,T7-T1+.4,[36.7,55,58.3],.5,330,.8,.8);m.thump(T1+.2,1.,48,.6);m.glitch(T1+.2,.2,.5);m.tone(T1+.25,293.7,3,.4);m.tone(T1+.6,440,3,.35,.3);m.whoosh(T1+2.6,.6,.35)
+    m.drone(T1,T7-T1+.4,[36.7,55,58.3],.5,330,.8,.8);air(T1,1.3,.8);m.boom(T1+1.2,.9);m.glitch(T1+1.12,.25,.6);[m.tone(T1+1.25+.18*i,f,3,.4,(-1)**i*.3) for i,f in enumerate((220,277.2,440,554.4))];m.glitch(T1+3.55,.25,.4)
     air(T2,1.3,.8);m.boom(T2+1.15,.8);m.glitch(T2+1.1,.25,.6);[m.tone(T2+1.2+.14*i,f,3,.42,(-1)**i*.4) for i,f in enumerate((329.6,493.9,659.3,987.8))];m.thump(T3_+.15,.8,48,.5);[m.tone(T3_+.25+.16*i,f,1.8,.3,(i-1)*.5) for i,f in enumerate((220,277.2,329.6))]
     for A,P in((T4,P1),(T5,P2),(T6,P3)):m.thump(A+.15,.9,46,.6);m.glitch(A+.12,.2,.45);m.tone(A+.15,(146.8,220,164.8)[(T4,T5,T6).index(A)],3,.4);[m.click(A+.2+j*.045,.30,r.uniform(2200,3600)) for j in range(26)]
     m.boom(T6+.2,.7);m.rise(T7-1.3,1.6,.6);d=END-T7;m.boom(T7+.35,1.);m.drone(T7+.2,d-.3,[36.7,73.4,110,138.6],.7,800,1.,2.);x=T(d);w=lp(m.noise(d),420)*(.6+.4*np.sin(x*.7))*np.clip(x,0,1)*np.clip((d-x)/2,0,1);m.add(w,T7,.42,0,.2)
