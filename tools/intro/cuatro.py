@@ -27,7 +27,7 @@ def veins(t,k):                                                                 
     for a,b,c_,d,e in VX[:46]:q=max(0,math.sin(t*(.6+1.6*d)+a*40))**6;l.rect(int(a*30)*43,int(b*18)*40,18+int(60*d),3+int(9*e),(.9,.12,.20),k*.28*q)
     im,_=l.img();sh=np.clip(1.05-1.25*np.exp(-((xx-W/2)/430)**2-((yy-350)/150)**2),0,1)[...,None];return cv2.add((im*sh).astype('u1'),(np.exp(-((yy-H)/260)**2)[...,None]*np.array([26,8,38])*k).astype('u1'))
 def para(l,rows,t,y0,k):                                                              # rows: text, size, font, colour, gap above; the letters settle as they arrive
-    y=y0;r=np.random.default_rng(int(t*15))
+    y=y0;r=np.random.default_rng(max(0,int(t*15)))
     for q,(s,sz,fo,co,gp) in enumerate(rows):
         y+=gp;u=t-.10*q
         if u<=0:continue
