@@ -1,0 +1,6 @@
+#include "common.glsl"
+vec3 envBrdf(vec3 F0, float r, float nv) { vec4 c0 = vec4(-1, -.0275, -.572, .022), c1 = vec4(1, .0425, 1.04, -.04), q = r * c0 + c1; float a = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y; vec2 k = vec2(-1.04, 1.04) * a + q.zw; return max(F0 * k.x + k.y, vec3(.002)); }
+void main() {
+  ivec2 px = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(px, ivec2(F.size)))) return; bool raw = (F.mode & 1u) != 0u; vec4 n = imageLoad(im[cur(N_)], px), a = imageLoad(im[ALB], px), e = imageLoad(im[EMI], px), g = imageLoad(im[cur(D_)], px), v = imageLoad(im[VOL], px); vec3 d = imageLoad(im[raw ? DIF : pc.a == 0 ? P0 : P1], px).rgb, s = imageLoad(im[raw ? SPE : pc.a == 0 ? P2 : P3], px).rgb, c = e.rgb + imageLoad(im[raw ? PN : cur(PH)], px).rgb;
+  if (g.y >= 0.) { vec3 V = -ray(vec2(px) + .5 + F.jitter); vec3 E = envBrdf(mix(vec3(.04), a.rgb, a.a), n.w, max(dot(n.xyz, V), 0.)); c += e.a * (d * a.rgb * (1. - a.a) + s * E); }
+  c = c * v.a + v.rgb; if (raw) { vec4 o = F.still > 0u ? imageLoad(im[ACC], px) : vec4(0); o = vec4(o.rgb + c, o.a + 1.); imageStore(im[ACC], px, o); c = o.rgb / o.a; } imageStore(im[HDR], px, vec4(c, 1)); }

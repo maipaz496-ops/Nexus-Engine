@@ -1,0 +1,7 @@
+#include "common.glsl"
+#include "scene.glsl"
+// once, at the start: which lamps reach each cube of the grid. Entry (lamp, share) comes in, the seen share of it goes out
+layout(buffer_reference, scalar) buffer Seen { vec2 e[]; };
+void main() {
+  uint k = (gl_GlobalInvocationID.y + uint(pc.b)) * 2048u + gl_GlobalInvocationID.x; if (k >= uint(pc.c)) return; Seen S = Seen(uint64_t(F.first)); vec2 e = S.e[k]; if (e.y < 0.) return; seed(uvec2(k & 2047u, k >> 11), 5u); uint per = uint(pc.a), cell = k / per; uvec3 c = uvec3(cell % F.gridN.x, cell / F.gridN.x % F.gridN.y, cell / F.gridN.x / F.gridN.y); Light l = F.light.l[floatBitsToUint(e.x)]; float s = 0.;
+  for (int i = 0; i < 6; i++) { vec3 p = F.gridMin.xyz + (vec3(c) + vec3(rnd(), rnd(), rnd())) * F.gridMin.w; vec2 r = rnd2(); float q = sqrt(r.x); vec3 v = l.p + l.e1 * (1. - q) + l.e2 * (r.y * q) - p; float d = length(v); if (!blocked(p, v / d, d - .03)) s += 1. / 6.; } S.e[k].y = s; }

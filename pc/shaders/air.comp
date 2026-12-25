@@ -1,0 +1,5 @@
+#include "common.glsl"
+// the glow of the air is soft: a wide blur that respects edges. b = 0: VH to VT, 1: VT to VOL
+void main() {
+  ivec2 px = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(px, ivec2(F.size)))) return; int i = pc.b == 0 ? cur(VH) : VT, o = pc.b == 0 ? VT : VOL; float t = imageLoad(im[cur(D_)], px).x; vec4 s = vec4(0); float sw = 0.; ivec2 dir = pc.b == 0 ? ivec2(1, 0) : ivec2(0, 1); int st = max(1, int(F.size.y) / 540);
+  for (int k = -7; k <= 7; k++) { ivec2 q = clamp(px + dir * k * st, ivec2(0), ivec2(F.size) - 1); float tq = imageLoad(im[cur(D_)], q).x, w = exp(-float(k * k) / 22.) * exp(-abs(min(tq, 30.) - min(t, 30.)) / (.10 * min(t, 30.) + .2)); vec4 c = imageLoad(im[i], q); s += c * w; sw += w; } imageStore(im[o], px, s / sw); }

@@ -1,0 +1,27 @@
+name: PC rules (C# 14)
+on:
+  workflow_dispatch:
+  push:
+    branches: ["pc-*"]
+permissions:
+  contents: write   # only to publish juego.dll on the branch `pc-build`
+jobs:
+  juego:
+    if: github.ref_name != 'pc-build'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: dotnet publish pc/juego/Juego.csproj -c Release -r win-x64 -o out
+      - name: Try the rules through the C++20 bridge, on Windows
+        run: |
+          g++ -std=c++20 -O2 -static pc/tools/prueba_juego.cpp pc/src/juego.cpp -o prueba.exe
+          mkdir -p vacia && ./prueba.exe out/juego.dll vacia
+      - name: Publish on the orphan branch pc-build (one commit, replaced every time)
+        run: |
+          mkdir pub && cp out/juego.dll pub/ && cd pub && echo "Built from $GITHUB_SHA" > README.md
+          git init -q -b pc-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "juego.dll de $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" pc-build

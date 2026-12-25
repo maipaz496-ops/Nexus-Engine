@@ -1,0 +1,10 @@
+#include "common.glsl"
+vec3 yc(vec3 c) { c = c / (1. + lum(c)); return vec3(dot(c, vec3(.25, .5, .25)), dot(c, vec3(.5, 0, -.5)), dot(c, vec3(-.25, .5, -.25))); }
+vec3 rgb(vec3 y) { vec3 c = max(vec3(0), vec3(y.x + y.y - y.z, y.x + y.z, y.x - y.y - y.z)); return c / max(1e-3, 1. - min(lum(c), .999)); }
+vec3 at(vec2 p) {                                                       // sharp reading of last frame (Catmull-Rom)
+  vec2 b = p - .5; ivec2 i = ivec2(floor(b)); vec2 f = b - vec2(i); vec4 wx = vec4(((-.5 * f.x + 1.) * f.x - .5) * f.x, (1.5 * f.x - 2.5) * f.x * f.x + 1., ((-1.5 * f.x + 2.) * f.x + .5) * f.x, (.5 * f.x - .5) * f.x * f.x), wy = vec4(((-.5 * f.y + 1.) * f.y - .5) * f.y, (1.5 * f.y - 2.5) * f.y * f.y + 1., ((-1.5 * f.y + 2.) * f.y + .5) * f.y, (.5 * f.y - .5) * f.y * f.y); vec3 s = vec3(0); for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) s += yc(imageLoad(im[old(TA)], clamp(i + ivec2(x - 1, y - 1), ivec2(0), ivec2(F.size) - 1)).rgb) * wx[x] * wy[y]; return s; }
+void main() {
+  ivec2 px = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(px, ivec2(F.size)))) return; vec3 c = imageLoad(im[HDR], px).rgb; if ((F.mode & 1u) != 0u || F.n == 0u) { imageStore(im[cur(TA)], px, vec4(c, 1)); return; }
+  vec3 m = vec3(0), m2 = vec3(0); float best = 1e9; ivec2 bp = px; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { ivec2 q = clamp(px + ivec2(x, y), ivec2(0), ivec2(F.size) - 1); vec3 k = yc(imageLoad(im[HDR], q).rgb); m += k; m2 += k * k; float t = imageLoad(im[cur(D_)], q).x; if (t < best) { best = t; bp = q; } } m /= 9.; vec3 sg = sqrt(max(m2 / 9. - m * m, vec3(0))) * (F.still > 0u ? 2.2 : 1.15);
+  vec4 g = imageLoad(im[cur(D_)], bp); vec2 q; if (g.y < 0.) q = project(F.viewPrev, F.eyePrev.xyz + ray(vec2(px) + .5) * 1000.).xy; else q = vec2(px) + .5 + g.zw; if (any(lessThan(q, vec2(0))) || any(greaterThanEqual(q, vec2(F.size)))) { imageStore(im[cur(TA)], px, vec4(c, 1)); return; }
+  vec3 h = clamp(at(q), m - sg, m + sg); imageStore(im[cur(TA)], px, vec4(rgb(mix(h, yc(c), F.still > 0u ? .05 : .09)), 1)); }

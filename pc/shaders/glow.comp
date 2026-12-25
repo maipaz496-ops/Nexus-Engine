@@ -1,0 +1,10 @@
+#include "common.glsl"
+#include "scene.glsl"
+float steamAt(vec3 p) { float s = 0.; for (uint i = 0u; i < F.steams; i++) { Steam q = F.steam[i]; float y = (p.y - q.p.y) / q.h; if (y < 0. || y > 1.) continue; float r = q.r * (.5 + 2.4 * y); vec2 c = q.p.xz + vec2(sin(y * 4. + F.time * .5 + q.s), cos(y * 3. + F.time * .4 + q.s * 2.)) * .22 * y * q.h * .4; float e = length(p.xz - c) / r; if (e > 1.) continue; vec3 w = vec3(p.x, p.y - F.time * .9, p.z); float nz = noise3(w * 2.3 + q.s) * .6 + noise3(w * 5.9) * .4; s += q.k * (1. - e * e) * (1. - y) * smoothstep(.30, .75, nz) * smoothstep(0., .05, y); } return s; }
+float through(vec3 o, vec3 d, float t) { float s = F.fog * t; if (F.steams > 0u) { float a = 0.; int n = 10; float z = min(t, 30.); for (int i = 0; i < n; i++) a += steamAt(o + d * (z * (float(i) + rnd()) / float(n))); s += a * z / float(n); } return exp(-s); }
+// the air: one lamp, one place along the ray
+void main() {
+  ivec2 px = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(px, ivec2(F.size)))) return; seed(uvec2(px), 3u); vec3 o = F.eye.xyz, d = ray(vec2(px) + .5 + F.jitter); float t_ = imageLoad(im[cur(D_)], px).x;
+  vec3 v = vec3(0); float T = 1., zm = min(t_, 60.); if ((F.mode & 2u) == 0u && F.fog > 0.) { T = through(o, d, min(t_, 120.)); vec3 a = o + d * (rnd() * rnd() * zm); Pick k; if (pick(a, k)) { vec3 L = a + k.dir * k.dist; float c = dot(L - o, d), D = max(length(o + d * c - L), .02), t0 = atan(-c / D), t1 = atan((zm - c) / D), t = D * tan(mix(t0, t1, rnd())), pdf = D / ((t1 - t0) * (D * D + t * t)); vec3 p = o + d * (c + t), w = L - p; float d2 = max(dot(w, w), .01), z = sqrt(d2), sg = F.fog + steamAt(p); if (!blocked(p, w / z, z - .03)) { float wA = k.w * k.dist * k.dist, g = .45, mu = dot(d, w / z), ph = (1. - g * g) / (4. * PI * pow(1. + g * g - 2. * g * mu, 1.5)); v = k.L * (wA / d2 * sg * ph / pdf * exp(-F.fog * (c + t))); } }
+    v += (1. - T) * mix(F.skyLow.rgb, F.skyUp.rgb, .3) * .4; v = soft(v, F.clampL * .25); }
+  imageStore(im[VOL], px, vec4(v, T)); }

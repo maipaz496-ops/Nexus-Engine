@@ -1,0 +1,22 @@
+BLOODLINE 2099 - calle de prueba de Nexus Engine 2 (Windows)
+
+1. Descomprimi todo el .zip en una carpeta.
+2. Abri BLOODLINE2099.exe. Si Windows avisa que no conoce el programa: Mas informacion, Ejecutar de todas formas.
+   Es porque el programa no tiene firma paga.
+
+Necesita Windows 10 u 11 de 64 bits y una placa con ray tracing:
+NVIDIA RTX, AMD RX 6000 o mas nueva, Intel Arc. Con el driver actualizado.
+
+Clic en la ventana  tomar el mouse        ESC   soltarlo (otra vez: salir)
+W A S D  caminar     SHIFT  correr        F     volar
+1 2 3 4  calidad (1 rapida, 4 completa)   V     fps sin limite
+B        antes / ahora                    P     modo foto (quedate quieto)
+N        dia / noche                      M     piso mojado / seco
+L        gotas en los charcos             F11   pantalla completa
+F12      sacar foto                       F2    ocultar el texto
+Tambien anda con joystick de Xbox.
+
+Para contarnos como anduvo, manda:
+- nexus_log.txt (se crea al lado del programa)
+- fotos con F12
+- los fps con calidad 2 y 4, en pantalla completa y con V apretada

@@ -1,0 +1,9 @@
+#include "common.glsl"
+#include "scene.glsl"
+// light that arrives after touching something else: spread by the surface, mirrored by it, mirrored by a pane of glass in front
+void main() {
+  ivec2 px = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(px, ivec2(F.size)))) return; seed(uvec2(px), 2u); bool paths = (F.mode & 1u) != 0u; vec4 n = imageLoad(im[cur(N_)], px), g = imageLoad(im[cur(D_)], px), a = imageLoad(im[ALB], px), gl = imageLoad(im[GL], px); vec3 o = F.eye.xyz, d = ray(vec2(px) + .5 + F.jitter), V = -d; float cone = F.tanHalf.y * 2. / float(F.size.y);
+  Surf s; s.n = n.xyz; s.g = n.xyz; s.rough = n.w; s.base = a.rgb; s.metal = a.a; vec3 p = o + d * g.x + n.xyz * (.003 + g.x * .0004), e = envBrdf(f0(s), s.rough, max(dot(s.n, V), 0.)), dif = vec3(0), spe = vec3(0), pane = vec3(0); float hd = 80., first;
+  for (int k = 0; k < 3; k++) { vec3 q = p, r; bool see = true; int B = paths ? 5 : 2; float c = cone, m = F.clampL; if (k == 0) { if (g.y < 0. || a.a > .95) continue; r = cosine(s.n); see = false; B = paths ? 5 : int(F.bounces); c = .15; } else if (k == 1) { if (g.y < 0.) continue; r = reflect(-V, halfway(s.n, V, max(s.rough * s.rough, .0005))); if (dot(r, s.n) <= 0.) continue; see = s.rough < MIRROR; c = cone + s.rough * s.rough * .6; if (s.rough < .1) m *= 8.; } else { if (gl.w <= 0.) continue; vec3 N = normalize(gl.xyz); r = reflect(d, N); q = o + d * gl.w + N * .004; B = 1; c = cone * 2.; }
+    vec3 L = soft(follow(q, r, see, B, c, first), m); if (k == 0) dif = L; else if (k == 1) { spe = L; hd = first; } else pane = L * (.04 + .96 * pow(1. - max(dot(normalize(gl.xyz), V), 0.), 5.)); }
+  vec4 q = imageLoad(im[DIF], px); imageStore(im[DIF], px, vec4(min(q.rgb + dif, vec3(6e4)), 1)); q = imageLoad(im[SPE], px); imageStore(im[SPE], px, vec4(min(q.rgb + spe, vec3(6e4)), hd)); imageStore(im[PN], px, vec4(min(pane, vec3(6e4)), 1)); }

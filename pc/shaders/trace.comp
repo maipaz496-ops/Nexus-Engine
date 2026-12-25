@@ -1,0 +1,16 @@
+#include "common.glsl"
+#include "scene.glsl"
+void main() {
+  ivec2 px = ivec2(gl_GlobalInvocationID.xy); if (any(greaterThanEqual(px, ivec2(F.size)))) return; seed(uvec2(px), 1u); bool plain = (F.mode & 2u) != 0u, paths = (F.mode & 1u) != 0u;
+  vec2 j = paths ? rnd2() - .5 : F.jitter; vec3 o = F.eye.xyz, d = ray(vec2(px) + .5 + j), V = -d; float cone = F.tanHalf.y * 2. / float(F.size.y); vec3 emi = vec3(0); float thru = 1.; imageStore(im[GL], px, vec4(0));
+  Hit h; bool ok = shoot(o, d, .01, 600., 3u, h); vec3 through_ = vec3(1);
+  for (int k = 0; k < 3 && ok; k++) {                                   // panes of glass: their mirror on top, the rest goes on
+    Material m = F.materials.m[F.geos.g[h.geo].material]; if ((m.flags & GLASS) == 0u) break; Surf g = surface(h, d, cone, true); float fr = .04 + .96 * pow(1. - max(dot(g.n, V), 0.), 5.); if (k == 0 && !plain) imageStore(im[GL], px, vec4(g.n, h.t)); thru *= (1. - fr) * lum(m.base.rgb); vec3 at = o + d * (h.t + .003); float gone = h.t + .003; ok = shoot(at, d, 0., 600., 3u, h); if (ok) { h.t += gone; } }
+  imageStore(im[cur(RB)], px, vec4(0));
+  if (!ok) { imageStore(im[cur(N_)], px, vec4(0, 0, 0, 1)); imageStore(im[cur(D_)], px, vec4(1000., -1., 0, 0)); imageStore(im[ALB], px, vec4(0)); imageStore(im[EMI], px, vec4(emi + thru * sky(d), 0.)); imageStore(im[DIF], px, vec4(0)); imageStore(im[SPE], px, vec4(0)); h.t = 200.; }
+  else {
+    Surf s = surface(h, d, cone, true); vec3 dl, sl; float hd = 80.; emi += thru * s.emit * SEEN; vec3 e = envBrdf(f0(s), s.rough, max(dot(s.n, V), 0.)); bool lampSpec = s.rough >= MIRROR;
+    if (plain) { lamps(s, V, 12, true, dl, sl); sunlight(s, V, dl, sl); dl += mix(F.skyLow.rgb, F.skyUp.rgb, .5 + .5 * s.n.y) * .5; sl += e * F.skyLow.rgb * .3; }
+    else { if (paths) lamps(s, V, 12, lampSpec, dl, sl); else remembered(s, V, lampSpec, px, h.t, float(s.id % 2048u), dl, sl); sunlight(s, V, dl, sl); }
+    vec3 pp = project(F.viewPrev, s.p), pn = project(F.view, s.p); imageStore(im[cur(N_)], px, vec4(s.n, s.rough)); imageStore(im[cur(D_)], px, vec4(h.t, float(s.id % 2048u), pp.xy - pn.xy)); imageStore(im[ALB], px, vec4(s.base, s.metal)); imageStore(im[EMI], px, vec4(emi, thru)); imageStore(im[DIF], px, vec4(min(dl, vec3(6e4)), 1)); imageStore(im[SPE], px, vec4(min(sl / e, vec3(6e4)), hd)); }
+}

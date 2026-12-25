@@ -1,0 +1,2 @@
+#include "common.glsl"
+void main() { if (gl_GlobalInvocationID.x + gl_GlobalInvocationID.y > 0u) return; ivec2 z = imageSize(im[BL + 3]); float s = 0., w = 0.; for (int y = 0; y < z.y; y++) for (int x = 0; x < z.x; x++) { float l = lum(imageLoad(im[BL + 3], ivec2(x, y)).rgb); vec2 q = (vec2(x, y) + .5) / vec2(z) - .5; float k = exp(-dot(q, q) * 3.); s += log2(max(l, 1e-4)) * k; w += k; } float target = clamp(.16 / exp2(s / w), .02, 40.); target = pow(target, .8) * F.expBias; Expo e = F.expo; e.ev = F.n < 4u ? target : e.ev * pow(target / e.ev, 1. - exp(-F.dt * 1.6)); }
