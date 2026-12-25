@@ -1,6 +1,7 @@
 #include "People.h"
 #include "Bits.h"
 #include "City2.h"
+#include "Garage.h"
 #include "Places.h"
 #include "core/Json.h"
 #include <algorithm>
@@ -69,7 +70,8 @@ void People::crowd(const Around& q){
   const float f=std::hypot(q.look.x,q.look.z)+1e-4f; std::vector<std::pair<int,int>> pick; for(size_t i=0;i<nodes_.size();i++){ const float dx=nodes_[i].x-q.at.x, dz=nodes_[i].z-q.at.z; if(std::fabs(dx)>125.f||std::fabs(dz)>125.f) continue; for(const Edge& e:edges_[i]) if(!e.cross) pick.push_back({(int)i,e.to}); } if(pick.empty()) return;
   for(int t=0;t<14;t++){ const auto [i,j]=pick[(size_t)rnd(0,(float)pick.size()-.01f)]; const Vec3 A=nodes_[(size_t)i], B=nodes_[(size_t)j]; const float u=rnd(.08f,.9f); Vec3 p=A+(B-A)*u; const float dx=p.x-q.at.x, dz=p.z-q.at.z, d=std::hypot(dx,dz); const float front=(dx*q.look.x+dz*q.look.z)/(f*d+1e-4f); if(d>62.f||d<(front>.35f?40.f:20.f)) continue; bool near=false; for(const Actor& o:pool_) if(o.on&&length(o.at-p)<5.f) near=true; if(near) continue;
     Want w; w.key=(4ull<<40)|++born_; w.at=p; w.yaw=std::atan2(B.x-A.x,B.z-A.z); w.role=2; w.clip=clip("camina"); w.d=d; spawn(w); if(Actor* a=find(w.key)){ a->a=i; a->b=j; a->lane=rnd(.1f,1.0f); const Vec3 r=normalize(Vec3{-(B.z-A.z),0,B.x-A.x}); a->at=p+r*a->lane; if(a->gaze==2&&rnd()<.6f){ hold(*a,4); } play(*a,clip(a->held==4?"camina_cel":bodies_[(size_t)a->body].man?"camina_h":"camina")); a->mix=1; a->wet=q.rain>.2f?0.f:a->wet; } break; } }
-void People::walk(Actor& a,float dt,const Around& q){
+void People::walk(Actor& a,float dt,const Around& q0){
+  Around q=q0; if(q.rain>0.f&&city_->sheltered(a.at)) q.rain=0.f;                  // nobody keeps the umbrella up in the showroom
   const bool man=bodies_[(size_t)a.body].man, talking=talk_.on&&talk_.key==a.w.key; const float inPlay=std::hypot(q.at.x-a.at.x,q.at.z-a.at.z);
   if(q.rain>.25f){ a.wet-=dt; if(a.wet<0&&a.held!=0&&a.held!=1&&a.held!=2&&a.held!=3){ const uint32_t h=mix(a.w.key*77u); if((h%10u)<7u){ hold(a,(int)(h>>8)%4); a.wet=1e6f; } else if(a.held==4) hold(a,-1); } } else if(a.held>=0&&a.held<4){ a.stuck+=0; a.wet=std::min(a.wet,6.f)-dt; if(a.wet<0){ hold(a,-1); a.wet=rnd(1.f,5.f); } }
   const bool umbrella=a.held>=0&&a.held<4, soaked=q.rain>.25f&&!umbrella&&a.wet<0; if(talking) return;
@@ -109,14 +111,19 @@ std::string People::sale(const Actor& a)const{ return a.w.role!=1?"":a.w.shop>=0
 void People::speak(Actor& a,const std::string& s){ talk_.line=s; talk_.t=0; a.say=std::min(6.f,1.2f+(float)s.size()*.045f); }
 void People::menu(Actor& a,const std::string& line){
   speak(a,line); talk_.opt.clear(); talk_.act.clear(); auto add=[&](const std::string& s,int n){ talk_.opt.push_back(s); talk_.act.push_back(n); }; const std::string s=sale(a);
-  if(a.w.role==1){ int k=0; for(const Json& i:(*words_)["venta"][s]["items"].items()) add(i.at(0).asString()+" · "+Bits::text((int64_t)i.at(1).asNumber()),100+k++); add("Charlar",1); add("Chau",0); }
+  if(s=="autos"&&garage){ const auto& L=garage->list(); if(ask_>=0&&ask_<(int)L.size()){ add("Comprar · "+Bits::text(L[(size_t)ask_].price),300+ask_); add("Ver otro",5); } else { for(size_t i=0;i<L.size();i++) if(!L[i].first) add(L[i].name+" · "+(garage->owned((int)i)?garage->current()==(int)i?"la que usás":"tuya":Bits::text(L[i].price)),200+(int)i); if(garage->current()!=garage->first()) add("Volver a la Nube Plata",200+garage->first()); } add("Chau",0); }
+  else if(a.w.role==1){ int k=0; for(const Json& i:(*words_)["venta"][s]["items"].items()) add(i.at(0).asString()+" · "+Bits::text((int64_t)i.at(1).asNumber()),100+k++); add("Charlar",1); add("Chau",0); }
   else { add("¿Quién sos?",2); add("¿Qué hay por acá?",3); add("¿Qué tal el clima?",4); add("Chau",0); } }
 void People::talk(){
-  const Actor* n=nearest(); if(!n||talk_.on) return; Actor& a=pool_[(size_t)(n-pool_.data())]; talk_=Talk{}; talk_.on=true; talk_.key=a.w.key; talk_.who=(*words_)["nombres"][bodies_[(size_t)a.body].id].asString(); const Json& W=*words_; const std::string s=sale(a);
+  const Actor* n=nearest(); if(!n||talk_.on) return; Actor& a=pool_[(size_t)(n-pool_.data())]; ask_=-1; talk_=Talk{}; talk_.on=true; talk_.key=a.w.key; talk_.who=(*words_)["nombres"][bodies_[(size_t)a.body].id].asString(); const Json& W=*words_; const std::string s=sale(a);
   menu(a,a.w.role==1?pick(W["venta"][s]["hola"]):q_.rain>.3f&&a.w.role==2?pick(W["hola_lluvia"]):q_.night?pick(W["hola_noche"]):pick(W["hola"])); if(a.held<0&&a.w.role!=1) play(a,clip("saluda")); }
 void People::answer(int o){
   Actor* a=find(talk_.key); if(!talk_.on||!a){ talk_=Talk{}; return; } if(o<0){ bye(); return; } if(o>=(int)talk_.act.size()) return; const Json& W=*words_; const int k=talk_.act[(size_t)o]; const std::string s=sale(*a);
-  if(k==0) bye(); else if(k>=100){ const Json& i=W["venta"][s]["items"].at((size_t)(k-100)); const bool ok=bits_->spend((int64_t)i.at(1).asNumber(),i.at(0).asString()); if(bits_->sound) bits_->sound(ok?"compra":"sin_bits",.6f); menu(*a,pick(W[ok?"gracias":"falta"])); }
+  if(k==0) bye(); else if(s=="autos"&&garage&&(k>=200||k==5)){ const Json& T=W["venta"][s]; ask_=-1; const int i=k>=300?k-300:k-200;
+    if(k==5){ menu(*a,pick(T["otro"])); return; } const Garage::Model& m=garage->list()[(size_t)i];
+    if(k<300){ if(m.soon) menu(*a,T["autos"][m.id].asString()); else if(garage->owned(i)){ menu(*a,pick(T[garage->current()==i?"misma":garage->use(i)?"lista":"ocupada"])); } else { ask_=i; menu(*a,T["autos"][m.id].asString()); } return; }
+    if(garage->owned(i)){ menu(*a,pick(T["misma"])); return; } const bool ok=bits_->spend(m.price,m.name); if(bits_->sound) bits_->sound(ok?"compra":"sin_bits",.6f); if(ok){ garage->own(i); garage->use(i); } menu(*a,pick(T[ok?"vendida":"falta"])); }
+  else if(k>=100){ const Json& i=W["venta"][s]["items"].at((size_t)(k-100)); const bool ok=bits_->spend((int64_t)i.at(1).asNumber(),i.at(0).asString()); if(bits_->sound) bits_->sound(ok?"compra":"sin_bits",.6f); menu(*a,pick(W[ok?"gracias":"falta"])); }
   else if(k==1) menu(*a,pick(W["venta"][s]["charla"])); else if(k==2) menu(*a,W["quien"][bodies_[(size_t)a->body].id].asString()); else if(k==3) menu(*a,rnd()<.6f&&W["zona"].has(city_->district())?pick(W["zona"][city_->district()]):pick(W["dato"])); else menu(*a,pick(W["clima"][q_.rain>.2f?"lluvia":q_.cloud>.45f?"nublado":"despejado"])); }
 bool People::partner(Vec3& f)const{ if(talk_.on) for(const Actor& a:pool_) if(a.on&&a.w.key==talk_.key){ f=a.at+Vec3{0,1.56f*a.scale,0}; return true; } return false; }
 void People::bye(){ if(Actor* a=find(talk_.key)){ a->line=pick((*words_)["chau"]); a->say=1.9f; if(a->held<0&&a->w.role!=1) play(*a,clip("saluda")); a->hold=2.f; } talk_=Talk{}; }

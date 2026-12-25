@@ -191,7 +191,7 @@ endif()
 # ---- E04 begin ----
 # Play host (Nexus Park without the editor UI): the Android app and the headless preview share it.
 if(NX_BUILD_VULKAN AND Vulkan_FOUND)
-  add_library(nexus_play STATIC platform/play/PlayHost.cpp platform/play/Car.cpp platform/play/CarSim.cpp platform/play/Places.cpp platform/play/Zones.cpp platform/play/City2.cpp platform/play/Bits.cpp platform/play/People.cpp platform/play/Rain.cpp)
+  add_library(nexus_play STATIC platform/play/PlayHost.cpp platform/play/Car.cpp platform/play/CarSim.cpp platform/play/Places.cpp platform/play/Zones.cpp platform/play/City2.cpp platform/play/Bits.cpp platform/play/Garage.cpp platform/play/People.cpp platform/play/Rain.cpp)
   target_include_directories(nexus_play PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} platform/play)
   target_link_libraries(nexus_play PUBLIC nexus_editor nexus_rhi_vulkan)
   if(ANDROID)

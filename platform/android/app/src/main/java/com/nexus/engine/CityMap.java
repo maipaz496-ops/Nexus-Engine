@@ -16,7 +16,7 @@ import java.util.ArrayList;
 final class CityMap {
     static final int[] TINT = {0xFF7FB2FF, 0xFF2FE3FF, 0xFFFFB02E, 0xFFFF4FB0, 0xFFFF5A46, 0xFFB085FF, 0xFF4FE79A};     // un color por distrito
     static final String[] SHOP = {"Ramen", "Juegos", "Ropa", "Farmacia", "Torre"};
-    static final int[] SHOPS = {0xFFFF5A46, 0xFFB085FF, 0xFFFF7FA8, 0xFF4FE79A, 0xFF7FB2FF};
+    static final int[] SHOPS = {0xFFFF5A46, 0xFFB085FF, 0xFFFF7FA8, 0xFF4FE79A, 0xFF7FB2FF, 0xFFFFC65C};
     private final ArrayList<float[]> land = new ArrayList<>(), park = new ArrayList<>(), road = new ArrayList<>(), house = new ArrayList<>(), shop = new ArrayList<>(), stop = new ArrayList<>(), name = new ArrayList<>();
     private final ArrayList<String> names = new ArrayList<>();
     private float[] motorway, railway, circle;
@@ -80,7 +80,7 @@ final class CityMap {
         c.restore();
         // letras y señales: siempre derechas y del mismo tamaño
         double a = Math.toRadians(turn); float co = (float) Math.cos(a) * k, si = (float) Math.sin(a) * k;
-        if (k > (big ? .5f : .7f) * dp) for (float[] v : shop) if (Math.abs(v[0] - x) < reach && Math.abs(v[1] - z) < reach) icon(c, p, cx + (v[0] - x) * co - (v[1] - z) * si, cy + (v[0] - x) * si + (v[1] - z) * co, (int) v[2], (big ? 7f : 6.2f) * dp);
+        for (float[] v : shop) if ((v[2] > 4 || k > (big ? .5f : .7f) * dp) && Math.abs(v[0] - x) < reach && Math.abs(v[1] - z) < reach) icon(c, p, cx + (v[0] - x) * co - (v[1] - z) * si, cy + (v[0] - x) * si + (v[1] - z) * co, (int) v[2], (v[2] > 4 ? 9f : big ? 7f : 6.2f) * dp);
         for (float[] v : stop) if (Math.abs(v[0] - x) < reach && Math.abs(v[1] - z) < reach) { float sx = cx + (v[0] - x) * co - (v[1] - z) * si, sy = cy + (v[0] - x) * si + (v[1] - z) * co, q = 6 * dp; r.set(sx - q, sy - q, sx + q, sy + q); p.setColor(0xFF0B1420); c.drawRoundRect(r, 3 * dp, 3 * dp, p); p.setColor(0xFF2FE3FF); p.setTextAlign(Paint.Align.CENTER); p.setFakeBoldText(true); p.setTextSize(9.5f * dp); c.drawText("T", sx, sy + 3.4f * dp, p); p.setFakeBoldText(false); }
         for (int i = 0; i + 2 < dotCount; i += 3) {
             float X = dots[i] - x, Z = dots[i + 1] - z; if (Math.abs(X) > reach || Math.abs(Z) > reach) continue; float sx = cx + X * co - Z * si, sy = cy + X * si + Z * co; int t = (int) dots[i + 2];
@@ -99,6 +99,7 @@ final class CityMap {
         else if (kind == 1) { c.drawCircle(x, y - 3.4f * s, 2.3f * s, p); c.drawRect(x - .8f * s, y - 2 * s, x + .8f * s, y + 3 * s, p); r.set(x - 5 * s, y + 2 * s, x + 5 * s, y + 5.4f * s); c.drawRoundRect(r, 1.4f * s, 1.4f * s, p); }
         else if (kind == 2) { track.rewind(); track.moveTo(x - 2 * s, y - 5 * s); track.lineTo(x - 6 * s, y - 2.6f * s); track.lineTo(x - 4.6f * s, y); track.lineTo(x - 3 * s, y - 1 * s); track.lineTo(x - 3 * s, y + 5 * s); track.lineTo(x + 3 * s, y + 5 * s); track.lineTo(x + 3 * s, y - 1 * s); track.lineTo(x + 4.6f * s, y); track.lineTo(x + 6 * s, y - 2.6f * s); track.lineTo(x + 2 * s, y - 5 * s); track.quadTo(x, y - 2.8f * s, x - 2 * s, y - 5 * s); track.close(); c.drawPath(track, p); }
         else if (kind == 3) { c.drawRect(x - 1.7f * s, y - 5 * s, x + 1.7f * s, y + 5 * s, p); c.drawRect(x - 5 * s, y - 1.7f * s, x + 5 * s, y + 1.7f * s, p); }
+        else if (kind == 5) { r.set(x - 6 * s, y - .8f * s, x + 6 * s, y + 3 * s); c.drawRoundRect(r, 1.6f * s, 1.6f * s, p); track.rewind(); track.moveTo(x - 4.4f * s, y); track.lineTo(x - 2.4f * s, y - 3.8f * s); track.lineTo(x + 2 * s, y - 3.8f * s); track.lineTo(x + 4.2f * s, y); track.close(); c.drawPath(track, p); c.drawCircle(x - 3.3f * s, y + 3.2f * s, 1.5f * s, p); c.drawCircle(x + 3.3f * s, y + 3.2f * s, 1.5f * s, p); }
         else { c.drawRect(x - 3 * s, y - 5.4f * s, x + 3 * s, y + 5.4f * s, p); p.setColor(SHOPS[4]); for (int i = 0; i < 3; i++) { c.drawRect(x - 1.9f * s, y + (-4 + i * 3) * s, x - .5f * s, y + (-2.4f + i * 3) * s, p); c.drawRect(x + .5f * s, y + (-4 + i * 3) * s, x + 1.9f * s, y + (-2.4f + i * 3) * s, p); } }
     }
     /** La flecha del jugador. */

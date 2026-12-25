@@ -11,7 +11,7 @@ def parts(p, t):
         if (q == par).all(): break
         par = q
     return par[i[:, 0]]
-for kind in ('ramen', 'arcade', 'ropa', 'farma', 'lobby'):
+for kind in sys.argv[2:] or ('ramen', 'arcade', 'ropa', 'farma', 'lobby', 'autos'):
     f = f'{sys.argv[1]}/local_{kind}.glb'; b = open(f, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = bytearray(b[28 + n:]); A, V = j['accessors'], j['bufferViews']; j['nodes'] = [x for x in j['nodes'] if x['name'][:2] not in ('IL', 'IK')]
     def get(i):
         a = A[i]; v = V[a['bufferView']]; o = v.get('byteOffset', 0) + a.get('byteOffset', 0); c = NC[a['type']]; t = np.dtype(CT[a['componentType']]); st = v.get('byteStride', c * t.itemsize); r = np.frombuffer(bytes(B[o:o + st * (a['count'] - 1) + c * t.itemsize]), 'u1'); k = np.arange(a['count'])[:, None] * st + np.arange(c * t.itemsize); return r[k].copy().view(t).reshape(-1, c)
@@ -24,9 +24,9 @@ for kind in ('ramen', 'arcade', 'ropa', 'farma', 'lobby'):
         if mm: a['min'] = [float(v) for v in x.min(0)]; a['max'] = [float(v) for v in x.max(0)]
         A.append(a); return len(A) - 1
     out = []
-    for src in ('IN0', 'IN1'):
+    for src in ('IN0', 'IN1') if kind != 'autos' else ('IN0',):
         me = j['meshes'][next(x for x in j['nodes'] if x['name'] == src)['mesh']]
-        for tag, want in (('IL', 3000), ('IK', 1000)):
+        for tag, want in (('IL', 3000 if kind != 'autos' else 6500), ('IK', 1000 if kind != 'autos' else 2600)):
             P = []
             for p in me['primitives']:
                 t = get(p['indices']).reshape(-1, 3).astype(int); pos = get(p['attributes']['POSITION']); m = j['materials'][p['material']]['name']; g = parts(pos, t); u, gi = np.unique(g, return_inverse=True); lo = np.full((len(u), 3), 9e9); hi = -lo

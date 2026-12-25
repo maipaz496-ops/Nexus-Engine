@@ -290,6 +290,43 @@
     "El café es de la primera tanda. El de la tarde no te lo recomiendo.",
     "Sentate donde quieras, hoy está tranquilo."
    ]
+  },
+  "autos": {
+   "hola": [
+    "¡Bienvenida! Pasá, mirá tranqui. ¿Cuál te gustó?",
+    "Hola, soy Aldo. Todo lo que ves acá anda y tiene precio."
+   ],
+   "otro": [
+    "Dale, mirá los otros.",
+    "Sin apuro. ¿Cuál querés ver?"
+   ],
+   "misma": [
+    "Esa ya es la que manejás."
+   ],
+   "lista": [
+    "Listo, te la dejé afuera, en la zona de entrega."
+   ],
+   "ocupada": [
+    "Bajate del auto y te la cambio."
+   ],
+   "vendida": [
+    "¡Es tuya! Te la dejé afuera, en la zona de entrega.",
+    "¡Felicitaciones! Salí con cuidado, está en la entrega."
+   ],
+   "falta": [
+    "No te alcanza todavía. Juntá Cyberbits y volvé: te la guardo.",
+    "Te faltan Cyberbits. Acá va a estar cuando vuelvas."
+   ],
+   "autos": {
+    "oceano": "La Nube Océano: eléctrica, silenciosa, llega a 150. La más elegida.",
+    "carmesi": "La Nube Carmesí. Mismo motor, pero con este rojo te miran todos.",
+    "medianoche": "La Nube Medianoche. Negro profundo: de noche casi no se ve.",
+    "flecha": "Ese es el más caro de la ciudad: 25 millones. Está en exposición, todavía no se entrega."
+   },
+   "items": [],
+   "charla": [
+    "Vendo autos desde antes de que volaran los precios."
+   ]
   }
  }
 }

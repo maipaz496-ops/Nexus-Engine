@@ -4,7 +4,7 @@ import UIKit
 final class CityMap {
   static let tint: [UInt32] = [0x7FB2FF, 0x2FE3FF, 0xFFB02E, 0xFF4FB0, 0xFF5A46, 0xB085FF, 0x4FE79A]     // one colour per district
   static let shopNames = ["Ramen", "Juegos", "Ropa", "Farmacia", "Torre"]
-  static let shopTint: [UInt32] = [0xFF5A46, 0xB085FF, 0xFF7FA8, 0x4FE79A, 0x7FB2FF]
+  static let shopTint: [UInt32] = [0xFF5A46, 0xB085FF, 0xFF7FA8, 0x4FE79A, 0x7FB2FF, 0xFFC65C]
   struct House { let r: CGRect; let height: CGFloat; let district: Int }
   struct Shop { let p: CGPoint; let kind: Int }
   struct Dot { let p: CGPoint; let kind: Int }
@@ -26,7 +26,7 @@ final class CityMap {
       case "P": if let r = box(v) { park.append(r) }
       case "R": if let r = box(v) { road.append(r) }
       case "B": if v.count > 4, let r = box(v) { house.append(House(r: r, height: v[4], district: CityMap.district(r.midX, r.midY))) }
-      case "K": if v.count > 2 { shop.append(Shop(p: CGPoint(x: v[0], y: v[1]), kind: max(0, min(4, Int(v[2]))))) }
+      case "K": if v.count > 2 { shop.append(Shop(p: CGPoint(x: v[0], y: v[1]), kind: max(0, min(5, Int(v[2]))))) }
       case "S": stop.append(CGPoint(x: v[0], y: v[1]))
       case "O": if v.count > 3 { circle = v }
       case "M": if v.count > 4 { motorway = loop(v) }
@@ -80,7 +80,7 @@ final class CityMap {
     let co = cos(turn) * k, si = sin(turn) * k
     func place(_ p: CGPoint) -> CGPoint { let x = p.x - at.x, z = p.y - at.y; return CGPoint(x: c.x + x * co - z * si, y: c.y + x * si + z * co) }
     let near: CGFloat = big ? 0.5 : 0.7
-    if k > near { for s in shop where seen.contains(s.p) { icon(place(s.p), s.kind, big ? 7 : 6.2) } }
+    for s in shop where (s.kind > 4 || k > near) && seen.contains(s.p) { icon(place(s.p), s.kind, s.kind > 4 ? 9 : big ? 7 : 6.2) }
     for s in stop where seen.contains(s) { let q = place(s); CityMap.color(0x0B1420).setFill(); UIBezierPath(roundedRect: CGRect(x: q.x - 6, y: q.y - 6, width: 12, height: 12), cornerRadius: 3).fill(); CityMap.text("T", q, 9.5, CityMap.color(0x2FE3FF)) }
     for d in dots where seen.contains(d.p) {
       let q = place(d.p)
@@ -112,6 +112,10 @@ final class CityMap {
       let t = UIBezierPath(), pts: [CGPoint] = [at(-2, -5), at(-6, -2.6), at(-4.6, 0), at(-3, -1), at(-3, 5), at(3, 5), at(3, -1), at(4.6, 0), at(6, -2.6), at(2, -5)]
       t.move(to: pts[0]); for p in pts.dropFirst() { t.addLine(to: p) }; t.addQuadCurve(to: pts[0], controlPoint: at(0, -2.8)); t.close(); t.fill()
     case 3: rect(-1.7, -5, 3.4, 10); rect(-5, -1.7, 10, 3.4)
+    case 5:
+      UIBezierPath(roundedRect: CGRect(x: c.x - 6 * s, y: c.y - 0.8 * s, width: 12 * s, height: 3.8 * s), cornerRadius: 1.6 * s).fill()
+      let t = UIBezierPath(); t.move(to: at(-4.4, 0)); t.addLine(to: at(-2.4, -3.8)); t.addLine(to: at(2, -3.8)); t.addLine(to: at(4.2, 0)); t.close(); t.fill()
+      CityMap.disc(at(-3.3, 3.2), 1.5 * s, dark); CityMap.disc(at(3.3, 3.2), 1.5 * s, dark)
     default:
       rect(-3, -5.4, 6, 10.8); CityMap.color(CityMap.shopTint[4]).setFill()
       for i in 0..<3 { let y: CGFloat = -4 + CGFloat(i) * 3; rect(-1.9, y, 1.4, 1.6); rect(0.5, y, 1.4, 1.6) }

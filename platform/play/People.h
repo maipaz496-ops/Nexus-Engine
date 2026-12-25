@@ -14,11 +14,12 @@
 #include <string>
 #include <vector>
 namespace nx { class Json; namespace play {
-class City2; class Places; class Bits;
+class City2; class Places; class Bits; class Garage;
 class People {
 public:
   int walkers=11;                                         // passers-by at once
 
+  Garage* garage=nullptr;                                 // what the seller of the dealership offers
   void create(Renderer& r,Scene& s,City2& c,Places& p,Bits& b,const std::string& assets);
   struct Around { Vec3 at{}, eye{}, look{0,0,-1}, car{}, carV{}; bool driving=false, night=false; float rain=0, cloud=0; float hour=12; };
   void update(float dt,const Around& a);
@@ -39,7 +40,7 @@ private:
   int clip(const char* n)const; void play(Actor& a,int c); void spawn(const Want& w); void leave(Actor& a); void hold(Actor& a,int obj); void walk(Actor& a,float dt,const Around& q); void gaze(Actor& a,float dt,const Around& q); void pose(Actor& a,float dt); void residents(std::vector<Want>& out,const Around& q); void crowd(const Around& q); void chatter(float dt,const Around& q);
   void menu(Actor& a,const std::string& line); void speak(Actor& a,const std::string& s); Actor* find(uint64_t key); const Actor* nearest()const; const std::string& pick(const Json& list); float rnd(float a=0.f,float b=1.f); std::string sale(const Actor& a)const;
   Renderer* r_=nullptr; Scene* s_=nullptr; City2* city_=nullptr; Places* places_=nullptr; Bits* bits_=nullptr; std::vector<char> blob_; int joints_=0; std::vector<Vec3> pivot_, axis_; std::vector<Clip> clips_; std::vector<Body> bodies_; std::vector<GpuMesh> objects_; MaterialHandle objMat_;
-  static constexpr int kPool=18; std::array<Actor,kPool> pool_; std::array<uint32_t,kPool> skin_{}; std::vector<Vec3> nodes_; std::vector<std::vector<Edge>> edges_; std::shared_ptr<Json> plan_, words_; bool ok_=false; Around q_; float think_=0, clock_=0; uint32_t seed_=0x9E3779B9u; uint64_t born_=0; Talk talk_;
+  static constexpr int kPool=18; std::array<Actor,kPool> pool_; std::array<uint32_t,kPool> skin_{}; std::vector<Vec3> nodes_; std::vector<std::vector<Edge>> edges_; std::shared_ptr<Json> plan_, words_; bool ok_=false; Around q_; float think_=0, clock_=0; uint32_t seed_=0x9E3779B9u; uint64_t born_=0; Talk talk_; int ask_=-1;
   struct Couple { uint64_t a=0,b=0; int script=0, line=-1; float t=3; }; std::map<uint64_t,Couple> couples_; std::vector<int> usedBodies_;
 };
 } }

@@ -23,6 +23,8 @@ public:
   bool away()const{ return first_.level!=0; }             // the first city is drawn as one mesh
   int cornerAt(float x,float z,float& u,float& v)const;    // which kind of corner lies there and where in it (metres from its north-west); -1: none
   Entity spawn(const std::string& kit); void move(Entity e,Vec3 at,float yaw); void drop(Entity e);        // loose pieces of the kit (chips); an invalid entity until the kit is loaded
+  struct Solo { bool ok=false; Vec3 at{}; int turn=0, level=0; }; Solo solo(const std::string& name)const; Vec3 from(const Solo& s,Vec3 p)const;   // a building of its own (the dealership): where it stands, a point of its axes in the world
+  bool sheltered(Vec3 p)const;                            // under the roof of one of those
   float roof(float x,float z)const;                       // height of the building, motorway or railway above a point of the second city or the bridge; -1 open sky
   struct Open { int id=0, kind=0, turn=0; Vec3 at{}; }; void open(std::vector<Open>& out)const;   // the furnished shops around the player
   int counterAt(Vec3 p)const; const std::string& shopName(int kind)const{ return rooms_[(size_t)kind].name; }   // kind of shop whose counter p stands at, -1 none
@@ -45,7 +47,7 @@ private:
   struct Unit { std::string kind; Vec3 at; int turn=0, col=0; }; std::vector<Unit> units_; std::vector<Piece> up_; std::vector<CarSim::Box> feet_;
   struct Loop { float x0=0,x1=0,z0=0,z1=0,r=30,y=0; float length()const{ return 2*(x1-x0+z1-z0)-8*r+2*kPi*r; } void at(float s,float side,Vec3& p,float& yaw)const; float nearest(Vec3 q)const; } road_, rail_;
   struct Mover { Entity e; int kind=0; int64_t slot=INT64_MIN; }; std::vector<Mover> cars_, train_; std::vector<Vec3> stops_; double clock_=0; void traffic(float dt);
-  struct Room { std::string name; std::vector<std::array<float,6>> solid; std::vector<ObjectId> boxes; int floor=6, laid=-1; }; struct Shop { Vec3 at; int turn=0, kind=0, lot=0; Piece p; float open=0; }; std::vector<Room> rooms_; std::vector<Shop> shops_; int near_=-1; void premises(float dt);
+  struct Room { float w=6.f, d=11.f, h=4.2f, door=1.05f, slide=.98f, near=26.f; bool solo=false;   /* half width, depth, height, half the doorway; solo: a building of its own */ std::string name; std::vector<std::array<float,6>> solid; std::vector<ObjectId> boxes; int floor=6, laid=-1; }; struct Shop { Vec3 at; int turn=0, kind=0, lot=0; Piece p; float open=0; }; std::vector<Room> rooms_; std::vector<Shop> shops_; int near_=-1; void premises(float dt);
   Vec3 within(const Shop& s,Vec3 p)const;                 // in the room's own axes: +z = street
   bool collect(); void put(Piece& p,const Kit& k,Vec3 at,float yaw=0.f,float scale=1.f,bool light=false); void clear(Piece& p); void pools(bool night);
   void cell(int c,int level); void stretch(int k,int level); static float gap(Vec3 p,float x0,float x1,float z0,float z1);
