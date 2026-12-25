@@ -49,4 +49,4 @@ from scipy.ndimage import maximum_filter1d,uniform_filter1d
 def squeeze(a):
     b=480;p=np.abs(a).max(1);p=p[:len(p)//b*b].reshape(-1,b).max(1);p=uniform_filter1d(maximum_filter1d(p,9),13)+1e-4;ref=np.percentile(p,97);g=(p/ref)**-.45;g=np.minimum(g,3.2);return np.interp(np.arange(len(a)),np.arange(len(g))*b+b/2,g)[:,None]
 q=squeeze(m.a);m.a*=q;m.w*=q;m.save('electro.wav')
-for k in('movil','pc'):subprocess.check_call(['ffmpeg','-v','error','-y','-i',f't_{k}.mp4','-i','electro.wav','-map','0:v','-map','1:a','-c:v','copy','-af','volume=-1.5dB,alimiter=limit=0.84:level=0','-c:a','aac','-b:a','192k','-movflags','+faststart',f'entrada_v5_{k}.mp4'])
+for k in('movil','pc'):subprocess.check_call(['ffmpeg','-v','error','-y','-i',f't_{k}.mp4','-i','electro.wav','-map','0:v','-map','1:a','-c:v','copy','-af','volume=-2.5dB,alimiter=limit=0.66:level=0','-c:a','aac','-b:a','192k','-movflags','+faststart',f'entrada_v5_{k}.mp4'])
