@@ -179,9 +179,9 @@ def nubes(p,z,c0,num=60,R=300,seed=4,hw=22.2):
     r=np.random.default_rng(seed); t=np.gradient(p,axis=0); t/=np.linalg.norm(t,axis=1,keepdims=True); near=np.where(np.hypot(*(p-c0).T)<R)[0]; used=[]; n_=0
     for _ in range(num*12):
         if n_>=num: break
-        i=int(r.choice(near)); s_=1 if r.random()<.5 else -1; L=int(r.integers(5)); 
+        i=int(r.choice(near)); s_=1 if (globals().get('UNSENT') or r.random()<.5) else -1; L=int(r.integers(5)); 
         if any(u[1]==(s_,L) and abs(u[0]-i)*2<17 for u in used): continue
-        a=s_*(3.+3.6*L)+r.normal(0,.12) if hw>8 else s_*1.95; c=p[i]+np.array([t[i][1],-t[i][0]])*a; d=t[i]*s_
+        a=s_*(3.+3.6*L)+r.normal(0,.12) if hw>8 else (0 if globals().get('UNSENT') else s_*1.95); c=p[i]+np.array([t[i][1],-t[i][0]])*a; d=t[i]*s_
         if hw>8 and np.hypot(*(c-c0))<11: continue
         used.append((i,(s_,L))); n_+=1; W_=Matrix.Translation((c[0],c[1],z[i]+.005))@Matrix.Rotation(math.atan2(d[1],d[0]),4,'Z')
         if hw>8 and r.random()<.14 and L>2: truck(c,z[i],math.atan2(d[1],d[0]),int(r.integers(3))); continue
