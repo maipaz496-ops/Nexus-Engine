@@ -145,6 +145,7 @@ void PlayHost::where(float o[8],std::vector<float>& dots)const{ const Impl& m=*i
 void PlayHost::carAction(){ i_->car.action(); }
 void PlayHost::carLights(){ i_->car.toggleLights(); } void PlayHost::carShift(int d){ i_->car.shift(d); } void PlayHost::carManual(){ i_->car.toggleManual(); }
 CarState PlayHost::car()const{ return i_->car.state(); }
+void PlayHost::film(bool on,float x,float y,float z,float yaw,float pitch,float fov){ if(!i_->ed||!i_->ed->rig()) return; if(!on){ i_->ed->rig()->setCamera(nullptr); return; } Camera c=i_->ed->rig()->ownCamera(); c.position={x,y,z}; c.yaw=yaw*kPi/180.f; c.pitch=pitch*kPi/180.f; c.fovY=fov*kPi/180.f; i_->ed->rig()->setCamera(&c); }
 void PlayHost::placeCar(float x,float z,float yawDeg){ i_->car.placeAt(x,z,yawDeg); }
 void PlayHost::teleport(float x,float y,float z){ if(i_->ed&&i_->ed->rig()) i_->ed->rig()->teleport({x,y,z}); }
 bool PlayHost::swimming()const{ return i_->ed&&i_->ed->rig()&&i_->ed->rig()->swimming(); }

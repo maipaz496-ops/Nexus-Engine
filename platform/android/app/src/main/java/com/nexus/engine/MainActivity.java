@@ -54,7 +54,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         message.setGravity(Gravity.CENTER);
         int p = (int) (24 * getResources().getDisplayMetrics().density);
         message.setPadding(p, p, p, p);
-        message.setText("Nexus Park\n\nPreparando…");
+        message.setText("BLOODLINE 2099\n\nPreparando…");
         root.addView(message);
         place = new TextView(this);                          // nombre del distrito al entrar
         place.setTextColor(Color.WHITE); place.setTextSize(30); place.setLetterSpacing(.14f); place.setAllCaps(true); place.setGravity(Gravity.CENTER); place.setAlpha(0f);
@@ -124,7 +124,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                         if (!d.isEmpty()) { place.animate().cancel(); place.setText(d); place.setAlpha(0f); place.animate().alpha(1f).setStartDelay(0).setDuration(500).withEndAction(() -> place.animate().alpha(0f).setStartDelay(2600).setDuration(900)); }
                     }
                     controls.setInfo(line < 0 ? "" : s.substring(line).trim());
-                } else message.setText("Nexus Park\n\nCargando el parque…");
+                } else message.setText("BLOODLINE 2099\n\nCargando la ciudad…");
             }
             ui.postDelayed(this, started ? 200 : 400);
         }

@@ -37,7 +37,7 @@ final class ParkViewController: UIViewController {
     panel.isHidden = true; panel.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(panel)
     let wide = panel.widthAnchor.constraint(equalTo: view.widthAnchor); wide.priority = .defaultHigh
     NSLayoutConstraint.activate([panel.centerXAnchor.constraint(equalTo: view.centerXAnchor), panel.bottomAnchor.constraint(equalTo: view.bottomAnchor), panel.widthAnchor.constraint(lessThanOrEqualToConstant: 560), wide, panel.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.72)])
-    message.text = "Nexus Park\n\nCargando el parque…"; message.textColor = .white; message.font = .systemFont(ofSize: 17); message.numberOfLines = 0; message.textAlignment = .center
+    message.text = "BLOODLINE 2099\n\nCargando la ciudad…"; message.textColor = .white; message.font = .systemFont(ofSize: 17); message.numberOfLines = 0; message.textAlignment = .center
     message.frame = view.bounds.insetBy(dx: 24, dy: 24); message.autoresizingMask = [.flexibleWidth, .flexibleHeight]; view.addSubview(message)
     place.textColor = .white; place.font = .systemFont(ofSize: 30, weight: .heavy); place.textAlignment = .center; place.alpha = 0; place.isUserInteractionEnabled = false   // name of the district on the way in
     place.layer.shadowColor = UIColor.black.cgColor; place.layer.shadowOpacity = 0.9; place.layer.shadowRadius = 6; place.layer.shadowOffset = .zero

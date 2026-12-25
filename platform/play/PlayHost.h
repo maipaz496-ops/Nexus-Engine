@@ -26,6 +26,7 @@ public:
   void move(float x,float y); void look(float dx,float dy); void zoom(float factor); void jump(); void cycleCamera();
   void drive(float steer,float gas,float brake,bool handbrake); void carAction(); void carLights(); void carShift(int d); void carManual(); CarState car()const;   // carAction: get in / out; steer: right positive
   void use(); void goToFloor(int level); PlaceState place()const;                   // doors and lifts
+  void film(bool on,float x=0,float y=0,float z=0,float yaw=0,float pitch=0,float fov=55);   // preview tool: a free camera for trailers and the intro (degrees)
   void placeCar(float x,float z,float yawDeg);     // preview tool
   void setGraphics(const GraphicsOptions& o);      // any time between frames; keeps sky, fog, water and memory state
   void setWeather(int k); int weather()const;      // 0 by itself, 1 clear, 2 clouds, 3 rain, 4 storm

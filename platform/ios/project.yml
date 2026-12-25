@@ -129,7 +129,7 @@ targets:
     info:
       path: Park/Info.plist
       properties:
-        CFBundleDisplayName: Nexus Park
+        CFBundleDisplayName: BLOODLINE 2099
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false

@@ -3,6 +3,8 @@
 // Script on stdin, one command per line:  run <frames> | move x y | look dx dy | jump | camera | zoom f | hour h | tp x y z | drive steer gas brake hand | action (car in/out) | lights | car x z yaw | carinfo | shot name | rec name shots every (a sequence: name_00.ppm, one picture each `every` frames) | wav name (raw 48 kHz stereo floats since the last one)
 #include "platform/play/PlayHost.h"
 #include "rhi/vulkan/VulkanDevice.h"
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -31,6 +33,10 @@ int main(int argc,char** argv){
         std::printf("CPU/frame %.2f ms:",all/n); for(auto& z:sum) if(z.second/n>.01) std::printf(" %s %.2f",z.first.c_str(),z.second/n); std::printf("\n"); P.setEnabled(false); }
       else if(c=="people") std::printf("people: %s\n",host.people().c_str());
       else if(c=="nivel"){ int k=0; in>>k; host.setEconomy(k); }
+      else if(c=="fly"){   // fly out.mp4 frames back  x y z yaw pitch fov (start)  x y z yaw pitch fov (end): films a camera move at 30 fps, the player waits `back` metres behind the lens (back<0: she stays where she is and may walk)
+        std::string name; float back=0, A[6], B[6]; in>>name>>n>>back; for(float& q:A) in>>q; for(float& q:B) in>>q; char cmd[512]; std::snprintf(cmd,sizeof cmd,"ffmpeg -v error -y -f rawvideo -pix_fmt bgra -s %ux%u -r 30 -i - -c:v libx264 -preset veryfast -crf 14 -pix_fmt yuv420p %s%s",d.width,d.height,argv[4],name.c_str()); FILE* p=popen(cmd,"w"); if(!p){ std::printf("no ffmpeg\n"); break; }
+        for(int k=-24;k<n;k++){ float t=std::max(0.f,(float)k/(float)std::max(1,n-1)), C[6]; for(int i=0;i<6;i++) C[i]=A[i]+(B[i]-A[i])*t; host.film(true,C[0],C[1],C[2],C[3],C[4],C[5]); if(back>=0){ const float a=C[3]*3.14159265f/180.f; host.teleport(C[0]+std::sin(a)*back,.3f,C[2]+std::cos(a)*back); } host.frame(1.f/30.f); if(k<0) continue; std::vector<uint8_t> px; uint32_t w=0,h=0; if(!dev->readbackDrawable(px,w,h)){ rc=1; break; } fwrite(px.data(),1,(size_t)w*h*4,p); }
+        pclose(p); host.film(false); std::printf("%s | %s\n",name.c_str(),host.stats().c_str()); }
       else if(c=="weather"){ int k=0; in>>k; host.setWeather(k); }
       else if(c=="sky") std::printf("sky: %s\n",host.weatherReport().c_str());
       else if(c=="answer"){ int k=0; in>>k; host.answer(k); }
