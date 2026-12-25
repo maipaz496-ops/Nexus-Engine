@@ -15,7 +15,7 @@ bool Game::start(rhi::IRenderDevice& d,const GameDesc& g,std::string& err){
   camera_.set(0,-.14f); can_=rules_.step({.z=26.f},hud_.text); renderer_->setUi(&ui_.layer()); resize(g.width,g.height); world_.step(); level_.syncProps(); ready_=true; return true; }
 void Game::resize(uint32_t w,uint32_t h){ if(!w||!h) return; w_=(float)w; h_=(float)h; renderer_->resize(w,h); ui_.resize(w_,h_); }
 void Game::frame(float real,const Input& extra){
-  if(!ready_) return; const uint64_t t0=cpuClockNs(); const float dt=std::clamp(real,1e-4f,.1f); fps_=fps_>0?fps_*.94f+.06f/real:1/real; Input in=extra; ui_.take(in); camera_.turn(in.lookX,in.lookY);
+  if(!ready_) return; const uint64_t t0=cpuClockNs(); const float dt=std::clamp(real,1e-4f,.1f); slow_+=(std::clamp(real,.001f,1.f)-slow_)*(slow_>0?.05f:1.f); fps_=1.f/slow_; Input in=extra; ui_.take(in); camera_.turn(in.lookX,in.lookY);
   // ---- what the fingers ask for stays asked until a physics step has seen it
   jump_|=in.jump; if(in.stance>=0) asked_=(int)player_.stance()==in.stance?0:in.stance;
   can_=rules_.step({.dt=dt,.x=player_.feet().x,.y=player_.feet().y,.z=player_.feet().z,.speed=player_.speed(),.landed=player_.landed(),.grounded=player_.grounded(),.wantsSprint=in.sprint&&std::hypot(in.moveX,in.moveY)>.3f,.stance=player_.stance(),.restart=in.restart},hud_.text);
