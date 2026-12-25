@@ -4,13 +4,14 @@ CM2 = {f'fach_{k}': dict(tex=f'fach_{k}.jpg', emisTex=f'fach_{k}_e.jpg', emis=(1
 CM2.update(hormigon=dict(tex='hormigon.jpg', normal='hormigon_n.jpg', base=(.80, .80, .84), rough=.78), zocalo=dict(tex='zocalo.jpg', emisTex='zocalo_e.jpg', emis=(1, 1, 1), power=0, rough=.82), neon=dict(tex='neon.jpg', emisTex='neon.jpg', base=(.16, .16, .16), emis=(1, 1, 1), power=1, rough=.85), acero=dict(base=(.17, .175, .20), rough=.82, metal=.1), oscuro=dict(base=(.075, .078, .092), rough=.85))
 CY, MA, AM, VI = range(4); SIZE['hormigon'] = 4.
 KIT = {**{n: (k * 256, 0, 256, 320) for k, n in enumerate(('ramen', 'arcade', 'ropa', 'farma'))}, **{n: (k * 256, 320, 256, 320) for k, n in enumerate(('nox', '404', 'lobby', 'puerta'))}, 'ac': (0, 768, 128, 96), 'maq0': (128, 768, 128, 256), 'maq1': (256, 768, 128, 256), **{n: (384 + k % 4 * 64, 768 + k // 4 * 64, 64, 64) for k, n in enumerate(('piso', 'calido', 'frio', 'violeta', 'verde', 'negro', 'rojo', 'blanco'))}, **{n: (640 + k * 64, 896, 64, 64) for k, n in enumerate(('farol', 'gris', 'vino', 'azul'))}, 'lisa': (384, 896, 256, 128), 'chapa': (0, 706, 1024, 56), 'p07': (640, 768, 192, 128), 'zona3': (832, 768, 192, 128)}
+LOCALES = ['ramen', 'arcade', 'ropa', 'farma', 'lobby']; TURNO = [0]                       # premises to walk into (tools/locales)
 TONE = dict(ramen='calido', arcade='violeta', ropa='frio', farma='verde')
 def rectp(x0, x1, z0, z1): return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
 def ngon(n, rad, a0=0., cx_=0., cz_=0.): return [(cx_ + rad * math.cos(a0 + 2 * math.pi * k / n), cz_ + rad * math.sin(a0 + 2 * math.pi * k / n)) for k in range(n)]
 def spin(P, a, k=1.): c, s = math.cos(a), math.sin(a); return [((x * c - z * s) * k, (x * s + z * c) * k) for x, z in P]
 SCREEN = {**{f'p{i}': (i * 256, 0, 256, 512) for i in range(3)}, 'v0': (768, 0, 128, 512), 'v1': (896, 0, 128, 512), 'w0': (0, 512, 512, 256), 'w1': (512, 512, 512, 256), **{f's{i}': (i % 4 * 256, 768 + i // 4 * 96, 256, 96) for i in range(8)}}
 class Cyber:
-    def __init__(s, seed, lod): s.me, s.lod, s.r, s.solid, s.occ, s.luz, s.ox, s.oz, s.top = Mesh(), lod, np.random.default_rng(seed), [], [], [], 0., 0., 0.; s.q = np.random.default_rng(seed + 5000)      # q: small things that the far model leaves out, so that both models stay the same building
+    def __init__(s, seed, lod): s.local = None; s.loc = []; s.muros = []; s.me, s.lod, s.r, s.solid, s.occ, s.luz, s.ox, s.oz, s.top = Mesh(), lod, np.random.default_rng(seed), [], [], [], 0., 0., 0.; s.q = np.random.default_rng(seed + 5000)      # q: small things that the far model leaves out, so that both models stay the same building
 
     def P(s, x, y, z): return V(x + s.ox, y, z + s.oz)
     def walls(s, mat, A_, y0, B_=None, y1=0., cap=True, cell=3.2, fl=3.6, sm=False):
@@ -79,6 +80,12 @@ class Cyber:
         if 'r' in which: s.fs(f, mat, ((u1, y0, d0), (u1, y1, d0)), ((u1, y0, d1), (u1, y1, d1)), (1, 0, 0), pic and 'negro')
     def ftube(s, f, u0, u1, y, d, w, col, up=False):
         o, u, m, _ = f; n = V(0, 1, 0) * (-1 if up else 0) + m * (0 if up else 1); a, b = o + u * u0 + m * d + V(0, y, 0), o + u * u1 + m * d + V(0, y, 0); s.tube(tuple(a), tuple(b), tuple(n), w, col)
+    def modulo(s, f, a, b, kind_, q, H_=4.35):
+        """one shop, shutter or door between two columns"""
+        dp = -1.15 if kind_ in TONE else -.24; shop = kind_ in TONE; y0 = .42 if shop else 0.; s.fq(f, 'zocalo', a, b, y0, H_, dp, kind_)
+        sw = TONE.get(kind_, 'piso'); mt = 'zocalo'
+        s.fs(f, mt, ((a, y0, dp), (a, H_, dp)), ((a, y0, 0), (a, H_, 0)), (1, 0, 0), sw); s.fs(f, mt, ((b, y0, dp), (b, H_, dp)), ((b, y0, 0), (b, H_, 0)), (-1, 0, 0), sw); s.fs(f, mt, ((a, H_, dp), (b, H_, dp)), ((a, H_, 0), (b, H_, 0)), (0, -1, 0), 'blanco' if shop else 'negro')
+        if shop: s.fs(f, mt, ((a, y0, dp), (b, y0, dp)), ((a, y0, 0), (b, y0, 0)), (0, 1, 0), 'piso'); s.fq(f, 'hormigon', a, b, 0, y0, 0); s.fb(f, 'acero', a, b, y0, y0 + .07, 0, .06, 'fud'); m_ = a + (b - a) * (.5 if kind_ != 'ropa' else .34); s.fb(f, 'acero', m_ - .035, m_ + .035, y0, H_, -.05, .02, 'flr'); s.fb(f, 'acero', a, b, 3.32, 3.39, -.05, .02, 'fud')
     def base(s, P_, h=6., col=CY, lights=1):
         """street level: columns of dark concrete, shops one can look into, shutters and doors set back, a canopy with neon on its edges, signs in boxes"""
         X_, Z_ = [p[0] for p in P_], [p[1] for p in P_]; ot = MA if col != MA else CY; q = np.random.default_rng(int(abs(s.ox) * 7 + abs(s.oz) * 13 + s.r.integers(1 << 20))); D_, H_ = .0, 4.35
@@ -86,21 +93,25 @@ class Cyber:
             L_ = f[3]; n = max(1, round(L_ / 4.3)); w = L_ / n; bag = []
             for k in range(n):
                 if not bag: bag = [str(v) for v in q.permutation(['ramen', 'lisa', 'arcade', 'ropa', 'puerta', 'farma', 'lisa', 'lobby', str(q.choice(['nox', '404', 'lisa', 'ropa', 'ramen']))])]
-                kind_ = bag.pop(); a, b = k * w + .38, (k + 1) * w - .38; shop = kind_ in TONE
+                kind_ = bag.pop(); a, b = k * w + .38, (k + 1) * w - .38; shop = kind_ in TONE; front = s.local and f[2][2] > .9 and n == 7 and k in (2, 3, 4)
+                if front:                                                                        # a shop one can walk into: nothing here but the hole (its closed version is TAPA<k>, tools/locales)
+                    if s.lod: s.fq(f, 'zocalo', a, b, 0, H_, 0, s.local)
+                    continue
                 if s.lod: s.fq(f, 'zocalo', a, b, 0, H_, 0, kind_); continue
-                dp = -1.15 if shop else -.24; y0 = .42 if shop else 0.; s.fq(f, 'zocalo', a, b, y0, H_, dp, kind_)
-                sw = TONE.get(kind_, 'piso'); mt = 'zocalo'
-                s.fs(f, mt, ((a, y0, dp), (a, H_, dp)), ((a, y0, 0), (a, H_, 0)), (1, 0, 0), sw); s.fs(f, mt, ((b, y0, dp), (b, H_, dp)), ((b, y0, 0), (b, H_, 0)), (-1, 0, 0), sw); s.fs(f, mt, ((a, H_, dp), (b, H_, dp)), ((a, H_, 0), (b, H_, 0)), (0, -1, 0), 'blanco' if shop else 'negro')
-                if shop: s.fs(f, mt, ((a, y0, dp), (b, y0, dp)), ((a, y0, 0), (b, y0, 0)), (0, 1, 0), 'piso'); s.fq(f, 'hormigon', a, b, 0, y0, 0); s.fb(f, 'acero', a, b, y0, y0 + .07, 0, .06, 'fud'); m_ = a + (b - a) * (.5 if kind_ != 'ropa' else .34); s.fb(f, 'acero', m_ - .035, m_ + .035, y0, H_, -.05, .02, 'flr'); s.fb(f, 'acero', a, b, 3.32, 3.39, -.05, .02, 'fud')
+                s.modulo(f, a, b, kind_, q, H_)
                 if q.random() < .22 and not shop: g_ = a + .5; s.fb(f, 'zocalo', g_, g_ + 1.05, 0, 2.1, 0, .75, 'fdlr', f'maq{int(q.integers(2))}')
             if s.lod: s.fq(f, 'oscuro', 0, L_, H_, h, 0); [s.fq(f, 'oscuro', max(0, k * w - .38), min(L_, k * w + .38), 0, H_, 0) for k in range(n + 1)]; s.fb(f, 'oscuro', -.5, L_ + .5, 4.6, 5.1, 0, .55, 'fud'); s.ftube(f, -.5, L_ + .5, 4.62, .56, 1.0, col); continue
-            for k in range(n + 1): u0, u1 = max(0., k * w - .38), min(L_, k * w + .38); u0, u1 = (u0 - (.18 if k == 0 else 0), u1 + (.18 if k == n else 0)); s.fb(f, 'hormigon', u0, u1, 0, H_ + .1, -.02, .18, 'flr'); s.fb(f, 'hormigon', u0 - .06, u1 + .06, 0, .35, .1, .26, 'fdlr')
+            for k in range(n + 1):
+                if s.local and f[2][2] > .9 and n == 7 and k in (3, 4): continue
+                u0, u1 = max(0., k * w - .38), min(L_, k * w + .38); u0, u1 = (u0 - (.18 if k == 0 else 0), u1 + (.18 if k == n else 0)); s.fb(f, 'hormigon', u0, u1, 0, H_ + .1, -.02, .18, 'flr'); s.fb(f, 'hormigon', u0 - .06, u1 + .06, 0, .35, .1, .26, 'fdlr')
             s.fq(f, 'hormigon', 0, L_, H_, h, 0); s.fb(f, 'oscuro', -.55, L_ + .55, 4.62, 5.08, 0, .58, 'fud'); s.ftube(f, -.55, L_ + .55, 4.64, .60, .62, col); s.ftube(f, -.55, L_ + .55, 5.06, .60, .42, ot); s.ftube(f, 0, L_, 4.60, .34, .5, col, True)
             for k in range(n):
                 if q.random() < .42 and w > 3.5: c_ = (k + .5) * w; s.sign(f, f's{int(q.integers(8))}', c_, 5.78, 3.5, 1.32, .62)
             for k in range(1, n, 3):
                 if q.random() < .75: s.hang(f, f'v{int(q.integers(2))}', k * w, 9.4, 1.25, 5.0)
-        s.solid.append((min(X_) + s.ox, max(X_) + s.ox, min(Z_) + s.oz, max(Z_) + s.oz)); zf = max(Z_)
+        s.solid.append((min(X_) + s.ox, max(X_) + s.ox, min(Z_) + s.oz, max(Z_) + s.oz)); zf = max(Z_); x0, x1, z0, z1 = min(X_), max(X_), min(Z_), max(Z_)
+        s.muros += [(x0, -5.95, z0, z1), (5.95, x1, z0, z1), (-5.95, 5.95, z0, z1 - 10.95)] if s.local else [(x0, x1, z0, z1)]
+        if s.local: s.loc.append((0., z1, 0, LOCALES.index(s.local)))
         for k in range(lights): s.luz.append((float(np.mean(X_) + s.ox + (k - (lights - 1) / 2) * 22), float(zf + s.oz + 10.), col if k % 2 == 0 else (col + 1) % 4))
     def uvs(s, name): x, y, a, b = SCREEN[name]; e = .5; return [((x + e) / 1024, (y + b - e) / 1024), ((x + a - e) / 1024, (y + b - e) / 1024), ((x + a - e) / 1024, (y + e) / 1024), ((x + e) / 1024, (y + e) / 1024)]
     def sign(s, f, name, c, y, w, h, d=.30):
@@ -145,7 +156,7 @@ class Cyber:
         for k in range(n):
             y = y0 + k * fl; s.fb(f, 'acero', c - 2., c + 2., y, y + .10, 0, 1.25, 'fudlr'); [s.fb(f, 'acero', c - 2., c + 2., y + b, y + b + .06, 1.20, 1.25, 'fud') for b in (.55, 1.05)]; [s.fb(f, 'acero', c + a - .03, c + a + .03, y, y + 1.05, 1.19, 1.25, 'flr') for a in (-1.97, 0, 1.97)]
             if k < n - 1: o, u, m, _ = f; g = lambda a, b, d: tuple(s.P(*(o + u * (c + a) + m * d + V(0, b, 0)))); z = 1 if k % 2 else -1; beam(s.me, 'acero', g(-1.5 * z, y, .85), g(1.5 * z, y + fl, .85), .55, .08)
-    def cover(s, x0, x1, y1, z0, z1): s.occ.append((x0 + s.ox + .6, x1 + s.ox - .6, 0., y1 - 1., z0 + s.oz + .6, z1 + s.oz - .6))
+    def cover(s, x0, x1, y1, z0, z1): s.occ.append((x0 + s.ox + .6, x1 + s.ox - .6, 5.2, y1 - 1., z0 + s.oz + .6, z1 + s.oz - .6))
     def mast(s, x, y, z, h, w=.5): beam(s.me, 'acero', tuple(s.P(x, y, z)), tuple(s.P(x, y + h, z)), w, w); s.tip(x, y + h, z)
     def tip(s, x, y, z): v = 864 / 1024; p = s.P(x, y, z); [s.me.quad('zocalo', [p + a * -.5 + V(0, -.5, 0), p + a * .5 + V(0, -.5, 0), p + a * .5 + V(0, .5, 0), p + a * -.5 + V(0, .5, 0)], n, a, [(.53, v)] * 4) for a, n in ((V(1, 0, 0), V(0, 0, 1)), (V(-1, 0, 0), V(0, 0, -1)), (V(0, 0, -1), V(1, 0, 0)), (V(0, 0, 1), V(-1, 0, 0)))]; s.top = max(s.top, y)
     def roof(s, x0, x1, z0, z1, y, many=5):
@@ -255,7 +266,8 @@ def block4(spec, skip=None):
     def f(b):
         for k, sp in enumerate(spec):
             if sp is None: b.luz.append((14., 14., CY)); continue
-            b.ox, b.oz = (-19.3, 19.3, -19.3, 19.3)[k], (-20, -20, 20, 20)[k]; keep = b.me, b.solid, b.occ, b.luz; b.me = Mesh(); b.solid, b.occ, b.luz = [], [], []; ox, oz = b.ox, b.oz; b.ox = b.oz = 0.; tower(b, *sp); m, so, oc, lu = b.me, b.solid, b.occ, b.luz; b.me, b.solid, b.occ, b.luz = keep; t_ = k < 2; g = -1. if t_ else 1.                    # the two at the back look at the street behind
+            b.ox, b.oz = (-19.3, 19.3, -19.3, 19.3)[k], (-20, -20, 20, 20)[k]; keep = b.me, b.solid, b.occ, b.luz, b.loc, b.muros; b.me = Mesh(); b.solid, b.occ, b.luz, b.loc, b.muros = [], [], [], [], []; ox, oz = b.ox, b.oz; b.ox = b.oz = 0.; b.local = None if sp[2] == 'chaflan' else LOCALES[(b.first + k * 2) % 5]; tower(b, *sp); b.local = None; lo_, mu = b.loc, b.muros; m, so, oc, lu = b.me, b.solid, b.occ, b.luz; b.me, b.solid, b.occ, b.luz, b.loc, b.muros = keep; t_ = k < 2; g = -1. if t_ else 1.                    # the two at the back look at the street behind
+            b.loc += [(g * q[0] + ox, g * q[1] + oz, 2 if t_ else 0, q[3]) for q in lo_]; b.muros += [(min(g * q[0], g * q[1]) + ox, max(g * q[0], g * q[1]) + ox, min(g * q[2], g * q[3]) + oz, max(g * q[2], g * q[3]) + oz) for q in mu]
             merge_raw(b.me, m, math.pi if t_ else 0., ox, oz); b.solid += [(min(g * q[0], g * q[1]) + ox, max(g * q[0], g * q[1]) + ox, min(g * q[2], g * q[3]) + oz, max(g * q[2], g * q[3]) + oz) for q in so]; b.occ += [(min(g * q[0], g * q[1]) + ox, max(g * q[0], g * q[1]) + ox, q[2], q[3], min(g * q[4], g * q[5]) + oz, max(g * q[4], g * q[5]) + oz) for q in oc]; b.luz += [(g * q[0] + ox, g * q[1] + oz, q[2]) for q in lu]
         b.ox = b.oz = 0.
         for (i, j), y in (((0, 1), 26.), ((2, 3), 33.)):                                              # covered walkways across the alley
@@ -273,10 +285,15 @@ MID = [block4([(47, 'celda', 'recta', MA), (62, 'panel', 'ele', CY), (17, 'celda
 OPEN = [block4([(150, 'vidrio', 'recta', CY), (176, 'banda', 'chaflan', MA), (128, 'panel', 'ele', VI), None])]                 # the corner towards +x +z stays free: the roundabout
 KINDS = MEGA + TALL + MID + OPEN; NM, NT, ND = len(MEGA), len(TALL), len(MID); BUILT = []; EK = []
 for k, f in enumerate(KINDS):
-    L0, L1 = Cyber(300 + k, 0), Cyber(300 + k, 1); f(L0); f(L1); c2[f'EN{k}_NOLOD'] = L0.me; m = L1.me.m.pop('acero', None); L1.me.m.setdefault('oscuro', dict(p=[], n=[], t=[], u=[], i=[])); q_ = L1.me.m['oscuro']; b_ = len(q_['p'])
+    L0, L1 = Cyber(300 + k, 0), Cyber(300 + k, 1); L0.first = L1.first = k; f(L0); f(L1); c2[f'EN{k}_NOLOD'] = L0.me; m = L1.me.m.pop('acero', None); L1.me.m.setdefault('oscuro', dict(p=[], n=[], t=[], u=[], i=[])); q_ = L1.me.m['oscuro']; b_ = len(q_['p'])
     if m: [q_[a].extend(m[a]) for a in 'pntu']; q_['i'] += [b_ + v for v in m['i']]
-    c2[f'EF{k}_NOLOD'] = L1.me; EK.append(dict(solids=L0.solid, occ=L0.occ, luz=L0.luz, top=round(float(L0.top), 1)))
+    c2[f'EF{k}_NOLOD'] = L1.me; EK.append(dict(solids=L0.solid, occ=L0.occ, luz=L0.luz, muros=L0.muros, loc=L0.loc, top=round(float(L0.top), 1)))
     print(f'  {f.__name__ if k < NM else ("torres", "medianos", "abierto")[(k >= NM + NT) + (k >= NM + NT + ND)]}: {L0.top:.0f} m, {L0.me.tris()} tris, far {L1.me.tris()}, {len(L0.me.m)} / {len(L1.me.m)} materials')
+for k, n in enumerate(LOCALES):                                                                   # the closed front of each kind of premises, for whoever is not next to it
+    t = Cyber(900 + k, 0); f = t.faces(rectp(-6.215, 6.215, -20., 0.)); f = next(v for v in f if v[2][2] > .9); [t.modulo(f, j * 4.143 + .38, (j + 1) * 4.143 - .38, n, t.r) for j in range(3)]
+    for j in (1, 2): t.fb(f, 'hormigon', j * 4.143 - .38, j * 4.143 + .38, 0, 4.45, -.02, .18, 'flr'); t.fb(f, 'hormigon', j * 4.143 - .44, j * 4.143 + .44, 0, .35, .1, .26, 'fdlr')
+    c2[f'TAPA{k}_NOLOD'] = t.me
+print('premises', sum(len(e['loc']) for e in EK), [len(e['loc']) for e in EK])
 def lots():
     """which building stands on which block: the highest around the boulevard between the roundabout and the park, lower towards the sea"""
     r_ = np.random.default_rng(12); last = {}; out = []; bag = []

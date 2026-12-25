@@ -9,6 +9,7 @@
 #include "render/Renderer.h"
 #include "world/World.h"
 #include "CarSim.h"
+#include <array>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -24,6 +25,8 @@ public:
   std::string report()const;                              // "2 D7": the corner the player is at (row letter, column number), or "puente"
   const std::vector<Vec3>& posts()const{ return posts_; } // trunks and lamp posts next to the player: x, radius, z
   const std::vector<CarSim::Box>& walls()const{ return walls_; }   // buildings next to the player
+  int floorAt(Vec3 p)const;                               // inside one of the shops: kind of floor for the footsteps; -1 outside
+  bool room(Vec3 p,float r[5])const;                      // the open shop next to p: x0 x1 z0 z1 height
   static bool land(float x,float z,float in,Vec3& push,float& depth);   // false: outside the drivable ground, with the way back
   float tall=70.f;                                        // a building is whole within this distance; its light version is always there
   float show=45.f, mid=200.f, far=1150.f;                 // metres
@@ -36,6 +39,8 @@ private:
   struct Unit { std::string kind; Vec3 at; int turn=0, col=0; }; std::vector<Unit> units_; std::vector<Piece> up_; std::vector<CarSim::Box> feet_;
   struct Loop { float x0=0,x1=0,z0=0,z1=0,r=30,y=0; float length()const{ return 2*(x1-x0+z1-z0)-8*r+2*kPi*r; } void at(float s,float side,Vec3& p,float& yaw)const; float nearest(Vec3 q)const; } road_, rail_;
   struct Mover { Entity e; int kind=0; int64_t slot=INT64_MIN; }; std::vector<Mover> cars_, train_; std::vector<Vec3> stops_; double clock_=0; void traffic(float dt);
+  struct Room { std::string name; std::vector<std::array<float,6>> solid; std::vector<ObjectId> boxes; int floor=6, laid=-1; }; struct Shop { Vec3 at; int turn=0, kind=0, lot=0; Piece p; float open=0; }; std::vector<Room> rooms_; std::vector<Shop> shops_; int near_=-1; void premises(float dt);
+  Vec3 within(const Shop& s,Vec3 p)const;                 // in the room's own axes: +z = street
   bool collect(); void put(Piece& p,const Kit& k,Vec3 at,float yaw=0.f,float scale=1.f,bool light=false); void clear(Piece& p); void pools(bool night);
   void cell(int c,int level); void stretch(int k,int level); static float gap(Vec3 p,float x0,float x1,float z0,float z1);
   World* w_=nullptr; Renderer* r_=nullptr; Scene* s_=nullptr; bool ok_=false, ready_=false, night_=false; float x0_=0,z0_=0,size_=100; int ni_=0,nj_=0; Vec3 at_{}, pool_{0,-999.f,0};
