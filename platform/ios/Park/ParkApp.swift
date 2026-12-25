@@ -22,10 +22,12 @@ final class ParkViewController: UIViewController {
   private lazy var panel = ParkSettings(controls: controls)
   private var started = false, ready = false, active = true
   private var timer: Timer?
+  private var intro: ParkIntro?                                                          // nil once the player is in the city
+  private var asleep = false, readyAt: CFTimeInterval = 0
   override var prefersStatusBarHidden: Bool { true }
   override var prefersHomeIndicatorAutoHidden: Bool { true }
   override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }          // the joystick sits next to the edges
-  override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .all }
+  override var supportedInterfaceOrientations: UIInterfaceOrientationMask { intro == nil ? .all : .landscape }   // the intro is a wide picture
 
   override func viewDidLoad() {
     super.viewDidLoad()
@@ -44,6 +46,8 @@ final class ParkViewController: UIViewController {
     place.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(place)
     NSLayoutConstraint.activate([place.centerXAnchor.constraint(equalTo: view.centerXAnchor), place.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 84)])
     view.addSubview(atlas)
+    let first = ParkIntro(volume: UserDefaults.standard.float(forKey: "volumen")) { [weak self] in self?.wake() }     // panel, above, has registered the default
+    first.frame = view.bounds; first.autoresizingMask = [.flexibleWidth, .flexibleHeight]; view.addSubview(first); intro = first
     let nc = NotificationCenter.default
     nc.addObserver(self, selector: #selector(leave), name: UIApplication.willResignActiveNotification, object: nil)
     nc.addObserver(self, selector: #selector(enter), name: UIApplication.didBecomeActiveNotification, object: nil)
@@ -59,15 +63,18 @@ final class ParkViewController: UIViewController {
     if started { NXPark.resizeWidth(w, height: h); return }
     started = true; city.load(Bundle.main.bundlePath + "/nexus/models/park/mapa.txt")
     let fm = FileManager.default, base = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]; try? fm.createDirectory(at: base, withIntermediateDirectories: true)
-    panel.apply()
+    panel.apply(); if intro != nil { NXPark.setVolume(0) }                                  // the city keeps quiet under the intro
     NXPark.start(withAssets: Bundle.main.bundlePath + "/nexus", data: base.appendingPathComponent("project").path, layer: layer, width: w, height: h)
   }
 
   private func poll() {
     let s = NXPark.status()
     if s.hasPrefix("error") {
+      if let i = intro { i.destroy(); intro = nil; turn() }
       timer?.invalidate(); mapTimer?.invalidate(); mini.isHidden = true; atlas.isHidden = true; controls.isHidden = true; panel.isHidden = true; message.isHidden = false; message.backgroundColor = UIColor(white: 0, alpha: 0.88)
       message.text = "No se pudo abrir el juego\n\n\(s.dropFirst(6).trimmingCharacters(in: .whitespacesAndNewlines))\n\n\(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)\nMandame una captura de esta pantalla."
+    } else if s.hasPrefix("ok"), let i = intro {                                           // a couple of seconds of city to warm up, then it sleeps until the touch
+      if readyAt == 0 { readyAt = CACurrentMediaTime() } else if !asleep && active && CACurrentMediaTime() - readyAt > 2 { asleep = true; NXPark.setPaused(true); i.cityReady() }
     } else if s.hasPrefix("ok") {
       if !ready { ready = true; message.isHidden = true; controls.isHidden = false; controls.start(); mini.isHidden = false; mapTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in self?.mapStep() }; setNeedsUpdateOfHomeIndicatorAutoHidden() }
       let parts = s.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
@@ -91,6 +98,8 @@ final class ParkViewController: UIViewController {
       if done { UIView.animate(withDuration: 0.9, delay: 2.6, options: [], animations: { self.place.alpha = 0 }, completion: nil) }
     })
   }
-  @objc private func leave() { controls.reset(); NXPark.setPaused(true) }
-  @objc private func enter() { NXPark.setPaused(false) }
+  private func wake() { intro = nil; asleep = false; panel.apply(); if active { NXPark.setPaused(false) }; turn() }
+  private func turn() { if #available(iOS 16.0, *) { setNeedsUpdateOfSupportedInterfaceOrientations() } else { UIViewController.attemptRotationToDeviceOrientation() } }
+  @objc private func leave() { active = false; intro?.pause(); controls.reset(); NXPark.setPaused(true) }
+  @objc private func enter() { active = true; intro?.resume(); if !asleep { NXPark.setPaused(false) } }
 }

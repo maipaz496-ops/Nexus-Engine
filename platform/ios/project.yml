@@ -109,6 +109,8 @@ targets:
       - { path: ../play }
       - { path: App/AppleAudioBackend.mm }
       - { path: App/AppleAudioBackend.h }
+      - { path: ../android/app/src/main/res/raw, type: folder }            # the intro: films and sounds, as <bundle>/raw
+      - { path: ../android/app/src/main/res/font, type: folder }
       - { path: ../android/app/build/nexus-assets/nexus, type: folder }     # copied as <bundle>/nexus
     dependencies:
       - { framework: MoltenVK/MoltenVK.xcframework, embed: false }

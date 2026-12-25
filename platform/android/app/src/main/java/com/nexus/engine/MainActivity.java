@@ -32,6 +32,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean started;
     private SurfaceHolder waiting;
     private int w, h;
+    private Intro intro;                                     // null once the player is in the city
+    private boolean asleep, front; private long readyAt;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -61,9 +63,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         place.setTypeface(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)); place.setShadowLayer(14, 0, 2, 0xE0000000);
         FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         at.topMargin = (int) (96 * getResources().getDisplayMetrics().density); root.addView(place, at);
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);   // the intro is a wide picture
+        intro = new Intro(this, getSharedPreferences("ajustes", MODE_PRIVATE).getFloat("volumen", .8f), this::enter);
+        root.addView(intro);
         setContentView(root);
         new Thread(this::prepare, "assets").start();
         ui.post(poll);
+    }
+
+    /** The circle was touched: the city wakes up and the controls appear. */
+    private void enter() {
+        intro = null; asleep = false;
+        panel.apply();
+        if (front) Native.paused(false);
+        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
     }
 
     /** Copia los modelos y texturas una sola vez por versión: el motor los lee como archivos comunes. */
@@ -82,7 +95,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 city.load(new File(base, "nexus/models/park/mapa.txt"));
                 Native.start(new File(base, "nexus").getPath(), new File(getFilesDir(), "project").getPath(), mi.totalMem);
                 panel.apply();
+                if (intro != null) Native.volume(0);              // the city keeps quiet under the intro
                 started = true;
+                if (front) Native.paused(false);                  // reopened after going back: the engine was left asleep
                 if (waiting != null) Native.surface(waiting.getSurface(), w, h);
             });
         } catch (Exception e) {
@@ -114,7 +129,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (started) {
                 String s = Native.status();
                 if (s.startsWith("error")) { fail(s.substring(6).trim()); return; }
-                if (s.startsWith("ok")) {
+                if (s.startsWith("ok") && intro != null) {         // a couple of seconds of city to warm up, then it sleeps until the touch
+                    if (readyAt == 0) readyAt = android.os.SystemClock.uptimeMillis();
+                    else if (!asleep && android.os.SystemClock.uptimeMillis() - readyAt > 2000) { asleep = true; Native.paused(true); intro.cityReady(); }
+                } else if (s.startsWith("ok")) {
                     if (message.getVisibility() == View.VISIBLE) { message.setVisibility(View.GONE); controls.setVisibility(View.VISIBLE); controls.start(); map.setVisibility(View.VISIBLE); map.start(); }
                     int line = s.indexOf('\n'); String[] f = (line > 3 ? s.substring(3, line) : "").split("\\|", -1); String d = f[0];
                     if (f.length > 2) controls.setMoney(f[1], f[2]);
@@ -131,6 +149,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     };
 
     private void fail(String why) {
+        if (intro != null) { intro.destroy(); intro = null; }
         controls.setVisibility(View.GONE);
         map.setVisibility(View.GONE);
         panel.setVisibility(View.GONE);
@@ -145,8 +164,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (started) Native.surface(s.getSurface(), width, height);
     }
     @Override public void surfaceDestroyed(SurfaceHolder s) { waiting = null; if (started) Native.surface(null, 0, 0); }
-    @Override protected void onPause() { super.onPause(); if (started) Native.paused(true); controls.reset(); }
-    @Override protected void onResume() { super.onResume(); if (started) Native.paused(false); }
+    @Override protected void onPause() { super.onPause(); front = false; if (intro != null) intro.pause(); if (started) Native.paused(true); controls.reset(); }
+    @Override protected void onResume() { super.onResume(); front = true; if (intro != null) intro.resume(); if (started && !asleep) Native.paused(false); }
 
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (map.isOpen()) map.toggle(); else if (controls.talking()) Native.answer(-1); else if (panel.isOpen()) panel.toggle(); else super.onBackPressed(); }
 
