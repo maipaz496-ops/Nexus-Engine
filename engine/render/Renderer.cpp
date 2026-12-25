@@ -54,6 +54,8 @@ Renderer::~Renderer(){
   for(auto b:instanceBuffers_) dev_.destroy(b);
   for(auto b:frameBuffers_) dev_.destroy(b);
   for(auto b:debugBuffers_) dev_.destroy(b);
+  for(auto b:uiBuffers_) dev_.destroy(b);
+  if(uiPipe_.valid()) dev_.destroy(uiPipe_);
   for(auto b:boneBuffers_) dev_.destroy(b);
   for(DynMesh& d:dyns_) if(d.used) for(auto b:d.ring) dev_.destroy(b);
   if(debugPipe_.valid()) dev_.destroy(debugPipe_);
@@ -564,6 +566,13 @@ private:
 };
 
 // ------------------------------------------------------------------------------------------------ editor overlay
+void Renderer::drawUi(uint32_t w,uint32_t h){
+  const uint32_t frames=std::max(1u,dev_.caps().framesInFlight); const size_t n=std::min(ui_->quads.size(),UiLayer::kMaxQuads);
+  if(uiBuffers_.empty()) for(uint32_t i=0;i<frames;i++){ rhi::BufferDesc bd; bd.size=UiLayer::kMaxQuads*sizeof(UiQuad); bd.usage=rhi::BufferUsage::Storage; bd.debugName="Ui"; uiBuffers_.push_back(dev_.createBuffer(bd)); }
+  if(!uiPipe_.valid()){ rhi::PipelineDesc pd; pd.vertexFunction="vs_ui"; pd.fragmentFunction="fs_ui"; pd.depthTest=false; pd.depthWrite=false; pd.cullBack=false; pd.blend=rhi::BlendMode::PremultipliedAlpha; pd.vertexLayout=rhi::VertexLayout::None; pd.colorCount=1; pd.colorFormats[0]=rhi::PixelFormat::Drawable; pd.depthFormat=rhi::PixelFormat::Invalid; pd.debugName="Ui"; uiPipe_=dev_.createPipeline(pd); pipelinesCreated_++; if(!uiPipe_.valid()) return; }
+  const rhi::BufferHandle buf=uiBuffers_[frame_%uiBuffers_.size()]; dev_.updateBuffer(buf,0,ui_->quads.data(),n*sizeof(UiQuad)); const float size[4]={(float)w,(float)h,0,0};
+  rhi::RenderPassDesc pd; pd.toDrawable=true; pd.drawableDepth=false; pd.loadDrawable=true; pd.debugName="Ui"; beginPass(pd); dev_.setPipeline(uiPipe_); dev_.setVertexBuffer(buf,0); dev_.setVertexBytes(size,sizeof size,1);
+  dev_.setFragmentTexture(textures_.gpu(ui_->atlas.valid()?ui_->atlas:textures_.defaultTexture(TextureUsage::BaseColor)),0); dev_.setFragmentSampler(clampSampler_,0); dev_.draw(6,(uint32_t)n); stats_.drawCalls++; dev_.endRenderPass(); }
 void Renderer::drawDebugOverlay(const Mat4& vp,uint32_t w,uint32_t h){
   const auto& src=debugDraw_->lines(); const size_t n=std::min(src.size(),DebugDraw::kMaxLines);
   const uint32_t frames=std::max(1u,dev_.caps().framesInFlight);
@@ -960,6 +969,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     dev_.endRenderPass();
   }
   if(debugDraw_&&debugDraw_->count()) drawDebugOverlay(fs.vp,w_,h_);
+  if(ui_&&!ui_->quads.empty()) drawUi(w_,h_);
   dev_.endFrame();
   prevViewProj_=fs.vp; havePrev_=true; frame_++;
   stats_.renderTargetBytes=targets_.bytes();

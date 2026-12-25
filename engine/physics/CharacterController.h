@@ -35,6 +35,8 @@ public:
   // Moves with the desired horizontal velocity (x,z in m/s, y ignored) for dt seconds, applying gravity and the current vertical velocity.
   const CharacterState& move(Vec3 wishVelocity,float dt);
   bool jump(float speed);                                            // only when grounded; returns whether the jump started
+  /// Crouch, lie down, stand up: the feet stay where they are. false (nothing changes) when the new body does not fit under what is above.
+  bool setHeight(float height);
   void setVerticalVelocity(float v){ st_.velocity.y=v; }
   void setSwimming(bool s){ swimming_=s; }                             // swimming: no gravity (the caller drives the vertical velocity), no ground glue
   bool swimming()const{ return swimming_; }

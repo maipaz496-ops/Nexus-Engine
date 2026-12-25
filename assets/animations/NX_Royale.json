@@ -1,0 +1,28 @@
+{
+ "private": true,
+ "prefix": "RY_",
+ "clips": [
+  {
+   "name": "RY_Crouch",
+   "loop": true,
+   "duration": 4.0
+  },
+  {
+   "name": "RY_CrouchWalk",
+   "loop": true,
+   "duration": 0.8,
+   "speed": 1.9
+  },
+  {
+   "name": "RY_Prone",
+   "loop": true,
+   "duration": 4.0
+  },
+  {
+   "name": "RY_Crawl",
+   "loop": true,
+   "duration": 1.3,
+   "speed": 0.75
+  }
+ ]
+}

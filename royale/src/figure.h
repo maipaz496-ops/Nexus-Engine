@@ -1,0 +1,18 @@
+#pragma once
+// The picture of a combatant: model, clips and procedural movement. Follows a Player; several share the same rig.
+#include "animation/FaceLife.h"
+#include "animation/Locomotion.h"
+#include "animation/ModelRig.h"
+#include "animation/SpringBones.h"
+#include "player.h"
+namespace royale {
+struct FigureKind { ModelHandle model; anim::ModelRig rig; std::shared_ptr<anim::AnimationController> controller; float lift=0; std::vector<float> padding;  // lift: the model's origin above its soles
+  bool load(AssetManager& a,Renderer& r,const std::string& assets,std::string& err); };
+class Figure {
+public:
+  bool create(const FigureKind& k,AssetManager& a,Renderer& r,Scene& s,uint32_t seed,std::string& err); void destroy();
+  void update(float dt,const Player& p,float alpha,const Vec3& look,phys::PhysicsWorld& w,bool seen,bool alive); std::string state()const;
+private:
+  const FigureKind* k_=nullptr; AssetManager* a_=nullptr; Renderer* r_=nullptr; Scene* s_=nullptr; ModelInstance inst_; std::unique_ptr<anim::Animator> an_; std::unique_ptr<anim::Locomotion> loco_; std::unique_ptr<anim::SpringBones> hair_; std::unique_ptr<anim::FaceLife> face_; anim::BoneXform root_; float dt_=0, low_=0; Stance shown_=Stance::Stand; bool down_=false; std::vector<Mat4> palette_; int pLow_=-1, pRate_=-1;
+};
+}

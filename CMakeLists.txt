@@ -204,6 +204,9 @@ if(NX_BUILD_VULKAN AND Vulkan_FOUND)
   endif()
 endif()
 # ---- E04 end ----
+if(NX_BUILD_VULKAN AND Vulkan_FOUND)
+  add_subdirectory(royale)
+endif()
 #
 #
 #

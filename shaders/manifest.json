@@ -2127,6 +2127,28 @@
    "spv": "spv/fs_translucent.spv",
    "stage": "fragment"
   },
+  "fs_ui": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/ui.frag",
+   "specialization": [],
+   "spv": "spv/fs_ui.spv",
+   "stage": "fragment"
+  },
   "fs_volfog": {
    "bindings": [
     {
@@ -2394,6 +2416,28 @@
    "source": "shaders/glsl/fullscreen.vert",
    "specialization": [],
    "spv": "spv/vs_sky.spv",
+   "stage": "vertex"
+  },
+  "vs_ui": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 1,
+     "name": "P",
+     "set": 0,
+     "type": "uniform_buffer"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/ui.vert",
+   "specialization": [],
+   "spv": "spv/vs_ui.spv",
    "stage": "vertex"
   }
  },

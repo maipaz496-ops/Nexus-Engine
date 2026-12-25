@@ -1,0 +1,18 @@
+#pragma once
+// One match on one device. Platforms call: start, touch / input, frame, resize. Order of a frame: controls -> rules (C#) -> physics steps -> figures -> camera -> interface -> picture.
+#include "camera.h"
+#include "core/JobSystem.h"
+#include "figure.h"
+#include "level.h"
+#include "rules.h"
+#include "ui.h"
+namespace royale {
+struct GameDesc { std::string assets, save, rules; uint32_t width=1600, height=720; uint64_t deviceMemory=0; bool lite=true; bool fixedResolution=false; Rules::Log log=nullptr; };
+class Game {
+public:
+  ~Game(); bool start(rhi::IRenderDevice& d,const GameDesc& g,std::string& err); void resize(uint32_t w,uint32_t h); void frame(float dt,const Input& extra={});
+  Ui& ui(){ return ui_; } const Player& player()const{ return player_; } Player& player(){ return player_; } FollowCamera& camera(){ return camera_; } const RulesOut& rules()const{ return can_; } const std::string& text()const{ return hud_.text; } const RenderStats& stats()const{ return stats_; } std::string figure()const{ return figure_.state(); } float cpuMs()const{ return cpu_; } bool showStats=true; Renderer& renderer(){ return *renderer_; }
+private:
+  rhi::IRenderDevice* dev_=nullptr; std::unique_ptr<JobSystem> jobs_; std::unique_ptr<Renderer> renderer_; std::unique_ptr<AssetManager> assets_; std::unique_ptr<Scene> scene_; phys::PhysicsWorld world_; Level level_; FigureKind kind_; Player player_; Figure figure_; FollowCamera camera_; Rules rules_; RulesOut can_; Ui ui_; Hud hud_; RenderStats stats_; float acc_=0, w_=1, h_=1, fps_=0, cpu_=0; bool ready_=false; int asked_=-1; bool jump_=false;
+};
+}

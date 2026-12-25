@@ -29,6 +29,7 @@ SHADERS = {
   "fs_dof": ("dof.frag", []), "fs_motion_blur": ("motion_blur.frag", []), "fs_ssr": ("ssr.frag", []), "fs_volfog": ("volfog.frag", []),
   "fs_tonemap": ("tonemap.frag", []), "fs_fxaa": ("fxaa.frag", []), "fs_present": ("present.frag", []), "fs_sharpen": ("sharpen.frag", []),
   "vs_debug_line": ("debug_line.vert", []), "fs_debug_line": ("debug_line.frag", []),
+  "vs_ui": ("ui.vert", []), "fs_ui": ("ui.frag", []),
   "vs_particle": ("particle.vert", []), "fs_particle": ("particle.frag", []),
   "cs_particles": ("particles.comp", []),
   # RenderSettings::lite (small mobile GPUs); these exist only for Vulkan so far

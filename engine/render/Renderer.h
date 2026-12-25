@@ -16,6 +16,7 @@
 #include "PostProcess.h"
 #include "RenderTargets.h"
 #include "DebugDraw.h"
+#include "Ui.h"
 #include "DynamicResolution.h"
 #include "../rhi/RHI.h"
 #include "../scene/Scene.h"
@@ -121,6 +122,7 @@ public:
   void submitParticles(const ParticleInstanceGPU* data,uint32_t count,TextureId texture,bool additive,uint32_t sheetCols=1,uint32_t sheetRows=1);
   // Editor overlay (grid, axes, bounds, gizmos): lines drawn on top of the final image in an extra pass. nullptr = none.
   void setDebugDraw(const DebugDraw* dd){ debugDraw_=dd; }
+  void setUi(const UiLayer* ui){ ui_=ui; }               // the game's interface, drawn last (Ui.h). nullptr = none.
   void resize(uint32_t w,uint32_t h){ w_=w?w:1; h_=h?h:1; dev_.resize(w_,h_); }
   void setJobSystem(JobSystem* js){ jobs_=js; }          // optional: parallel culling for large scenes
 
@@ -213,6 +215,7 @@ private:
   std::vector<rhi::BufferHandle> particleBuffers_; size_t particleCapacity_=0; rhi::PipelineHandle particlePipes_[4]; rhi::SamplerHandle particleSampler_;
   void uploadParticles(); void drawParticles(const FrameState& fs);
   const DebugDraw* debugDraw_=nullptr; rhi::PipelineHandle debugPipe_; std::vector<rhi::BufferHandle> debugBuffers_; size_t debugCapacity_=0;
+  const UiLayer* ui_=nullptr; rhi::PipelineHandle uiPipe_; std::vector<rhi::BufferHandle> uiBuffers_; void drawUi(uint32_t w,uint32_t h);
   void drawDebugOverlay(const Mat4& vp,uint32_t w,uint32_t h);
   rhi::PipelineHandle curPipe_;                          // filters redundant setPipeline within a pass
   FrameUniforms curFrame_{};                             // frame constants bound to fullscreen passes

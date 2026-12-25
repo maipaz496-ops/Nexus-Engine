@@ -10,6 +10,11 @@ CharacterController::CharacterController(PhysicsWorld& w,const CharacterDesc& d,
 CharacterController::~CharacterController(){ if(body_.valid()) w_.destroy(body_); }
 Pose CharacterController::poseAt(Vec3 feet)const{ return {feet+Vec3{0,d_.height*.5f,0},Quat{}}; }
 void CharacterController::teleport(Vec3 f){ if(!valid()||!finite3(f)) return; pos_=f; w_.setPose(body_,f,Quat{}); st_.velocity={}; st_.grounded=false; probeGround(); }
+bool CharacterController::setHeight(float height){
+  if(!valid()||!std::isfinite(height)) return false; height=std::max(height,2*d_.radius); if(std::fabs(height-d_.height)<1e-4f) return true;
+  ShapeDesc s=shape_; s.height=height; if(height>d_.height){ ShapeDesc t=s; t.radius=std::max(.02f,d_.radius-.02f); t.height=std::max(2*t.radius,height-.06f); if(w_.overlapAny(t,{pos_+Vec3{0,.04f+t.height*.5f,0},Quat{}},d_.collisionMask,body_)) return false; }      // a bit thinner: walls it already touches do not count
+  BodyDesc b; b.type=BodyType::Kinematic; b.shape=s; b.shape.center={0,height*.5f,0}; b.position=pos_; b.layer=d_.layer; b.userData=d_.userData; b.useGravity=false; b.allowSleep=false; b.material={0.f,0.f};
+  const BodyHandle n=w_.create(b); if(!n.valid()) return false; w_.destroy(body_); body_=n; shape_=s; d_.height=height; return true; }
 bool CharacterController::cast(Vec3 from,Vec3 disp,ShapeHit& h)const{
   if(lengthSq(disp)<1e-14f) return false; return w_.sweep(shape_,poseAt(from),disp,h,d_.collisionMask,body_,d_.skinWidth); }
 
@@ -50,7 +55,11 @@ bool CharacterController::tryStep(Vec3& pos,Vec3 remaining){
 void CharacterController::probeGround(){
   st_.grounded=false; st_.onSteepSlope=false; st_.ground=BodyHandle{}; st_.groundNormal={0,1,0}; st_.slopeDeg=0;
   ShapeHit h; if(!cast(pos_,{0,-(d_.skinWidth+.04f),0},h)) return; float slope=std::acos(clampf(h.hit.normal.y,-1.f,1.f))*180.f/kPi; st_.slopeDeg=slope; st_.ground=h.body;
-  if(h.hit.normal.y>=cosLimit_){ st_.grounded=true; st_.groundNormal=h.hit.normal; } else st_.onSteepSlope=true; }
+  if(h.hit.normal.y>=cosLimit_){ st_.grounded=true; st_.groundNormal=h.hit.normal; return; }
+  // touching something steep: a riser or a wall may be nearer than the floor under the soles, so look straight down with a thinner foot
+  ShapeDesc foot; foot.type=ShapeType::Sphere; foot.radius=d_.radius*.45f; ShapeHit f; const float drop=d_.radius*.5f+d_.skinWidth+.04f;
+  if(w_.sweep(foot,{pos_+Vec3{0,foot.radius+d_.radius*.5f,0},Quat{}},{0,-drop,0},f,d_.collisionMask,body_,d_.skinWidth)&&f.hit.normal.y>=cosLimit_){ st_.grounded=true; st_.groundNormal=f.hit.normal; st_.ground=f.body; st_.slopeDeg=std::acos(clampf(f.hit.normal.y,-1.f,1.f))*180.f/kPi; return; }
+  st_.onSteepSlope=true; }
 
 bool CharacterController::jump(float speed){ if(!valid()||!st_.grounded||!std::isfinite(speed)) return false; st_.velocity.y=speed; st_.grounded=false; jumped_=true; return true; }
 
@@ -68,7 +77,8 @@ const CharacterState& CharacterController::move(Vec3 wish,float dt){
   Vec3 p=pos_+carry; { ShapeHit h; Vec3 hd=horiz; bool blockedByWall=false;
     if(wasGrounded&&d_.stepOffset>0&&cast(p,{hd.x,0,hd.z},h)){ Vec3 n=h.hit.normal; if(n.y<cosLimit_&&n.y>-.2f) blockedByWall=true; }
     if(blockedByWall){ Vec3 reach=p+Vec3{hd.x,0,hd.z}*h.hit.toi; Vec3 q=reach; Vec3 rest=hd*(1.f-h.hit.toi); if(tryStep(q,rest+Vec3{0,0,0})){ p=q; hw=false; } else p=slide(p,hd,true,hw,hc,hf,fn); }
-    else p=slide(p,hd,true,hw,hc,hf,fn); }
+    else { const Vec3 from=p; p=slide(p,hd,true,hw,hc,hf,fn);          // resting on the ground, the first contact may be the floor itself and hide the riser of a step: stopped for no other reason, try to step up
+      if(wasGrounded&&hw&&d_.stepOffset>0&&length(Vec3{p.x-from.x,0,p.z-from.z})<.5f*length(Vec3{hd.x,0,hd.z})){ Vec3 q=from; if(tryStep(q,hd)){ p=q; hw=false; } } } }
   // vertical stage (gravity / jump), may slide down steep slopes
   bool vw=false,vc=false,vf=false; Vec3 vn{0,1,0}; Vec3 vd{0,st_.velocity.y*dt,0};
   Vec3 before=p; p=slide(p,vd,false,vw,vc,vf,vn,3); if(vc&&st_.velocity.y>0) st_.velocity.y=0; if(vf&&st_.velocity.y<0) st_.velocity.y=0;

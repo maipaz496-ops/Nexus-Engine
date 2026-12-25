@@ -12,6 +12,7 @@ Locomotion::Locomotion(const Skeleton& sk,const LocoDesc& d):sk_(sk),d_(d){
   if(ok_){ Pose b; b.setBind(sk); g_.compute(sk,b); headBind_=g_.q[(size_t)head_]; } }
 void Locomotion::go(Animator& an,St s,float fade,float phase){ if(st_==s&&!first_) return; an.crossFadeToState(0,kNames[s],fade,phase); st_=s; stT_=0; if(s==Idle||s==IdleB) idleT_=0; }
 void Locomotion::drive(Animator& an,const LocomotionInput& in){
+  if(away_) return;
   auto done=[&]{ return !an.inTransition()&&an.finished(); };
   in_=in; const float dt=in.dt;
   if(first_){ pGait_=an.paramIndex("Gait"); pRate_=an.paramIndex("LocoRate"); pLand_=an.paramIndex("LandRate"); yaw_=in.bodyYaw; first_=false; }
@@ -60,7 +61,7 @@ void Locomotion::leg(Pose& p,int s,Vec3 T){
   const Quat qa=(fromTo(b-a,K-a)*g_.q[A]).normalized(); p.local[A].r=(g_.parentQ(sk_,up_[s]).conjugate()*qa).normalized(); g_.compute(sk_,p,up_[s]);
   const Quat qb=(fromTo(g_.p[E]-g_.p[B],F-g_.p[B])*g_.q[B]).normalized(); p.local[B].r=(qa.conjugate()*qb).normalized(); p.local[E].r=(qb.conjugate()*qe).normalized(); g_.compute(sk_,p,lo_[s]); }
 void Locomotion::post(Pose& p){
-  if(!ok_||p.size()!=sk_.boneCount()) return; const float dt=in_.dt; g_.compute(sk_,p);
+  if(!ok_||away_||p.size()!=sk_.boneCount()) return; const float dt=in_.dt; g_.compute(sk_,p);
   auto world=[&](int b,const Quat& r){ p.local[(size_t)b].r=(g_.parentQ(sk_,b).conjugate()*(r*g_.q[(size_t)b])).normalized(); };
   const Quat hipPar=g_.parentQ(sk_,hips_); const Vec3 par=sk_.parentOf(hips_)>=0?g_.p[(size_t)sk_.parentOf(hips_)]:Vec3{};
   auto setHips=[&](Vec3 m){ p.local[(size_t)hips_].t=hipPar.conjugate().rotate(m-par); };

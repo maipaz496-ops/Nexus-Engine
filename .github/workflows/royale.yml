@@ -6,10 +6,10 @@ on:
 permissions:
   contents: write   # only to publish the libraries / the unsigned APK on the branch `royale-build`
 jobs:
-  rules:
+  android:
     if: github.ref_name != 'royale-build'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -23,6 +23,11 @@ jobs:
             $t-linux-android26-clang++ -std=c++20 -O2 -static-libstdc++ royale/tests/rules_test.cpp royale/src/rules.cpp -ldl -o out/$r/rules_test
             ls -la out/$r; $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf -d -l out/$r/rules.so | grep -E "NEEDED|LOAD|SONAME"
           done
+      - name: 32-bit phones (allowed to fail until .NET supports them)
+        continue-on-error: true
+        run: |
+          NDK=$ANDROID_NDK_LATEST_HOME; export PATH=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH
+          dotnet publish royale/rules/Rules.csproj -c Release -r linux-bionic-arm -p:CppCompilerAndLinker=armv7a-linux-androideabi26-clang -p:SysRoot=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot -o out/arm
       - name: KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -35,10 +40,31 @@ jobs:
           script: |
             adb push out/x64/rules.so out/x64/rules_test /data/local/tmp/
             adb shell "cd /data/local/tmp && chmod 755 rules_test && mkdir -p empty && ./rules_test ./rules.so empty"
-      - uses: actions/upload-artifact@v4
-        with: { name: rules-android, path: out }
-      - name: Publish the libraries on the orphan branch royale-build
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: sudo apt-get update && sudo apt-get install -y glslang-tools spirv-tools spirv-cross
+      - name: The game
         run: |
-          mkdir pub && cp out/arm64/rules.so pub/librules-arm64.so && cd pub && echo "Built from $GITHUB_SHA" > README.md
-          git init -q -b royale-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "rules for Android from $GITHUB_SHA"
+          royale/tools/collect.sh; J=royale/android/app/src/main/jniLibs; mkdir -p $J/arm64-v8a $J/x86_64; cp out/arm64/rules.so $J/arm64-v8a/librules.so; cp out/x64/rules.so $J/x86_64/librules.so
+          if [ -f out/arm/rules.so ]; then mkdir -p $J/armeabi-v7a; cp out/arm/rules.so $J/armeabi-v7a/librules.so; fi
+          gradle -p royale/android assembleRelease assembleDebug --no-daemon --stacktrace
+          ls -la royale/android/app/build/outputs/apk/*/
+      - name: Open it on an Android emulator, take pictures
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash royale/tests/emulator.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: royale-unsigned, path: royale/android/app/build/outputs/apk/release/*.apk }
+      - name: Publish the unsigned APK and the pictures on the orphan branch royale-build
+        run: |
+          mkdir pub && cp royale/android/app/build/outputs/apk/release/*.apk pub/royale-unsigned.apk; cp emu*.png emu*.txt pub/ 2>/dev/null || true; cd pub && echo "Built from $GITHUB_SHA" > README.md
+          git init -q -b royale-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Royale APK (unsigned) from $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" royale-build

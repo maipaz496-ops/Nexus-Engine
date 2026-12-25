@@ -1,0 +1,126 @@
+run 5
+hold 0 1
+run 95
+say
+expect mark 1
+hold 0 1.3
+run 110
+say
+expect mark 2
+shot run
+view 98 -8
+run 30
+say
+free
+tp -14 0.05 0
+view 0 -10
+hold 0 1
+run 60
+shot ramp
+say
+expect above 1.1
+run 60
+say
+expect mark 3
+free
+tp -14.6 0.05 -13.8
+view 0 -14
+hold 0 1
+run 8
+press jump
+run 6
+shot jump
+run 14
+press jump
+run 18
+press jump
+run 40
+say
+expect mark 4
+free
+tp -11 0.05 -30
+view -90 -8
+press crouch
+run 8
+expect stance 1
+shot crouch0
+hold 0 1
+run 60
+expect state Crouch
+press jump
+run 3
+expect stance 1
+shot tunnel
+run 110
+say
+expect mark 5
+free
+press jump
+run 12
+expect stance 0
+tp 2.5 0.05 -30
+press prone
+run 20
+expect stance 2
+hold 0 1
+run 150
+shot prone
+run 260
+say
+expect mark 6
+free
+press jump
+run 20
+expect stance 0
+tp 15.8 0.05 -19
+view 180 -8
+hold 0 1
+run 80
+free
+say
+shot door
+tp 20.2 0.1 -13.4
+view 180 -10
+hold 0 0.6
+run 40
+shot stairs
+run 110
+say
+expect above 3.2
+free
+tp 18.5 3.35 -7.4
+view 60 -12
+hold 0 1
+run 18
+free
+run 20
+say
+expect mark 7
+shot roof
+tp 10.5 5.75 15.5
+view 160 -20
+run 8
+shot tower
+tp 6 5.7 20
+run 45
+say
+expect alive 1
+expect below 0.2
+tp 3 0.05 4
+view -90 -6
+hold 0 1.3
+run 50
+free
+shot push
+press again
+run 5
+expect mark 0
+tp 3 16 10
+run 95
+expect alive 0
+expect state Down
+shot dead
+run 60
+expect alive 1
+expect state Idle
+say

@@ -1,5 +1,6 @@
 // E07 regression tests: determinism (repeat runs and thread counts), stack energy / penetration bounds, no tunnelling, narrow-phase early-out equivalence.
 #include "../engine/physics/PhysicsWorld.h"
+#include "../engine/physics/CharacterController.h"
 #include "../engine/core/JobSystem.h"
 #include <cstdio>
 #include <cstring>
@@ -32,4 +33,8 @@ int main(){
     for(int side=0;side<2;side++){ PhysicsWorld w; w.settings.sleeping=false; BodyDesc a; a.type=BodyType::Static; a.shape=sphere(.5f); w.create(a);
       BodyDesc b; b.shape=sphere(.5f); b.useGravity=false; float gap=w.settings.contactMargin+(side?.001f:-.001f); b.position={1.f+gap,0,0}; w.create(b); w.step(); CHECK((w.stats().contacts>0)==(side==0)); } }
   { PhysicsWorld w; plane(w); BodyDesc b; b.shape=box({.5f,.5f,.5f}); b.position={0,.5f,0}; w.create(b); for(int i=0;i<5;i++) w.step(); const PhysicsStats& s=w.stats(); CHECK(s.phaseBroadMs>=0&&s.phaseNarrowMs>=0&&s.phaseSolveMs>=0&&s.contacts>=1); }
+  std::printf("characters: stairs and stances\n");
+  for(float run:{.25f,.29f,.33f}){ PhysicsWorld w; auto solid=[&](Vec3 a,Vec3 b){ BodyDesc d; d.type=BodyType::Static; d.shape=box((b-a)*.5f); d.position=(a+b)*.5f; w.create(d); }; solid({-5,-1,-5},{5,0,20}); for(int i=0;i<16;i++) solid({-1,0,(float)i*run},{1,(float)(i+1)*.2f,(float)(i+1)*run+(i==15?9.f:0.f)});   // a tread as deep as the body is round used to stop it
+    CharacterDesc d; d.position={0,.02f,-1}; d.radius=.29f; d.height=1.72f; d.stepOffset=.38f; CharacterController k(w,d); for(int i=0;i<270;i++){ k.move({0,0,1.6f},1/60.f); w.step(); } CHECK(k.position().y>3.1f); }
+  { PhysicsWorld w; plane(w); BodyDesc roof; roof.type=BodyType::Static; roof.shape=box({2,.1f,2}); roof.position={0,1.4f,0}; w.create(roof); CharacterDesc d; d.position={5,.02f,0}; d.radius=.29f; d.height=1.72f; CharacterController k(w,d); k.move({},1/60.f); CHECK(k.setHeight(1.18f)); CHECK(k.grounded()); k.teleport({0,.02f,0}); k.move({},1/60.f); CHECK(!k.setHeight(1.72f)); CHECK(k.desc().height==1.18f); CHECK(k.setHeight(.62f)); k.teleport({5,.02f,0}); CHECK(k.setHeight(1.72f)); CHECK(w.bodyCount()==3); }
   std::printf(fails?"%d FAILED\n":"PHYSICS REGRESSION TESTS PASSED\n",fails); return fails?1:0; }

@@ -1,0 +1,28 @@
+#include "figure.h"
+#include "animation/Skinning.h"
+namespace royale {
+using namespace nx::anim;
+bool FigureKind::load(AssetManager& a,Renderer& r,const std::string& dir,std::string& err){
+  model=a.loadModel(dir+"/models/callejera.glb",&err); const ModelAsset* m=a.get(model); if(!m) return false; if(!buildModelRig(m->data,rig,&err)) return false; const std::string clips=dir+"/animations/"; if(addClipPack(rig,clips+"NX_Callejera.glb")<13||addClipPack(rig,clips+"NX_Royale.glb")<4||addClipPack(rig,clips+"NX_Pack1.glb")<1){ err="missing animation clips"; return false; }
+  controller=std::make_shared<AnimationController>(); AnimationController& c=*controller; if(!makePackController(clips+"NX_Callejera.glb",c,&err)) return false; c.addParam("Low",anim::ParamType::Float,0); c.addParam("LowRate",anim::ParamType::Float,1);
+  const auto low=[&](const char* state,const char* still,const char* walk,float v){ BlendTree t; t.name=state; t.paramX="Low"; t.children.push_back({{still,-1},0,{},1.f,""}); t.children.push_back({{walk,-1},v,{},1.f,""}); State s; s.name=state; s.motion.blendTree=c.addTree(t); s.loop=StateLoop::Loop; s.speedParam="LowRate"; c.layers[0].addState(s); }; low("Crouch","RY_Crouch","RY_CrouchWalk",1.9f); low("Prone","RY_Prone","RY_Crawl",.75f); { State s; s.name="Down"; s.motion.clip="NX_Death_Back"; s.loop=StateLoop::Once; c.layers[0].addState(s); } if(!c.validate(&err)) return false;
+  std::vector<Mat4> bind; rig.skeleton->bindGlobals(bind); float lowest=1e9f; for(const SkinBinding& sb:rig.skins){ std::vector<Mat4> jg; for(int b:sb.jointBone) jg.push_back(bind[(size_t)b]); float pad=.05f; for(const auto& me:m->data.meshes) for(const auto& pr:me.primitives) if(!pr.mesh.vertices.empty()) pad=std::max(pad,computeSkinPadding(pr.mesh,jg)); padding.push_back(std::max(pad*1.1f,.18f)); } for(const auto& me:m->data.meshes) for(const auto& pr:me.primitives) lowest=std::min(lowest,pr.mesh.bounds.min.y); lift=lowest<1e8f&&std::fabs(lowest)<.3f?-lowest:0;
+  MaterialLibrary& M=r.materials(); for(MaterialHandle h:m->materials){ const std::string& f=M.name(h); const std::string n=f.substr(f.rfind(':')+1); const bool hair=n.rfind("pelo",0)==0, cut=n=="pelo_alfa", skin=n=="calle_cabeza"||n=="calle_piel";       // exporters write alpha modes as they please: the name decides
+    M.setSwitches(h,(M.switches(h)&~(kSwitchCharacter|kSwitchSkin|kSwitchHair))|(hair?kSwitchHair:skin?kSwitchSkin:kSwitchCharacter)); if(hair||skin) M.setBlendMode(h,cut?BlendMode::Masked:BlendMode::Opaque); if(cut){ M.setScalar(h,"OpacityMaskClip",.5f); M.setTwoSided(h,true); } }
+  return true; }
+bool Figure::create(const FigureKind& k,AssetManager& a,Renderer& r,Scene& s,uint32_t seed,std::string& err){
+  k_=&k; a_=&a; r_=&r; s_=&s; InstantiateOptions o; o.skinned=true; inst_=a.instantiate(k.model,s,{},o); if(!inst_.valid()||inst_.skinParts.empty()){ err="cannot place the character"; return false; }
+  an_=std::make_unique<Animator>(k.rig.skeleton,k.rig.clips,k.controller); loco_=std::make_unique<Locomotion>(*k.rig.skeleton,k.controller->loco); hair_=std::make_unique<SpringBones>(*k.rig.skeleton); if(hair_->empty()) hair_.reset(); face_=std::make_unique<FaceLife>(*k.rig.skeleton,seed); if(face_->empty()) face_.reset(); pLow_=an_->paramIndex("Low"); pRate_=an_->paramIndex("LowRate");
+  an_->postProcess=[this](Pose& p){ loco_->post(p); if(hair_) hair_->update(p,root_,dt_); if(face_) face_->update(p,root_,dt_); }; return true; }
+void Figure::destroy(){ if(inst_.valid()) a_->destroyInstance(inst_,*s_); }
+std::string Figure::state()const{ return an_->currentStateName(); }
+void Figure::update(float dt,const Player& p,float alpha,const Vec3& look,phys::PhysicsWorld& w,bool seen,bool alive){
+  const Vec3 at=p.feet(alpha); { Node& n=s_->get(inst_.root); n.position=at+Vec3{0,k_->lift,0}; n.rotation=Quat::fromAxisAngle({0,1,0},p.heading()+kPi); } s_->updateTransforms(); root_=BoneXform::fromMatrix(std::as_const(*s_).get(inst_.root).world); dt_=dt; if(!seen){ an_->update(dt,false); return; }
+  const Stance st=p.stance(); if(!alive&&!down_){ down_=true; loco_->leave(*an_,"Down",.12f); } else if(alive&&down_){ down_=false; shown_=Stance::Stand; loco_->back(*an_,0,.0f); }
+  if(st!=shown_&&!down_){ if(st==Stance::Stand) loco_->back(*an_,p.speed(),shown_==Stance::Prone?.45f:.25f); else loco_->leave(*an_,st==Stance::Crouch?"Crouch":"Prone",st==Stance::Prone||shown_==Stance::Prone?.45f:.25f); shown_=st; }
+  if(st!=Stance::Stand&&!down_){ const float full=st==Stance::Crouch?1.9f:.75f; low_+=(p.speed()-low_)*(1.f-std::exp(-dt/.08f)); an_->setFloat(pLow_,std::min(low_,full)); an_->setFloat(pRate_,low_>.15f*full?std::clamp(low_/full,.45f,1.4f):1.f); }
+  LocomotionInput in; in.dt=dt; in.character=true; in.grounded=p.grounded(); in.velocity=p.velocity(); in.root=root_; in.bodyYaw=std::atan2(-std::sin(p.heading()),-std::cos(p.heading())); in.hasView=true; in.viewDir=look;
+  if(loco_->wantsGround()&&in.grounded) for(int s=0;s<2;s++){ const Vec3 a=root_.t+root_.r.rotate(loco_->footModel(s)); phys::RayHit h; if(w.raycast({{a.x,at.y+.45f,a.z},{0,-1,0}},.75f,h,1u<<kSolid)){ in.footHit[s]=true; in.footGround[s]=.45f-h.distance; } }
+  loco_->drive(*an_,in); an_->update(dt); if(!an_->poseValid()) return; const auto& g=an_->globals();
+  for(const SkinPart& sp:inst_.skinParts){ if(sp.slot==kNoSkin||sp.skin<0||sp.skin>=(int)k_->rig.skins.size()) continue; const SkinBinding& sb=k_->rig.skins[(size_t)sp.skin]; palette_.resize(sb.jointBone.size()); computeSkinMatrices(*k_->rig.skeleton,g,palette_,&sb.jointBone,&sb.inverseBind); r_->setSkinPalette(sp.slot,palette_.data(),(uint32_t)palette_.size()); r_->setSkinBounds(sp.slot,poseBounds(g,sb.jointBone,k_->padding[(size_t)sp.skin])); } }
+}
