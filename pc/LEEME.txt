@@ -9,6 +9,7 @@ NVIDIA RTX, AMD RX 6000 o mas nueva, Intel Arc. Con el driver actualizado.
 
 Clic en la ventana  tomar el mouse        ESC   soltarlo (otra vez: salir)
 W A S D  caminar     SHIFT  correr        F     volar
+E        comprar     Q      ver otro producto
 1 2 3 4  calidad (1 rapida, 4 completa)   V     fps sin limite
 B        antes / ahora                    P     modo foto (quedate quieto)
 N        dia / noche                      M     piso mojado / seco
@@ -16,7 +17,10 @@ L        gotas en los charcos             F11   pantalla completa
 F12      sacar foto                       F2    ocultar el texto
 Tambien anda con joystick de Xbox.
 
+La primera mision aparece arriba a la derecha. Se guarda sola en partida.json
+(si lo borras, empezas de nuevo). No hace falta instalar .NET ni nada mas.
+
 Para contarnos como anduvo, manda:
 - nexus_log.txt (se crea al lado del programa)
 - fotos con F12
-- los fps con calidad 2 y 4, en pantalla completa y con V apretada
+- los fps con calidad 2 y 4, en pantalla completa y despues de tocar V una vez
