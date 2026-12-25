@@ -23,8 +23,10 @@ public sealed class Target(float x, float z, int plates, float sway = 0)
 
 public sealed class Range
 {
-    public readonly List<Ground> Things = []; public readonly Target[] Targets = [new(-6, 20, 0), new(-9.5f, 16, 1), new(-3.6f, 12, 2), new(-9, 7, 0, 3), new(-6, 0, 0), new(3, -39, 0), new(-12.5f, 2.5f, 3)];
-    public int Revision { get; private set; } = 1; int next = 1; public int Felled, Fired, Landed;
+    const float Square = 16; readonly Dictionary<(int, int), List<Ground>> squares = []; readonly List<Ground> away = [];      // things by squares of the map: only those around her are looked at
+    static (int, int) SquareOf(float x, float z) => ((int)MathF.Floor(x / Square), (int)MathF.Floor(z / Square));
+    public readonly Target[] Targets = [new(-6, 20, 0), new(-9.5f, 16, 1), new(-3.6f, 12, 2), new(-9, 7, 0, 3), new(-6, 0, 0), new(3, -39, 0), new(-12.5f, 2.5f, 3)];
+    public int Revision { get; private set; } = 1; public int Count { get; private set; } int next = 1; public int Felled, Fired, Landed;
 
     public Range()
     {
@@ -33,9 +35,10 @@ public sealed class Range
         x = -20.2f; foreach (var (i, n) in new[] { (9, 60), (9, 60), (10, 60), (10, 60), (11, 10), (12, 12), (8, 2), (13, 3), (14, 1) }) { Put(i, n, x, top, 28.05f, true); x += .62f; }
         x = -14.2f; for (var i = Items.Vest1; i < Items.All.Length; i++) { Put(i, Items.All[i].Kind is Kind.Pack ? 1 : (int)Items.Plate(Items.All[i].Level), x, top, 28.05f, true); x += .78f; }
     }
-    public Ground Put(int item, int count, float x, float y, float z, bool stock = false) { var g = new Ground(next++, item, count, x, y, z, stock); Things.Add(g); Revision++; return g; }
-    public void Step(float dt) { foreach (var t in Targets) t.Step(dt); foreach (var g in Things) if (g.Away > 0 && (g.Away -= dt) <= 0) { g.Away = 0; Revision++; } }
-    public void Taken(Ground g, int left) { if (g.Stock) g.Away = 5; else if (left > 0) g.Count = left; else Things.Remove(g); Revision++; }
-    public IEnumerable<Ground> Near(float x, float y, float z, float reach = 1.75f) => Things.Where(g => g.Away <= 0 && MathF.Abs(g.Y - y) < 1.6f && Sq(g.X - x) + Sq(g.Z - z) < reach * reach).OrderBy(g => Sq(g.X - x) + Sq(g.Z - z));
+    public Ground Put(int item, int count, float x, float y, float z, bool stock = false) { var g = new Ground(next++, item, count, x, y, z, stock); var k = SquareOf(x, z); if (!squares.TryGetValue(k, out var here)) squares[k] = here = []; here.Add(g); Count++; Revision++; return g; }
+    public void Step(float dt) { foreach (var t in Targets) t.Step(dt); for (var i = away.Count; i-- > 0;) if ((away[i].Away -= dt) <= 0) { away[i].Away = 0; away.RemoveAt(i); Revision++; } }
+    public void Taken(Ground g, int left) { if (g.Stock) { g.Away = 5; away.Add(g); } else if (left > 0) g.Count = left; else { squares[SquareOf(g.X, g.Z)].Remove(g); Count--; } Revision++; }
+    public IEnumerable<Ground> Near(float x, float y, float z, float reach = 1.75f) => Around(x, z, reach).Where(g => g.Away <= 0 && MathF.Abs(g.Y - y) < 1.6f && Sq(g.X - x) + Sq(g.Z - z) < reach * reach).OrderBy(g => Sq(g.X - x) + Sq(g.Z - z));
+    public IEnumerable<Ground> Around(float x, float z, float reach) { var (a, b) = SquareOf(x - reach, z - reach); var (c, d) = SquareOf(x + reach, z + reach); for (var j = b; j <= d; j++) for (var i = a; i <= c; i++) if (squares.TryGetValue((i, j), out var here)) foreach (var g in here) yield return g; }
     static float Sq(float v) => v * v;
 }

@@ -10,4 +10,5 @@ final class Native {
     static native void paused(boolean p);
     static native void touch(int finger, int phase, float x, float y);   // 0 down, 1 move, 2 up
     static native String status();
+    static native int buzz();                             // milliseconds the phone should shake for, once
 }

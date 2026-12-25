@@ -92,6 +92,7 @@ struct RenderSettings {
   AaQuality aaQuality=AaQuality::Medium;
   float economy=0.f;                   // 0..1, lite only: how much of the far mirrors, puddles and rain rings is left out (platform/play governor)
   bool lite=false;                     // cheap shading and post chain for small mobile GPUs (scene_lite.frag, post_lite.frag). Vulkan only; ignored when a G-buffer is needed
+  uint32_t samples=1;                  // lite only: samples per pixel in the lighting pass (4 = clean edges and leaves; nearly free on tile GPUs), up to what the device has
   float sharpness=0.f;                 // 0..1: contrast adaptive sharpening inside the FXAA / upscale pass (0 = off, no cost)
   ShadowSettings shadows; SSAOSettings ssao; BloomSettings bloom; DepthOfFieldSettings dof; MotionBlurSettings motionBlur;
   SSRSettings ssr; ColorSettings color; FogSettings fog; VolumetricFogSettings volFog; WaterRenderSettings water; MirrorSettings mirror; SkySettings sky; WeatherLook weather; DynamicResolutionSettings dynamicResolution; ProbeSettings probes; WindSettings wind; VisibilitySettings visibility; LodSettings lod; MemorySettings memory;

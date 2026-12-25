@@ -2,12 +2,81 @@
 import math, os, sys, numpy as np, cv2, cairocffi as ca
 from PIL import Image, ImageDraw, ImageFont
 H = os.path.dirname(os.path.abspath(__file__)); R = H + '/../..'; sys.path.insert(0, R + '/pc/tools'); O = H + '/../assets'; os.makedirs(O + '/textures', exist_ok=True)
+def ktx(name, rgb, srgb=True, alpha=None):
+    """A picture of the GPU's own format (ETC2, 4 or 8 bits a pixel) with its smaller copies. rgb: 0..255 as it is seen, or a normal map."""
+    import etcpak, struct
+    a = rgb.astype('f4') / 255; lin = np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4) if srgb else a * 2 - 1; al = None if alpha is None else alpha.astype('f4') / 255; L = []; h, w = a.shape[:2]
+    while True:
+        c = np.where(lin <= .0031308, lin * 12.92, 1.055 * np.maximum(lin, 1e-6) ** (1 / 2.4) - .055) if srgb else lin / np.maximum(np.linalg.norm(lin, axis=2, keepdims=True), 1e-4) * .5 + .5
+        px = np.dstack([c, np.ones(c.shape[:2]) if al is None else al]); H, W = px.shape[:2]; px = np.pad(px, ((0, -H % 4), (0, -W % 4), (0, 0)), mode='edge'); raw = (np.clip(px, 0, 1) * 255 + .5).astype('u1'); raw = np.ascontiguousarray(raw)
+        L.append((etcpak.compress_etc2_rgb if al is None else etcpak.compress_etc2_rgba)(raw.tobytes(), raw.shape[1], raw.shape[0]))
+        if max(H, W) == 1: break
+        k = (max(1, W // 2), max(1, H // 2)); lin = cv2.resize(lin.astype('f4'), k, interpolation=cv2.INTER_AREA).reshape(k[1], k[0], 3); al = al if al is None else cv2.resize(al.astype('f4'), k, interpolation=cv2.INTER_AREA).reshape(k[1], k[0])
+    gl = 0x9274 if al is None else 0x9278
+    with open(f'{O}/textures/{name}.ktx', 'wb') as f:
+        f.write(b'\xabKTX 11\xbb\r\n\x1a\n' + struct.pack('<13I', 0x04030201, 0, 1, 0, gl, 0x1907 if al is None else 0x1908, w, h, 0, 0, 1, len(L), 0))
+        for b in L: f.write(struct.pack('<I', len(b)) + b + b'\0' * (-len(b) % 4))
+def leaves():      # from the pictures of the park
+    for n in ('hojas_fresno', 'hojas_jacaranda', 'hojas_platano'):
+        p = f'{O}/textures/{n}.png'
+        if os.path.exists(p): a = cv2.imread(p, -1); ktx(n, a[..., 2::-1], True, a[..., 3]); os.remove(p)
+    p = f'{O}/textures/corteza.jpg'
+    if os.path.exists(p): ktx('corteza', cv2.imread(p)[..., ::-1]); os.remove(p)
 def surfaces():
     import telas; T = telas.telas()
     for n in ('hormigon', 'chapa', 'madera', 'asfalto', 'revoque', 'vereda', 'acero'):
         A, B = T[n]; rgb = (A[..., :3] / 255.) ** (1 / .74); rgb = np.clip(rgb * dict(hormigon=1.5, asfalto=2.1, vereda=1.35).get(n, 1.), 0, 1); s = np.where(rgb < .0031308, rgb * 12.92, 1.055 * rgb ** (1 / 2.4) - .055)
-        c = cv2.resize((s * 255).astype('u1'), (512, 512), interpolation=cv2.INTER_AREA); cv2.imwrite(f'{O}/textures/{n}.jpg', c[..., ::-1], [1, 90])
-        x, y = B[..., 0] / 127.5 - 1, B[..., 1] / 127.5 - 1; z = np.sqrt(np.clip(1 - x * x - y * y, 0, 1)); N = np.dstack([x, y, z]); N = cv2.resize(N.astype('f4'), (512, 512), interpolation=cv2.INTER_AREA); N /= np.linalg.norm(N, axis=2, keepdims=True); cv2.imwrite(f'{O}/textures/{n}_n.png', ((N * .5 + .5) * 255).round().astype('u1')[..., ::-1])
+        ktx(n, s * 255)
+        x, y = B[..., 0] / 127.5 - 1, B[..., 1] / 127.5 - 1; z = np.sqrt(np.clip(1 - x * x - y * y, 0, 1)); ktx(n + '_n', (np.dstack([x, y, z]) * .5 + .5) * 255, False)
+def island():
+    """Brick, roof tile, cloth, parquet; the four grains of the land; branches of the pine, the palm and the bush."""
+    import telas; rng = np.random.default_rng(5); N = 1024; yy, xx = np.mgrid[0:N, 0:N].astype('f4') / N; ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    def out(n, c, h, k=2.2):
+        h = cv2.GaussianBlur(np.tile(h.astype('f4'), (3, 3)), (0, 0), 1.)[N:2 * N, N:2 * N]; gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * N / 512 * k, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * N / 512 * k; l = np.sqrt(gx * gx + gy * gy + 1)
+        ktx(n, np.clip(c, 0, 1) * 255); ktx(n + '_n', (np.dstack([-gx / l, gy / l, 1 / l]) * .5 + .5) * 255, False)
+    f = lambda *a, **k: telas.fbm(*a, **k)[::telas.N // N, ::telas.N // N] if telas.N > N else telas.fbm(*a, **k); n1, n2 = f(301, 1, 200, 1.4), f(302, 30, 500, .6)
+    v = yy * 20; r = np.floor(v); u = xx * 6 + (r % 2) * .5; q = np.floor(u) % 6; e = np.minimum(np.minimum(u % 1, 1 - u % 1) * 3.3, np.minimum(v % 1, 1 - v % 1)); k = ss(.05, .12, e); tone = rng.random((20, 6))[r.astype(int), q.astype(int)]; b = np.array([.60, .29, .21]) * (.74 + .5 * tone)[..., None]; b = b * (1 + .10 * n2 + .05 * n1)[..., None]; out('ladrillo', b * k[..., None] + np.array([.62, .58, .53]) * (1 + .06 * n2)[..., None] * (1 - k)[..., None], k * .9 + .1 * n2, 1.6)
+    st = f(304, 1, 12, 1.2); dr = np.clip(f(305, 2, 300, 1.1, ax=1., ay=.05), 0, 3); out('estuco', np.array([.80, .79, .77]) * (1 + .012 * n1 + .03 * n2 + .010 * st - .018 * dr)[..., None], .5 + .16 * n2 + .05 * n1, .28)
+    v = yy * 6; r = np.floor(v); u = xx * 10; w = np.abs(u % 1 - .5) * 2; h = np.sqrt(np.clip(1 - w * w, 0, 1)) * .8 + (v % 1) * .7; tone = rng.random((6, 10))[r.astype(int), np.floor(u).astype(int) % 10]; sh = (.55 + .45 * np.sqrt(np.clip(1 - w ** 4, 0, 1))) * (.62 + .38 * ss(0, .16, v % 1)); out('teja', np.array([.78, .74, .70]) * ((.8 + .3 * tone) * sh * (1 + .08 * n1 + .05 * n2))[..., None], h, 1.4)
+    we = np.sin(xx * 128 * math.pi) * np.sin(yy * 128 * math.pi); out('tela', np.full((N, N, 3), .78) * (1 + .07 * we + .06 * n1)[..., None], .5 + .3 * we, .5)
+    v = yy * 8; r = np.floor(v); u = xx * 2 + rng.random(8)[r.astype(int)]; q = np.floor(u).astype(int) % 3; e = np.minimum(np.minimum(u % 1, 1 - u % 1) * 4, np.minimum(v % 1, 1 - v % 1)); tone = rng.random((8, 3))[r.astype(int), q]; g = f(303, 2, 500, .9, ax=1., ay=.06).T if False else f(303, 2, 500, .9, ax=.06, ay=1.); out('parquet', np.array([.62, .45, .30]) * ((.78 + .36 * tone) * (1 + .10 * g) * (.45 + .55 * ss(.0, .035, e)))[..., None], ss(0, .04, e), .8)
+    from scipy.spatial import cKDTree
+    def stones(seed, n, lo, hi):   # pebbles with light from one side, on a soft floor
+        r = np.random.default_rng(seed); a = np.zeros((N, N), 'f4'); m = np.zeros((N, N), 'f4')
+        for _ in range(n):
+            x, y, s, k = r.random() * N, r.random() * N, r.uniform(lo, hi) * r.random() ** .5 + 2, r.uniform(.75, 1.3); q = int(s * 1.6) + 2; X, Y = np.meshgrid(np.arange(-q, q + 1), np.arange(-q, q + 1)); an = r.random() * 3.14; u, v = X * np.cos(an) + Y * np.sin(an), (Y * np.cos(an) - X * np.sin(an)) * r.uniform(1.1, 1.7); d = np.sqrt(u * u + v * v) / s; c = np.clip((1 - d) * s * .5, 0, 1); sh = np.clip(1.05 + (-X * .7 - Y * .7) / s * .5, .4, 1.5) * k; iy, ix = np.ix_((np.arange(-q, q + 1) + int(y)) % N, (np.arange(-q, q + 1) + int(x)) % N); sd = np.clip(1 - np.hypot(X - s * .35, Y - s * .35) / (s * 1.25), 0, 1) * .5; a[iy, ix] = a[iy, ix] * (1 - c) + sh * c; m[iy, ix] = np.maximum(m[iy, ix] * 1., c); 
+        return a, m
+    f1, f2, f3 = f(310, 2, 60, 1.6), f(311, 8, 200, 1.2), f(312, 60, 512, .4); sa, sm = stones(9, 900, 2.5, 11)
+    earth = 1 + .16 * f1 + .10 * f2 + .045 * f3; earth = earth * (1 - sm) + sm * (sa * 1.12); con = 1 + .05 * f(313, 2, 80, 1.5) + .05 * f3 + .03 * f2
+    P = lambda n: (lambda a: (lambda l: l / cv2.GaussianBlur(np.tile(l, (3, 3)), (0, 0), 90)[1024:2048, 1024:2048])((a.astype('f4') / 255) ** 2.2 @ np.array([.11, .59, .30], 'f4')))(cv2.imread(f'{R}/assets/textures/terrain/proc_{n}_1k.jpg'))
+    A = telas.telas()['asfalto'][0][..., :3].astype('f4').mean(2); A = cv2.resize(A, (N, N)); A = (A / 255) ** 2.2; A /= cv2.GaussianBlur(np.tile(A, (3, 3)), (0, 0), 90)[N:2 * N, N:2 * N]; g = [np.clip(.5 * (1 + (x - 1) * k), 0, 1) for x, k in ((cv2.GaussianBlur(np.tile(P('grass'), (3, 3)), (0, 0), 1.1)[N:2 * N, N:2 * N], .72), (earth, .9), (cv2.GaussianBlur(np.tile(P('rock'), (3, 3)), (0, 0), 1.3)[N:2 * N, N:2 * N], .75), (.5 * con + .5 * cv2.GaussianBlur(np.tile(A, (3, 3)), (0, 0), 1.)[N:2 * N, N:2 * N], .7))]
+    cv2.imwrite(O + '/textures/suelo.png', (np.dstack([g[2], g[1], g[0], g[3]]).astype('f4') * 255).round().astype('u1'))
+    def sheet(n, w, h, draw):
+        z = 2; s = ca.ImageSurface(ca.FORMAT_ARGB32, w * z, h * z); c = ca.Context(s); c.scale(z, z); c.set_line_cap(1); draw(c); a = np.frombuffer(s.get_data(), 'u1').reshape(h * z, w * z, 4).astype('f4'); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA); al = a[..., 3:] / 255; col = np.where(al > .02, a[..., :3] / np.maximum(al, .02), 0); m = (al > .3).astype('f4'); t, wt = col * m, m[..., 0]
+        for _ in range(7): B = cv2.GaussianBlur(t, (0, 0), 3); Wt = cv2.GaussianBlur(wt, (0, 0), 3); hole = wt < .5; t[hole] = (B / np.maximum(Wt, 1e-4)[..., None])[hole] * (Wt[hole] > 1e-4)[..., None]; wt = np.maximum(wt, (Wt > 1e-4).astype('f4'))
+        ktx(n, np.clip(t, 0, 255)[..., ::-1], True, a[..., 3])
+    def spray(c, x, y, a, l, w, hue=0.):   # a twig with needles
+        for i in range(int(l * 1.5)):
+            t = i / (l * 1.5); px, py = x + math.cos(a) * l * t, y + math.sin(a) * l * t; k = w * (1.05 - t) ** .5
+            for sgn in (-1, 1):
+                g = rng.uniform(.55, 1.05); c.set_source_rgb(.17 * g + hue, .30 * g + hue, .16 * g); c.set_line_width(rng.uniform(1.1, 2.)); b = a + sgn * rng.uniform(.55, 1.0); c.move_to(px, py); c.line_to(px + math.cos(b) * k * rng.uniform(.6, 1), py + math.sin(b) * k * rng.uniform(.6, 1)); c.stroke()
+        c.set_source_rgb(.24, .17, .11); c.set_line_width(2.2); c.move_to(x, y); c.line_to(x + math.cos(a) * l * .9, y + math.sin(a) * l * .9); c.stroke()
+    def pine(c):   # left half: a branch that grows to the right; right half: the whole tree
+        for i in range(9): t = i / 9; [spray(c, 6 + 200 * t, 128, s * (.75 - .25 * t), 104 * (1 - t) ** .8 + 14, 15) for s in (-1, 1)]
+        spray(c, 4, 128, 0, 244, 20)
+        c.set_source_rgb(.22, .16, .11); c.set_line_width(7); c.move_to(384, 254); c.line_to(384, 30); c.stroke()
+        for i in range(24):
+            t = i / 24; y = 226 - 212 * t; w = 104 * (1 - t) ** .9 + 7
+            for s in (-1, 1): [spray(c, 384, y + rng.uniform(-4, 4), math.pi / 2 - s * rng.uniform(1.05, 1.5), w * rng.uniform(.55, 1), 13) for _ in range(4)]
+    def palm(c):   # a frond from left to right
+        for i in range(58):
+            t = i / 58; x = 8 + 480 * t; l = 62 * math.sin(math.pi * min(1, .12 + t * .92)) ** .7 + 6
+            for s in (-1, 1): g = rng.uniform(.6, 1.05); c.set_source_rgb(.30 * g, .42 * g, .16 * g); c.set_line_width(4.6); c.move_to(x, 64); c.line_to(x + l * .75, 64 + s * l * .92); c.stroke()
+        c.set_source_rgb(.46, .44, .22); c.set_line_width(5); c.move_to(2, 64); c.line_to(490, 64); c.stroke()
+    def tuft(c):   # tall grass
+        for i in range(210): x = 128 + rng.normal(0, 52); h = rng.uniform(70, 225) * math.exp(-((x - 128) / 92) ** 2); g = rng.uniform(.6, 1.1); c.set_source_rgb(.42 * g, .47 * g, .20 * g); c.set_line_width(rng.uniform(1.6, 3.2)); c.move_to(x, 256); b = rng.uniform(-34, 34); c.curve_to(x, 256 - h * .5, x + b * .4, 256 - h * .8, x + b, 256 - h); c.stroke()
+    sheet('hojas_pino', 512, 256, pine); sheet('hojas_palma', 512, 128, palm); sheet('hojas_pasto', 256, 256, tuft)
+    r = cv2.imread(f'{R}/assets/textures/terrain/proc_rock_1k.jpg'); ktx('roca', r[..., ::-1])
 # ---------------------------------------------------------------- atlas: 1024 x 512, ink only
 W, HH, PX = 1024, 512, 44
 def icon(draw, n=96):
@@ -32,7 +101,9 @@ def heal(c): c.rectangle(38, 14, 20, 68); c.fill(); c.rectangle(14, 38, 68, 20);
 def bag(c): c.move_to(20, 84); c.line_to(20, 46); c.curve_to(20, 26, 32, 20, 48, 20); c.curve_to(64, 20, 76, 26, 76, 46); c.line_to(76, 84); c.close_path(); c.fill(); c.set_line_width(6); c.arc(48, 20, 11, math.pi, 0); c.stroke(); c.set_operator(ca.OPERATOR_CLEAR); limb(c, 4, (30, 58), (66, 58)); limb(c, 4, (30, 58), (30, 76), (66, 76), (66, 58))
 def take(c): limb(c, 9, (48, 16), (48, 52)); c.move_to(28, 44); c.line_to(48, 68); c.line_to(68, 44); c.close_path(); c.fill(); limb(c, 9, (18, 66), (18, 82), (78, 82), (78, 66))
 def knife(c): c.translate(48, 48); c.rotate(-.785); c.move_to(-8, -2); c.line_to(38, -6); c.curve_to(34, 8, 20, 12, -8, 12); c.close_path(); c.fill(); limb(c, 5, (-11, -10), (-11, 18)); limb(c, 12, (-18, 4), (-38, 4))
-ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=again, heart=heart, bolt=bolt, mark=mark, shot=shot, aim=aim, reload=reload, nade=nade, heal=heal, bag=bag, take=take, knife=knife)
+def arrow(c): c.move_to(48, 8); c.line_to(80, 84); c.line_to(48, 68); c.line_to(16, 84); c.close_path(); c.fill()
+def chart(c): c.move_to(10, 24); c.line_to(35, 14); c.line_to(61, 24); c.line_to(86, 14); c.line_to(86, 72); c.line_to(61, 82); c.line_to(35, 72); c.line_to(10, 82); c.close_path(); c.fill(); c.set_operator(ca.OPERATOR_CLEAR); limb(c, 4, (35, 18), (35, 70)); limb(c, 4, (61, 26), (61, 78))
+ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=again, heart=heart, bolt=bolt, mark=mark, shot=shot, aim=aim, reload=reload, nade=nade, heal=heal, bag=bag, take=take, knife=knife, plane=arrow, map=chart)
 def atlas():
     F = ImageFont.truetype(R + '/platform/android/app/src/main/res/font/rajdhani_bold.ttf', PX); im = Image.new('L', (W, HH), 0); d = ImageDraw.Draw(im); x, y, L = 2, 2, 56; out = []
     for ch in [chr(c) for c in range(33, 127)] + list('áéíóúüñÁÉÍÓÚÑ¡¿·'):
@@ -47,4 +118,4 @@ def atlas():
     with open(H + '/../src/atlas.inc', 'w') as f:
         f.write('// made by royale/tools/assets.py\nstruct Glyph { uint32_t code; float x, y, w, advance; };\ninline constexpr float kAtlasW=%d, kAtlasH=%d, kGlyphH=%d, kGlyphPx=%d, kGlyphBase=40, kSpace=%.2ff, kIconPx=96;\n' % (W, HH, L, PX, F.getlength(' ')))
         f.write('inline constexpr Glyph kGlyphs[]={' + ','.join('{%d,%d,%d,%d,%.2ff}' % g for g in out) + '};\nenum class Icon { ' + ', '.join(n.capitalize() for n, *_ in ic) + ' };\ninline constexpr float kIcons[][2]={' + ','.join('{%d,%d}' % (a, b) for _, a, b in ic) + '};\n')
-if __name__ == '__main__': 'ui' in sys.argv or surfaces(); atlas(); os.system(f'du -sh {O}')
+if __name__ == '__main__': only = set(sys.argv[1:]); [f() for n, f in (('telas', surfaces), ('isla', island), ('hojas', leaves), ('ui', atlas)) if not only or n in only]; os.system(f'du -sh {O}')

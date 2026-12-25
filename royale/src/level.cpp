@@ -1,4 +1,6 @@
 #include "level.h"
+#include "kit.h"
+#include "land.h"
 #include "core/Log.h"
 #include <algorithm>
 #include <array>
@@ -6,23 +8,11 @@
 namespace royale {
 namespace {
 constexpr float kChunk=32.f;                                              // drawn in squares of this size, so what is behind the camera costs nothing
-void quad(MeshData& m,const Vec3 (&p)[4],Vec3 n,float size){              // counter-clockwise seen from outside; the picture keeps its scale in metres
-  const Vec3 up=std::fabs(n.y)>.9f?Vec3{0,0,-1}:Vec3{0,1,0}, u=normalize(cross(up,n)), v=cross(n,u); const uint32_t b=(uint32_t)m.vertices.size();
-  for(const Vec3& q:p){ Vertex k; k.px=q.x; k.py=q.y; k.pz=q.z; k.nx=n.x; k.ny=n.y; k.nz=n.z; k.u=dot(q,u)/size; k.v=-dot(q,v)/size; k.tx=u.x; k.ty=u.y; k.tz=u.z; k.tw=-1; m.vertices.push_back(k); }
-  for(uint32_t i:{0u,1u,2u,0u,2u,3u}) m.indices.push_back(b+i); }
-void hull(MeshData& m,Vec3 c,Vec3 h,const Quat& r,float size,float bevel){ // six faces, plus a chamfer round them that catches the light
-  bevel=std::min({bevel,h.x*.4f,h.y*.4f,h.z*.4f}); const auto P=[&](float x,float y,float z){ return c+r.rotate({x,y,z}); }; const float H[3]={h.x,h.y,h.z};
-  for(int a=0;a<3;a++) for(int s=-1;s<=1;s+=2){ const int b=(a+1)%3, d=(a+2)%3; Vec3 p[4]; const float S[4][2]={{-1,-1},{1,-1},{1,1},{-1,1}}; float n[3]={}; n[a]=(float)s;
-    for(int i=0;i<4;i++){ float q[3]; q[a]=(float)s*H[a]; q[b]=S[s>0?i:3-i][0]*(H[b]-bevel); q[d]=S[s>0?i:3-i][1]*(H[d]-bevel); p[i]=P(q[0],q[1],q[2]); } quad(m,p,r.rotate({n[0],n[1],n[2]}),size); }
-  if(bevel<=0) return;
-  for(int a=0;a<3;a++){ const int b=(a+1)%3, d=(a+2)%3; for(int s=-1;s<=1;s+=2) for(int t=-1;t<=1;t+=2){ Vec3 p[4]; float n[3]={}; n[b]=(float)s*.7071f; n[d]=(float)t*.7071f; const float A=H[a]-bevel;
-      const float e[4][3]={{-A,(float)s*H[b],(float)t*(H[d]-bevel)},{A,(float)s*H[b],(float)t*(H[d]-bevel)},{A,(float)s*(H[b]-bevel),(float)t*H[d]},{-A,(float)s*(H[b]-bevel),(float)t*H[d]}};
-      for(int i=0;i<4;i++){ const float* k=e[s*t>0?i:3-i]; float q[3]; q[a]=k[0]; q[b]=k[1]; q[d]=k[2]; p[i]=P(q[0],q[1],q[2]); } quad(m,p,r.rotate({n[0],n[1],n[2]}),size); } } }
 }
-Level::~Level(){ if(!r_) return; if(s_->alive(root_)) s_->destroy(root_); for(auto& p:props_) if(s_->alive(p.e)) s_->destroy(p.e); r_->removeDeadDrawables(*s_); for(GpuMesh& m:gpu_) r_->releaseMesh(m); if(crateMesh_.indexCount) r_->releaseMesh(crateMesh_); if(trees_.valid()) a_->release(trees_); }
+Level::~Level(){ if(!r_) return; if(s_->alive(root_)) s_->destroy(root_); for(auto& p:props_) if(s_->alive(p.e)) s_->destroy(p.e); r_->removeDeadDrawables(*s_); for(GpuMesh& m:gpu_) r_->releaseMesh(m); if(crateMesh_.indexCount) r_->releaseMesh(crateMesh_); }
 void Level::look(const std::string& name,const Look& l){
   looks_[name]=l; MaterialLibrary& M=r_->materials(); const MaterialHandle h=M.createMaterial("royale_"+name); std::string e; const std::string f=dir_+"/royale/textures/"+l.picture;
-  M.loadTexture(h,TextureSlot::BaseColor,l.picture.find('.')==l.picture.npos?f+".jpg":dir_+"/"+l.picture,&e); if(l.picture.find('.')==l.picture.npos) M.loadTexture(h,TextureSlot::Normal,f+"_n.png",&e); if(!e.empty()) logWarn("royale",e);
+  picture(*r_,h,TextureSlot::BaseColor,f); picture(*r_,h,TextureSlot::Normal,f+"_n"); (void)e;
   M.setColor(h,"BaseColor",l.tint.x,l.tint.y,l.tint.z); M.setScalar(h,"Roughness",l.rough); M.setScalar(h,"Metallic",l.metal); mats_[name]=h; }
 MeshData& Level::mesh(const std::string& look,Vec3 at){ return parts_[look+"|"+std::to_string((int)std::floor(at.x/kChunk))+"|"+std::to_string((int)std::floor(at.z/kChunk))]; }
 void Level::box(const std::string& look,Vec3 lo,Vec3 hi,bool solid,float bevel){
@@ -42,24 +32,16 @@ void Level::house(){                                                       // tw
   const float hz0=-12.6f, hz1=s0+(float)n*run; box("concrete",{x0-.15f,h,z0-.15f},{sx0-.1f,roof,z1+.15f}); box("concrete",{sx0-.1f,h,z0-.15f},{x1+.15f,roof,hz0}); box("concrete",{sx0-.1f,h,hz1},{x1+.15f,roof,z1+.15f}); box("concrete",{x1-t,h,hz0},{x1+.15f,roof,hz1});
   for(const auto& p:{std::array<float,4>{x0-.15f,x1+.15f,z0-.15f,z0+.03f},{x0-.15f,x1+.15f,z1-.03f,z1+.15f},{x0-.15f,x0+.03f,z0+.03f,z1-.03f},{x1-.03f,x1+.15f,z0+.03f,z1-.03f}}) box("concrete",{p[0],roof,p[2]},{p[1],roof+.75f,p[3]});
   box("wood",{13.4f,.06f,-7.6f},{14.2f,.82f,-5.6f}); box("wood",{16.9f,.06f,-13.4f},{18.6f,.5f,-12.8f}); }
-bool Level::trees(std::string& err){
-  trees_=a_->loadModel(dir_+"/models/park/park_arboles.glb",&err); const ModelAsset* m=a_->get(trees_); if(!m) return false; std::map<std::string,int> at; for(size_t i=0;i<m->data.meshes.size();i++) at[m->data.meshes[i].name]=(int)i;
-  MaterialLibrary& M=r_->materials(); for(MaterialHandle h:m->materials){ const std::string& f=M.name(h); const std::string n=f.substr(f.rfind(':')+1); std::string e; if(n=="bark") M.loadTexture(h,TextureSlot::BaseColor,dir_+"/royale/textures/corteza.jpg",&e); else if(n.rfind("hojas_",0)==0) M.loadTexture(h,TextureSlot::BaseColor,dir_+"/royale/textures/"+n+".png",&e); if(!e.empty()) logWarn("royale",e); }      // the model travels without its pictures
-  uint32_t seed=7; const auto rnd=[&]{ seed^=seed<<13; seed^=seed>>17; seed^=seed<<5; return (float)(seed&0xFFFF)/65536.f; }; static const char* kind[3]={"Platano","Fresno","Jacaranda"};
-  for(int i=0;i<64;i++){ const float w=(float)i/64.f*2*kPi+rnd()*.06f, d=1.f+rnd()*.55f, c=std::cos(w), s=std::sin(w), k=1.f/std::max(std::fabs(c)/40.f,std::fabs(s)/46.f); const Vec3 p{c*k*d,-.05f,s*k*d-6.f}; const std::string n=kind[i%3]; const auto g=at.find(n); if(g==at.end()) continue;
-    const Entity e=s_->create("tree",root_); Node& q=s_->get(e); q.position=p; q.rotation=Quat::fromAxisAngle({0,1,0},rnd()*2*kPi); const float z=.85f+rnd()*.5f; q.scale={z,z,z};
-    for(const GpuPrimitive& pr:m->meshes[(size_t)g->second]){ Drawable dr; dr.mesh=pr.mesh; dr.lodGroup=pr.lodGroup; dr.entity=e; dr.material=pr.material; if(M.name(pr.material).find("hojas_")!=std::string::npos) dr.wind=.35f; r_->add(dr); } }
-  return true; }
-void Level::upload(){ for(auto& [key,m]:parts_){ m.computeBounds(); gpu_.push_back(r_->uploadMesh(m)); Drawable d; d.mesh=gpu_.back(); d.entity=root_; const std::string look=key.substr(0,key.find('|')); d.material=mats_[look]; d.castShadows=look!="grass"&&look!="yard"&&look!="paint"; r_->add(d); } parts_.clear(); }
+void Level::upload(){ for(auto& [key,m]:parts_){ m.computeBounds(); gpu_.push_back(r_->uploadMesh(m)); Drawable d; d.mesh=gpu_.back(); d.entity=root_; const std::string look=key.substr(0,key.find('|')); d.material=mats_[look]; d.castShadows=look!="yard"&&look!="paint"; r_->add(d); } parts_.clear(); }
 void Level::syncProps(){ for(const Prop& p:props_){ if(w_->isSleeping(p.body)) continue; Vec3 q; Quat r; if(!w_->interpolatedPose(p.body,1.f,q,r)) continue; Node& n=s_->get(p.e); n.position=q; n.rotation=r; } }
 bool Level::buildTraining(Renderer& r,Scene& s,AssetManager& a,phys::PhysicsWorld& w,const std::string& assets,std::string& err){
   r_=&r; s_=&s; a_=&a; w_=&w; dir_=assets; root_=s.create("training");
-  look("grass",{"textures/terrain/proc_grass_1k.jpg",5,{.80f,.86f,.72f},.95f}); look("yard",{"hormigon",7,{.50f,.49f,.465f},.92f}); look("path",{"vereda",2.6f,{1.05f,1.02f,.96f},.88f}); look("paint",{"chapa",6,{.95f,.95f,.92f},.7f}); look("concrete",{"hormigon",4,{.80f,.79f,.76f},.86f}); look("plaster",{"revoque",3,{.92f,.86f,.76f},.9f}); look("wood",{"madera",1.2f,{1.5f,1.4f,1.3f},.8f}); look("crate",{"madera",1.2f,{1.55f,1.35f,1.1f},.8f}); look("steel",{"acero",1.5f,{.42f,.44f,.47f},.5f,.6f}); look("orange",{"chapa",2,{.92f,.34f,.05f},.55f}); look("teal",{"chapa",2,{.05f,.42f,.46f},.55f}); look("violet",{"chapa",2,{.30f,.12f,.55f},.55f});
+  look("yard",{"hormigon",7,{.50f,.49f,.465f},.92f}); look("path",{"vereda",2.6f,{1.05f,1.02f,.96f},.88f}); look("paint",{"chapa",6,{.95f,.95f,.92f},.7f}); look("concrete",{"hormigon",4,{.80f,.79f,.76f},.86f}); look("plaster",{"revoque",3,{.92f,.86f,.76f},.9f}); look("wood",{"madera",1.2f,{1.5f,1.4f,1.3f},.8f}); look("crate",{"madera",1.2f,{1.55f,1.35f,1.1f},.8f}); look("steel",{"acero",1.5f,{.42f,.44f,.47f},.5f,.6f}); look("orange",{"chapa",2,{.92f,.34f,.05f},.55f}); look("teal",{"chapa",2,{.05f,.42f,.46f},.55f}); look("violet",{"chapa",2,{.30f,.12f,.55f},.55f});
   // ---- ground
-  box("grass",{-95,-1,-110},{95,-.02f,95},true,0); for(int i=0;i<4;i++) for(int j=0;j<5;j++) box("yard",{-24.f+12.f*(float)i,-.5f,-42.f+15.f*(float)j},{-12.f+12.f*(float)i,0,-27.f+15.f*(float)j},false,0); { phys::BodyDesc b; b.type=phys::BodyType::Static; b.shape.type=phys::ShapeType::Box; b.shape.halfExtents={24,.25f,37.5f}; b.position={0,-.25f,-4.5f}; b.layer=kSolid; w.create(b); solids_++; }
+  for(int i=0;i<4;i++) for(int j=0;j<5;j++) box("yard",{-24.f+12.f*(float)i,-.5f,-42.f+15.f*(float)j},{-12.f+12.f*(float)i,0,-27.f+15.f*(float)j},false,0); { phys::BodyDesc b; b.type=phys::BodyType::Static; b.shape.type=phys::ShapeType::Box; b.shape.halfExtents={24,.25f,37.5f}; b.position={0,-.25f,-4.5f}; b.layer=kSolid; w.create(b); solids_++; }
   box("path",{-2.2f,-.1f,-24},{2.2f,.012f,33},false,.0f); for(int i=0;i<12;i++) box("paint",{-.07f,0,29.f-4.4f*(float)i},{.07f,.016f,31.f-4.4f*(float)i},false,0); for(float x:{-2.3f,2.2f}) box("paint",{x,0,-24},{x+.1f,.017f,33},false,0);
   // ---- wall round the yard, a gap at the back for the view
-  for(int k=0;k<2;k++){ const float x=k?24.f:-24.3f; for(int i=0;i<15;i++){ const float z=-42.f+5.f*(float)i; box("concrete",{x,0,z},{x+.3f,2.4f,z+5}); box(i%5==2?"orange":"steel",{x-.04f,2.4f,z+.02f},{x+.34f,2.5f,z+4.98f},false); } } for(int k=0;k<2;k++) for(int i=0;i<9;i++){ const float x=-24.f+5.334f*(float)i, z=k?33.f:-42.3f; box("concrete",{x,0,z},{x+5.334f,2.4f,z+.3f}); box("steel",{x+.02f,2.4f,z-.04f},{x+5.31f,2.5f,z+.34f},false); }
+  for(int k=0;k<2;k++){ const float x=k?24.f:-24.3f; for(int i=0;i<15;i++){ const float z=-42.f+5.f*(float)i; box("concrete",{x,0,z},{x+.3f,2.4f,z+5}); box(i%5==2?"orange":"steel",{x-.04f,2.4f,z+.02f},{x+.34f,2.5f,z+4.98f},false); } } for(int k=0;k<2;k++) for(int i=0;i<9;i++){ const float x=-24.f+5.334f*(float)i, z=k?33.f:-42.3f; if(i==4) continue; box("concrete",{x,0,z},{x+5.334f,2.4f,z+.3f}); box("steel",{x+.02f,2.4f,z-.04f},{x+5.31f,2.5f,z+.34f},false); }
   // ---- 3: ramp to a platform, with a second, steeper way up and one nobody can climb
   box("concrete",{-18,0,-14},{-10,1.2f,-7}); slab("concrete",{-14,.6f-.12f,-4.62f},{3.2f,.24f,4.95f},0,.2447f); slab("steel",{-8.35f,.48f,-10.5f},{1.8f,.24f,3.6f},kPi*.5f,.3398f); slab("orange",{-19.05f,1.0f,-10.5f},{3.f,.2f,3.2f},-kPi*.5f,1.0f); for(float x:{-17.9f,-10.1f}){ box("steel",{x-.04f,1.2f,-13.9f},{x+.04f,2.15f,-13.82f}); } box("steel",{-17.9f,2.1f,-13.9f},{-10.1f,2.17f,-13.82f}); box("steel",{-17.9f,1.6f,-13.88f},{-10.1f,1.65f,-13.84f});
   // ---- 4: crates to jump over
@@ -77,5 +59,5 @@ bool Level::buildTraining(Renderer& r,Scene& s,AssetManager& a,phys::PhysicsWorl
   // ---- shooting range: tables with the arms, a line, distances
   for(const auto& t:{std::array<float,4>{-20.9f,-8.2f,30.2f,30.95f},std::array<float,4>{-20.9f,-7.2f,27.7f,28.4f}}){ box("wood",{t[0],.76f,t[2]},{t[1],.82f,t[3]},true,.008f); for(float x=t[0]+.15f;x<t[1];x+=(t[1]-t[0]-.36f)/4.f) for(float z:{t[2]+.06f,t[3]-.12f}) box("steel",{x,0,z},{x+.06f,.76f,z+.06f},false,.004f); { phys::BodyDesc b; b.type=phys::BodyType::Static; b.layer=kSolid; b.shape.type=phys::ShapeType::Box; b.shape.halfExtents={(t[1]-t[0])*.5f,.38f,(t[3]-t[2])*.5f}; b.position={(t[0]+t[1])*.5f,.38f,(t[2]+t[3])*.5f}; if(w.create(b).valid()) solids_++; } }
   box("orange",{-14.f,0,24.4f},{-2.6f,.018f,24.55f},false,0); for(float z:{14.4f,4.4f}) for(int i=0;i<8;i++) box("paint",{-13.8f+1.5f*(float)i,0,z},{-13.1f+1.5f*(float)i,.016f,z+.08f},false,0); box("concrete",{-10.9f,0,17.6f},{-9.3f,1.05f,17.95f}); box("concrete",{-5.6f,0,22.6f},{-3.9f,1.05f,22.95f});
-  upload(); return trees(err); }
+  upload(); (void)err; return true; }
 }

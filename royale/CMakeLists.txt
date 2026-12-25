@@ -1,5 +1,5 @@
 # Battle royale of Aether Interactive. C++20; the engine underneath is built by the root CMakeLists.txt (C++17 sources that also build as C++20).
-add_library(royale_game STATIC src/rules.cpp src/level.cpp src/player.cpp src/figure.cpp src/camera.cpp src/arms.cpp src/combat.cpp src/sound.cpp src/ui.cpp src/game.cpp)
+add_library(royale_game STATIC src/rules.cpp src/level.cpp src/kit.cpp src/houses.cpp src/land.cpp src/island.cpp src/player.cpp src/figure.cpp src/camera.cpp src/arms.cpp src/combat.cpp src/sound.cpp src/ui.cpp src/game.cpp)
 target_compile_features(royale_game PUBLIC cxx_std_20)
 target_include_directories(royale_game PUBLIC src)
 target_link_libraries(royale_game PUBLIC nexus_core nexus_rhi_vulkan)

@@ -35,6 +35,7 @@ struct Drawable { GpuMesh mesh; Entity entity; MaterialHandle material; bool cas
                   uint32_t skin=kNoSkin;    // Stage 7: skin slot (createSkin): GPU palette skinning or, for CPU-skinned slots, bounds only
                   uint32_t dyn=kNoSkin, shadowProxy=kNoSkin;   // shadowProxy: Renderer::createShadowProxy id, the mesh the shadow passes draw instead of this one
                   float wind=0.f;
+                  float from=0.f, upTo=0.f; float middle[2]={1e30f,0.f};   // drawn only while the camera is between these distances of the entity, or of `middle` (x, z) when it is given (metres on the ground; upTo 0: no limit): models that give way to a lighter one with other materials
                   bool occluder=false; float occluderInset=.85f;
                   // Stage 10.2 LOD: lodGroup = Renderer::createLodGroup id (levels[0] is the mesh the drawable was created with); lodOverride = createLodOverride id.
                   // The remaining fields are runtime state owned by the renderer.
@@ -75,7 +76,7 @@ public:
   TextureId createCheckerTexture(uint32_t size=256,uint32_t cell=32);   // sRGB base-colour checker (+1 ref)
   TextureManager& textures(){ return textures_; }
   MaterialLibrary& materials(){ return materials_; }
-  void add(const Drawable& d){ drawables_.push_back(d); }
+  void add(const Drawable& d){ drawables_.push_back(d); distances_|=d.from>0||d.upTo>0; }
   // Stage 10.2 LOD groups: levels[0] = full detail, then coarser levels (max 4). All levels are given the bounds of level 0 so culling does not depend on the level.
   // The renderer does not own the meshes (the creator releases them after releaseLodGroup / after the drawables are gone).
   uint32_t createLodGroup(const std::vector<GpuMesh>& levels);
@@ -189,7 +190,7 @@ private:
   rhi::IRenderDevice& dev_; TextureManager textures_; MaterialLibrary materials_; RenderTargetPool targets_; PostProcessStack post_;
   std::unordered_map<uint64_t,rhi::PipelineHandle> meshPipelines_; std::unordered_map<std::string,rhi::PipelineHandle> fsPipelines_;
   uint32_t pipelinesCreated_=0;
-  std::vector<Drawable> drawables_; std::vector<uint8_t> visible_; std::vector<AABB> worldBounds_;
+  std::vector<Drawable> drawables_; bool distances_=false; std::vector<uint8_t> visible_; std::vector<AABB> worldBounds_;
   struct BoundsCache { AABB local{}; uint32_t ver=0, gen=0xFFFFFFFFu, node=0xFFFFFFFFu; };   // Stage 10.2: world bounds are recomputed only when the node's world matrix (ver) or the mesh bounds changed
   struct LodGroupRec { std::vector<GpuMesh> levels; bool used=false; };
   std::vector<LodGroupRec> lodGroups_; std::vector<uint32_t> freeLodGroups_; std::vector<std::pair<LodOverride,bool>> lodOverrides_; std::vector<uint32_t> freeLodOverrides_; size_t lodGhosts_=0; bool suppressFade_=false;

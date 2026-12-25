@@ -21,17 +21,23 @@ C++20 moves bodies and draws; C# 14 decides. The bridge is two plain structs per
 | Input | `src/input.h` |
 | Player, Physics | `src/player.*` over `engine/physics` |
 | Animation | `src/figure.*`, clips in `assets/animations/NX_{Callejera,Royale,Pack1}` |
-| World, Map | `src/level.*` |
+| World, Map | `src/plan.h` (the island on paper), `land.*` (ground, roads, water), `kit.*` + `houses.*` (buildings from parts, with their light), `island.*` (where everything stands, trees), `level.*` (training yard) |
 | UI | `src/ui.*`, `tools/assets.py` (letters, icons) |
 | Renderer | `engine/render` |
 | Gameplay, SaveSystem | `rules/` (C#) |
 | Platform | `android/`; `tools/preview.cpp` is the host without a screen |
-| Weapon, Inventory (rules) | `rules/Items.cs` (tables), `Fighter.cs` (hands, bag, plates, reload), `Range.cs` (tables and targets) |
+| Weapon, Inventory (rules) | `rules/Items.cs` (tables), `Fighter.cs` (hands, bag, plates, reload), `Range.cs` (tables, targets, things on the ground), `Loot.cs` (what lies where, all the odds) |
 | Weapon (seen and heard) | `src/arms.*` (arms by inverse kinematics, no clip per weapon), `src/combat.*` (rays, holes, sparks, grenades), `src/sound.*` (mixer). Models and sounds are made by `tools/arms.py` |
 | AI (5), Vehicles (6) | not started: no empty files stand in for them |
 
 ## Phases
-1 done: character, stances, camera, collisions, training ground, touch controls. 2 done: eight weapons, aim, damage, vest and helmet, inventory, healing, grenade, sounds, shooting range. 3 map. 4 plane, parachute, zone, win / lose. 5 bots, in steps 5, 10, 20, 35, 49, measuring each. 6 vehicles, shields, clothes, weather, sound. 7 menus. 8 optimisation. 9 closed beta.
+1 done: character, stances, camera, collisions, training ground, touch controls. 2 done: eight weapons, aim, damage, vest and helmet, inventory, healing, grenade, sounds, shooting range. 3 done: island of 1 x 1 km, seven regions, 31 kinds of building that can be entered, loot, minimap and map. Missing regions of the brief (Skyport, Red Canyon, Nexus Labs, Paradise Island, special places), doors that open and close, lifts and glass that breaks: when the island grows. 4 plane, parachute, zone, win / lose. 5 bots, in steps 5, 10, 20, 35, 49, measuring each. 6 vehicles, shields, clothes, weather, sound. 7 menus. 8 optimisation. 9 closed beta.
+
+## Picture
+- `scene_lite.frag` in variants: ground (one colour picture of the map + four grains + roads as distances), baked (buildings), leaves, person.
+- Light of the buildings is worked out beforehand: `echo "bake royale/assets/models/luz.bin" | royale_preview ...` after every change in `kit.cpp` or `houses.cpp` (2 minutes). Without it they are drawn flat and a warning says so.
+- 4 samples a pixel inside the lighting pass, glow on lights, ETC2 textures of 1024 made by `tools/assets.py` (needs `pip install etcpak`). `Game` goes down from C3 to C0 by itself when the phone stays under 27 fps with the picture at its smallest.
+- Left out on purpose: motion blur, depth of field, screen space AO, TAA (cost, and they hide enemies).
 
 ## Risks
 - **50 animated people on a small GPU.** The present model has 126 joints and about 35 000 triangles: fine for one, not for fifty. Bots need a light body with levels of detail (the 28-joint people of the city are the base).
@@ -40,4 +46,4 @@ C++20 moves bodies and draws; C# 14 decides. The bridge is two plain structs per
 - Nothing here has been measured on a real phone yet.
 
 ## Tests
-`tests/rules_test.cpp` (C# through the bridge), `tests/course.txt` and `tests/combat.txt` (played with the real controls: `tools/preview.cpp`), `tests/emulator.sh` (the APK on Android), `physics_regression_tests` (stairs, body height).
+`tests/rules_test.cpp` (C# through the bridge), `tests/course.txt`, `tests/combat.txt` and `tests/island.txt` (every place for loot is reached on foot) (played with the real controls: `tools/preview.cpp`), `tests/emulator.sh` (the APK on Android), `physics_regression_tests` (stairs, body height).

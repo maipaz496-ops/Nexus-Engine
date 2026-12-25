@@ -31,15 +31,15 @@ public sealed class Game
         {
             body.Move(i);
             if (i.Landed > 0 && body.Land(i.Landed) is > 0 and var d) Say(body.Alive ? $"Caída: -{d:0}" : "Caíste de muy alto");
-            if (body.Alive && course.Move(i)) Reached();
+            if (body.Alive && InYard(i) && course.Move(i)) Reached();
             if (body.Alive) Fight(i, ref o);
         }
         else if ((deadFor += i.Dt) > 2.5f) Respawn(ref o);
 
         var m = Moves.Of(i.Stance); var sprint = body.CanSprint(i.Stance);
-        o.CanSprint = sprint ? 1 : 0; o.MaxSpeed = !body.Alive ? 0 : (sprint && i.WantsSprint != 0 && i.Aim == 0 && i.Fire == 0 && me.Busy != Busy.Heal ? m.Sprint : m.Run) * me.Hand.W.Pace * (me.Busy == Busy.Heal ? .35f : i.Aim != 0 ? .55f : 1); o.JumpSpeed = body.Alive ? m.Jump : 0;
+        o.CanSprint = sprint ? 1 : 0; o.MaxSpeed = !body.Alive ? 0 : (sprint && i.WantsSprint != 0 && i.Aim == 0 && i.Fire == 0 && me.Busy != Busy.Heal ? m.Sprint : m.Run) * me.Hand.W.Pace * (me.Busy == Busy.Heal ? .35f : i.Aim != 0 ? .55f : 1) * (1 - .5f * Math.Clamp(i.Wet / .9f, 0, 1)); o.JumpSpeed = body.Alive ? m.Jump : 0;
         o.Health = body.Health; o.Stamina = body.Stamina; o.Alive = body.Alive ? 1 : 0; o.Checkpoint = course.Next;
-        if (!course.Done) { var k = Training.Marks[course.Next]; (o.MarkX, o.MarkY, o.MarkZ, o.HasMark) = (k.X, k.Y, k.Z, 1); }
+        if (!course.Done && InYard(i)) { var k = Training.Marks[course.Next]; (o.MarkX, o.MarkY, o.MarkZ, o.HasMark) = (k.X, k.Y, k.Z, 1); }
         o.Weapon = me.Hand.W.Item; o.Mag = me.Hand.Mag; o.Reserve = me.Hand.W.Melee ? 0 : me.Count(me.Hand.W.Ammo); o.Slot = me.Slot; o.Busy = (int)me.Busy; o.BusyT = me.BusyT; o.Heard = (int)me.Heard; o.VestLevel = me.VestLevel; o.HelmetLevel = me.HelmetLevel; o.PackLevel = me.PackLevel;
         o.Grenades = me.Count(Items.Grenade); o.Heals = me.Count(Items.Bandage) + me.Count(Items.Kit); o.ThingsRevision = Range.Revision; o.Fov = me.Hand.W.Fov; o.Reach = me.Hand.W.Reach; o.Spread = me.Spread(i.Aim != 0, i.Speed, i.Grounded != 0, i.Stance) * MathF.PI / 180;
         o.Vest = me.VestLevel == 0 ? 0 : me.Vest / Items.Plate(me.VestLevel); o.Helmet = me.HelmetLevel == 0 ? 0 : me.Helmet / Items.Plate(me.HelmetLevel);
@@ -119,8 +119,11 @@ public sealed class Game
         return lines.ToString();
     }
 
+    static bool InYard(in In i) => MathF.Abs(i.X) < 25 && i.Z is > -43 and < 34;
+
     string Goal(in In i)
     {
+        if (!InYard(i)) return "";
         if (i.X < -2.4f && i.Z > -3) return Range.Fired == 0 ? "goal|Polígono: agarrá un arma de las mesas" : $"goal|Polígono   derribados {Range.Felled}   puntería {100f * Range.Landed / Range.Fired:0} %";
         return course.Done ? "goal|Entrenamiento terminado" : $"goal|{course.Next + 1}/{Training.Marks.Length}  {Training.Marks[course.Next].Teaches}";
     }

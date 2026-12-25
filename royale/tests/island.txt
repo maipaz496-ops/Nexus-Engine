@@ -1,0 +1,47 @@
+# every place for loot of every kind of building is reached on foot
+reach
+# the stairs of a house in Sunset Town, with the joystick
+tp -106.9 -99 239.96
+view 90 0
+run 5
+expect below 2.2
+hold 0 0.55
+run 85
+free
+run 5
+expect above 4.4
+shot stairs
+# out by the gate of the training yard and along the road
+tp 0 -99 30
+view 180 0
+hold 0 1
+run 120
+free
+run 3
+expect says slot
+shot road
+# the shore: slow, never deep
+tp -300 -99 -484
+view 0 0
+hold 0 1
+run 90
+free
+expect above -5.4
+expect below -4
+expect alive 1
+shot water
+# the map
+press map
+run 2
+shot map
+press map
+run 2
+# up the mountain by its path, on the snow
+tp 206 -99 -415
+view -80 0
+hold 0 1
+run 60
+free
+expect above 20
+shot path
+say

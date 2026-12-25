@@ -87,15 +87,19 @@ size_t decodeETC2(const uint8_t* data,size_t size,uint32_t w,uint32_t h,bool alp
     const uint8_t* blk=data+((size_t)by*bw+bx)*bs; int a[16]; for(int i=0;i<16;i++) a[i]=255;
     if(alpha){ const int base=blk[0], mult=blk[1]>>4, tbl=blk[1]&15; const uint64_t idx=load64(blk)&0xFFFFFFFFFFFFull;
       for(int i=0;i<16;i++){ const int k=(int)((idx>>(45-3*i))&7); a[i]=clamp255(base+kEac[tbl][k]*(mult?mult:1)); } blk+=8; }
-    const uint64_t v=load64(blk); const int diff=(int)((v>>33)&1), flip=(int)((v>>32)&1); int cw[2]={(int)((v>>37)&7),(int)((v>>34)&7)}; Px base[2]; bool ok=true;
+    const uint64_t v=load64(blk); const int diff=(int)((v>>33)&1), flip=(int)((v>>32)&1); int cw[2]={(int)((v>>37)&7),(int)((v>>34)&7)}; Px base[2]; bool ok=true; int mode=-1;
     if(!diff){ base[0]={ex4((int)((v>>60)&15)),ex4((int)((v>>52)&15)),ex4((int)((v>>44)&15))}; base[1]={ex4((int)((v>>56)&15)),ex4((int)((v>>48)&15)),ex4((int)((v>>40)&15))}; }
-    else { int c[3],d[3]; for(int k=0;k<3;k++){ c[k]=(int)((v>>(59-8*k))&31); d[k]=(int)((v>>(56-8*k))&7); if(d[k]>=4) d[k]-=8; if(c[k]+d[k]<0||c[k]+d[k]>31) ok=false; }
+    else { int c[3],d[3]; for(int k=0;k<3;k++){ c[k]=(int)((v>>(59-8*k))&31); d[k]=(int)((v>>(56-8*k))&7); if(d[k]>=4) d[k]-=8; if((c[k]+d[k]<0||c[k]+d[k]>31)&&mode<0){ ok=false; mode=k; } }      // out of range on purpose: T (red), H (green) or planar (blue) block
       if(ok){ base[0]={ex5(c[0]),ex5(c[1]),ex5(c[2])}; base[1]={ex5(c[0]+d[0]),ex5(c[1]+d[1]),ex5(c[2]+d[2])}; } }
+    if(!ok){ const auto b=[&](int at,int n){ return (int)((v>>at)&((1u<<n)-1)); }; static const int kD[8]={3,6,11,16,23,32,41,64}; int P[4][3], O[3], H[3], V[3];
+      if(mode==2){ const int o6=b(57,6), o7=b(56,1)<<6|b(49,6), ob=b(48,1)<<5|b(43,2)<<3|b(39,3), hr=b(34,5)<<1|b(32,1), hg=b(25,7), hb=b(19,6), vr=b(13,6), vg=b(6,7), vb=b(0,6); const auto x6=[](int c){ return c<<2|c>>4; }; const auto x7=[](int c){ return c<<1|c>>6; }; O[0]=x6(o6); O[1]=x7(o7); O[2]=x6(ob); H[0]=x6(hr); H[1]=x7(hg); H[2]=x6(hb); V[0]=x6(vr); V[1]=x7(vg); V[2]=x6(vb); }
+      else { int c1[3], c2[3], d; if(mode==0){ c1[0]=b(59,2)<<2|b(56,2); c1[1]=b(52,4); c1[2]=b(48,4); c2[0]=b(44,4); c2[1]=b(40,4); c2[2]=b(36,4); d=kD[b(34,2)<<1|b(32,1)]; } else { c1[0]=b(59,4); c1[1]=b(56,3)<<1|b(52,1); c1[2]=b(51,1)<<3|b(47,3); c2[0]=b(43,4); c2[1]=b(39,4); c2[2]=b(35,4); d=kD[b(34,1)<<2|b(32,1)<<1|((c1[0]<<8|c1[1]<<4|c1[2])>=(c2[0]<<8|c2[1]<<4|c2[2])?1:0)]; }
+        for(int k=0;k<3;k++){ const int p1=ex4(c1[k]), p2=ex4(c2[k]); if(mode==0){ P[0][k]=p1; P[1][k]=clamp255(p2+d); P[2][k]=p2; P[3][k]=clamp255(p2-d); } else { P[0][k]=clamp255(p1+d); P[1][k]=clamp255(p1-d); P[2][k]=clamp255(p2+d); P[3][k]=clamp255(p2-d); } } }
+      for(int y=0;y<4;y++) for(int x=0;x<4;x++){ const uint32_t px=bx*4+x, py=by*4+y; if(px>=w||py>=h) continue; uint8_t* o=&rgba[((size_t)py*w+px)*4]; const int i=x*4+y, q=(int)(((v>>(16+i))&1)<<1|((v>>i)&1)); for(int k=0;k<3;k++) o[k]=(uint8_t)(mode==2?clamp255((x*(H[k]-O[k])+y*(V[k]-O[k])+4*O[k]+2)>>2):P[q][k]); o[3]=(uint8_t)a[i]; }
+      continue; }
     for(int y=0;y<4;y++) for(int x=0;x<4;x++){ const uint32_t px=bx*4+x, py=by*4+y; if(px>=w||py>=h) continue; uint8_t* o=&rgba[((size_t)py*w+px)*4];
-      if(!ok){ o[0]=255; o[1]=0; o[2]=255; o[3]=255; continue; }
       const int k=x*4+y, sbk=flip?(y>=2?1:0):(x>=2?1:0); const int s=(int)(((v>>(16+k))&1)<<1|((v>>k)&1)); const int m=(s&2?-1:1)*kMod[cw[sbk]][s&1];
       o[0]=(uint8_t)clamp255(base[sbk].r+m); o[1]=(uint8_t)clamp255(base[sbk].g+m); o[2]=(uint8_t)clamp255(base[sbk].b+m); o[3]=(uint8_t)a[k]; }
-    if(!ok) bad++;
   }
   return bad;
 }

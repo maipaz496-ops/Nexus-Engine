@@ -22,5 +22,5 @@ void Player::step(float dt,const Input& in,float yaw,const RulesOut& can,bool fa
   // ---- the step itself
   before_=cc_->position(); const float vy=cc_->state().velocity.y; const bool was=cc_->grounded(); cc_->move(run_,dt); const Vec3 m=cc_->state().moved; moved_={m.x/dt,0,m.z/dt}; speed_=std::hypot(moved_.x,moved_.z);
   if(!cc_->grounded()) fall_=std::max(fall_,-cc_->state().velocity.y); else { if(!was) landed_=std::max({landed_,fall_,-vy}); fall_=0; }
-  if(cc_->position().y<-30.f){ landed_=99.f; cc_->teleport({cc_->position().x,.5f,cc_->position().z}); } }                                     // out of the world
+  if(cc_->position().y<-30.f){ landed_=99.f; cc_->teleport({0,.5f,26}); } }                                     // out of the world
 }

@@ -33,7 +33,7 @@ SHADERS = {
   "vs_particle": ("particle.vert", []), "fs_particle": ("particle.frag", []),
   "cs_particles": ("particles.comp", []),
   # RenderSettings::lite (small mobile GPUs); these exist only for Vulkan so far
-  "fs_lite": ("scene_lite.frag", []), "fs_lite_city": ("scene_lite.frag", ["NX_CITY"]), "fs_lite_masked": ("scene_lite.frag", ["NX_MASKED"]), "fs_lite_blend": ("scene_lite.frag", ["NX_TRANSLUCENT"]),
+  "fs_lite": ("scene_lite.frag", []), "fs_lite_city": ("scene_lite.frag", ["NX_CITY"]), "fs_lite_ground": ("scene_lite.frag", ["NX_GROUND"]), "fs_lite_baked": ("scene_lite.frag", ["NX_BAKED"]), "fs_lite_masked": ("scene_lite.frag", ["NX_MASKED"]), "fs_lite_blend": ("scene_lite.frag", ["NX_TRANSLUCENT"]),
   "fs_lite_char": ("scene_lite.frag", ["NX_CHAR"]), "fs_lite_skin": ("scene_lite.frag", ["NX_CHAR", "NX_SKIN"]),
   "fs_lite_hair": ("scene_lite.frag", ["NX_CHAR", "NX_HAIR"]), "fs_lite_hair_masked": ("scene_lite.frag", ["NX_CHAR", "NX_HAIR", "NX_MASKED"]),
   "fs_sky_lite": ("sky.frag", ["NX_LITE"]), "fs_tonemap_lite": ("post_lite.frag", ["NX_TONE"]), "fs_fxaa_lite": ("post_lite.frag", []),

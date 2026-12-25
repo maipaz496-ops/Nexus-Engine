@@ -7,6 +7,8 @@ precision highp float; precision highp int;
 //   Characters (-DNX_CHAR, picked by MaterialSwitch, the city never pays for it): fs_lite_char (clothes) | fs_lite_skin (+NX_SKIN) | fs_lite_hair (+NX_HAIR) | fs_lite_hair_masked (+NX_HAIR NX_MASKED).
 //   They add a camera-side fill and a rim (f.aoParams.w, follows the time of day) and drop windows, rooms and unlit.
 //   fs_lite_city (-DNX_CITY): walls, glass and streets of the neon city (nx_city.glsl)
+//   fs_lite_baked (-DNX_BAKED): buildings with their light worked out beforehand in UV set 1
+//   fs_lite_ground (-DNX_GROUND): the land of a big map
 //   fs_lite (opaque) | fs_lite_masked (-DNX_MASKED, also LOD cross-fades) | fs_lite_blend (-DNX_TRANSLUCENT, water included)
 #if defined(NX_MASKED) && !defined(NX_HAIR)
 #define NX_LEAVES
@@ -64,17 +66,35 @@ void main() {
 #endif
   vec4 xf = materials[mi].uvTransform; vec2 uv0 = vUV * xf.xy + xf.zw, uv1 = vUV1 * xf.xy + xf.zw;
   #define UV(slot) (((uvSets >> (slot)) & 1u) != 0u ? uv1 : uv0)
+#ifdef NX_GROUND   // base = colour of the whole map (alpha: grain 0 grass, 1/3 earth, 2/3 rock, 1 concrete), metal slot = roads (r metres to the edge, g metres across, b kind, a lines), emissive slot = the four grains
+  mediump vec4 base = TEX(tBase, uv1); vec4 road = TEX(tMetal, uv1); vec2 gq = vWorldPos.xz;
+  { mediump vec4 g1 = TEX(tEmissive, gq * 0.21), g2 = TEX(tEmissive, gq * 0.031 + 0.37); float steep = smoothstep(0.86, 0.66, vNormal.y); { bool e = abs(vNormal.x) > abs(vNormal.z); vec3 gx = dFdx(vWorldPos) * 0.16, gy = dFdy(vWorldPos) * 0.16; if (steep > 0.0) g1 = mix(g1, textureGrad(sampler2D(tEmissive, smp), (e ? vWorldPos.zy : vWorldPos.xy) * 0.16, e ? gx.zy : gx.xy, e ? gy.zy : gy.xy), steep); }      // walls of rock get their grain from the side
+    mediump vec4 w = max(vec4(0.0), 1.0 - abs(base.a * 3.0 - vec4(0.0, 1.0, 2.0, 3.0))); float away = smoothstep(25.0, 110.0, length(f.cameraPos.xyz - vWorldPos));
+    base.rgb *= mix(2.0 * dot(g1, w), 1.0, 0.75 * away) * mix(1.0, 2.0 * dot(g2, w), 0.55);
+    if (road.r < 0.9) { float e = (road.r - 0.5) * 16.0, x = (road.g - 0.5) * 16.0, aa = max(fwidth(e), 0.05), h = g1.g - 0.5;
+      if (road.b < 0.25) { float k = smoothstep(0.7, -0.5, e + h * 2.2); base.rgb = mix(base.rgb, vec3(0.21, 0.145, 0.088) * (0.55 + 0.9 * g1.g) * (1.0 - 0.22 * smoothstep(0.35, 0.0, abs(abs(x) - 0.75))), k); }
+      else { mediump vec3 stone = vec3(0.36, 0.35, 0.325) * (0.5 + g1.a); if (road.b > 0.75) { base.rgb = mix(base.rgb, stone * (e < 0.16 ? 1.25 : 1.0), smoothstep(aa, -aa, e - 2.3)); vec2 t = abs(fract(gq * 0.8333) - 0.5); if (e > 0.18) base.rgb *= 1.0 - 0.30 * smoothstep(0.482, 0.496, max(t.x, t.y)) * (1.0 - away); }
+        else base.rgb = mix(base.rgb, vec3(0.20, 0.165, 0.12) * (0.4 + 1.2 * g1.g), 0.75 * smoothstep(0.9, 0.0, e + h));
+        mediump vec3 tar = vec3(0.062, 0.063, 0.068) * (0.35 + 1.3 * g1.a) * (0.75 + 0.5 * g2.a); float s = 0.055 + 0.5 * aa, line = road.b > 0.75 ? 0.0 : smoothstep(s + aa * 0.5, s - aa * 0.5, abs(e + 0.32)), dash = smoothstep(s + aa * 0.5, s - aa * 0.5, abs(x)) * step(fract(dot(vWorldPos.xz, vec2(0.16))), 0.5);
+        tar = mix(tar, vec3(0.55, 0.53, 0.47), max(line, dash) * road.a * min(1.0, 0.11 / s) * 0.85); base.rgb = mix(base.rgb, tar, smoothstep(aa, -aa, e)); } } }
+  base.a = 1.0;
+#else
   mediump vec4 base = TEX(tBase, UV(kSlotBase)) * materials[mi].baseColor;
+#endif
 #ifdef NX_MASKED
   base.a *= 1.0 + 0.30 * max(0.0, textureQueryLod(sampler2D(tBase, smp), uv0).x);   // the averaged alpha of the small mips would eat distant leaves
 #ifdef NX_LEAVES
   { vec3 gn = cross(dFdx(vWorldPos), dFdy(vWorldPos)); float e = dot(gn, f.cameraPos.xyz - vWorldPos); base.a *= smoothstep(0.004, 0.06, e * e / max(dot(gn, gn) * dot(f.cameraPos.xyz - vWorldPos, f.cameraPos.xyz - vWorldPos), 1e-20)); }   // cards seen edge-on would show as streaks
 #endif
-  if (base.a < materials[mi].aoClip.y) discard;
+  float cover = saturate((base.a - materials[mi].aoClip.y) / max(fwidth(base.a), 1e-4) + 0.5); if (cover < 0.02) discard;      // with several samples a pixel the edge of a leaf covers part of it
 #endif
   mediump vec4 mr = materials[mi].mrsn; mediump float metallic = mr.x, rough = mr.y;
+#ifdef NX_GROUND
+  metallic = 0.0; rough = 0.95; mediump vec3 emissive = vec3(0.0); vec4 em = vec4(0.0);
+#else
   if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec2 gb = TEX(tMetal, UV(kSlotMetal)).gb; rough *= gb.x; metallic *= gb.y; }
   mediump vec3 emissive = vec3(0.0); vec4 em = materials[mi].emissive; if (em.w * (em.x + em.y + em.z) > 0.0) emissive = TEX(tEmissive, UV(kSlotEmissive)).rgb * em.rgb * em.w;
+#endif
   mediump vec3 N = normalize(vNormal); if (!gl_FrontFacing) N = -N;
 #ifdef NX_CHAR
   mediump vec3 Ng = N;
@@ -195,6 +215,9 @@ void main() {
 #endif
     lit += lights[li].color.rgb * (att * (1.0 / kPI)); }
   mediump vec3 amb = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.5 + 0.5 * N.y) * f.skyZenith.w;
+#ifdef NX_BAKED   // corners and rooms get less of the sky; lamps reach what is near them
+  { mediump float open_ = 0.12 + 0.88 * vUV1.x; amb *= mix(vec3(0.92, 0.90, 0.86) * open_, vec3(open_), open_); lit += vec3(1.0, 0.80, 0.55) * (vUV1.y * 1.35); }
+#endif
 #ifdef NX_HAIR   // the underside of a lock is lit through the thin hair above it
   if (!gl_FrontFacing) amb = mix(amb, f.skyHorizon.rgb * (1.8 * f.skyZenith.w), saturate(-1.4 * N.y - 0.1));
 #endif
@@ -231,5 +254,8 @@ void main() {
   if (dens > 0.0 && fd > 0.0) { float k = max(f.fogParams.x, 1e-4), h0 = f.cameraPos.y - f.fogParams.y, dh = k * (vWorldPos.y - f.cameraPos.y), e0 = exp(-k * h0);
     float fh = abs(dh) > 1e-3 ? e0 * (1.0 - exp(-dh)) / dh : e0; mediump float amount = min(1.0 - exp(-dens * fd * max(fh, 0.0)), f.fogParams.w);
     mediump float s = saturate(-dot(V, f.sunDir.xyz)); s *= s; s *= s; s *= s; col = mix(col, (f.fogColor.rgb + f.sunColor.rgb * s * 0.15) * alpha, amount); }
+#ifdef NX_MASKED
+  alpha = cover;
+#endif
   outColor = vec4(col, alpha);
 }

@@ -96,8 +96,8 @@ struct Samp { VkSampler s=VK_NULL_HANDLE; bool live=false; };
 struct ShaderMod { VkShaderModule sm=VK_NULL_HANDLE; std::vector<Bind> binds; std::string entry; };
 struct Layout { VkDescriptorSetLayout set=VK_NULL_HANDLE; VkPipelineLayout pipe=VK_NULL_HANDLE; std::vector<Bind> binds; };
 // Attachment formats of a pass: what a pipeline must match.
-struct PassFormats { uint32_t nc=0; VkFormat c[kMaxColorAttachments]={VK_FORMAT_UNDEFINED,VK_FORMAT_UNDEFINED,VK_FORMAT_UNDEFINED,VK_FORMAT_UNDEFINED}, depth=VK_FORMAT_UNDEFINED;
-  std::string key()const{ return std::string((const char*)c,sizeof c)+std::string((const char*)&depth,sizeof depth)+(char)('0'+nc); } };
+struct PassFormats { uint32_t nc=0; VkFormat c[kMaxColorAttachments]={VK_FORMAT_UNDEFINED,VK_FORMAT_UNDEFINED,VK_FORMAT_UNDEFINED,VK_FORMAT_UNDEFINED}, depth=VK_FORMAT_UNDEFINED; uint32_t samples=1;
+  std::string key()const{ return (char)('0'+samples)+ std::string((const char*)c,sizeof c)+std::string((const char*)&depth,sizeof depth)+(char)('0'+nc); } };
 // Graphics: one VkPipeline per (pass formats, front face), created on first use (dynamic front face needs Vulkan 1.3).
 struct Pipe { VkPipeline pipeline=VK_NULL_HANDLE; bool compute=false, live=false; VertexLayout layout=VertexLayout::Mesh; uint32_t ls[3]={1,1,1}; uint32_t iface=0; PipelineDesc desc; const ShaderMod* vs=nullptr; const ShaderMod* fs=nullptr; std::unordered_map<std::string,VkPipeline> variants; };
 struct SlotBuf { VkBuffer buffer=VK_NULL_HANDLE; VkDeviceSize offset=0, range=0; };
@@ -142,7 +142,7 @@ public:
   bool isSoftwareDevice()const override{ return props_.deviceType==VK_PHYSICAL_DEVICE_TYPE_CPU; }
   bool headless()const override{ return !desc_.surface; }
   DeviceCaps caps()const override{
-    DeviceCaps c; c.maxAnisotropy=anisotropy_?std::min(kMaxAniso,(uint32_t)props_.limits.maxSamplerAnisotropy):1u; c.framesInFlight=nFrames_; c.sRGBTextures=true;
+    DeviceCaps c; c.maxAnisotropy=anisotropy_?std::min(kMaxAniso,(uint32_t)props_.limits.maxSamplerAnisotropy):1u; c.framesInFlight=nFrames_; c.maxSamples=maxSamples_; c.sRGBTextures=true;
     c.maxColorAttachments=std::min(kMaxColorAttachments,props_.limits.maxColorAttachments); c.baseInstance=true; c.gpuSkinning=true; c.compute=true;
     c.maxTextureSize=props_.limits.maxImageDimension2D; c.etc2=features_.textureCompressionETC2; c.astc=features_.textureCompressionASTC_LDR; return c;
   }
@@ -236,7 +236,7 @@ public:
     VkPipelineInputAssemblyStateCreateInfo ia{VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO}; ia.topology=VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
     VkPipelineViewportStateCreateInfo vp{VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO}; vp.viewportCount=1; vp.scissorCount=1;
     VkPipelineRasterizationStateCreateInfo rs{VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO}; rs.polygonMode=VK_POLYGON_MODE_FILL; rs.cullMode=d.cullBack?VK_CULL_MODE_BACK_BIT:VK_CULL_MODE_NONE; rs.frontFace=clockwise?VK_FRONT_FACE_CLOCKWISE:VK_FRONT_FACE_COUNTER_CLOCKWISE; rs.depthBiasEnable=VK_TRUE; rs.lineWidth=1.f;
-    VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO}; ms.rasterizationSamples=VK_SAMPLE_COUNT_1_BIT;
+    VkPipelineMultisampleStateCreateInfo ms{VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO}; ms.rasterizationSamples=(VkSampleCountFlagBits)pf.samples; ms.alphaToCoverageEnable=pf.samples>1&&d.alphaToCoverage;
     const bool hasDepth=d.depthFormat!=PixelFormat::Invalid&&pf.depth!=VK_FORMAT_UNDEFINED; VkPipelineDepthStencilStateCreateInfo ds{VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO};
     ds.depthTestEnable=hasDepth&&(d.depthTest||d.depthWrite); ds.depthCompareOp=d.depthTest?toVk(d.depthCompare):VK_COMPARE_OP_ALWAYS; ds.depthWriteEnable=hasDepth&&d.depthWrite;   // Metal: no test but write -> compare Always
     VkPipelineColorBlendAttachmentState cb[kMaxColorAttachments]{}; const uint32_t nc=pf.nc;
@@ -307,6 +307,7 @@ public:
     PassFormats pf; pf.nc=nc; VkAttachmentLoadOp lo[5]; VkAttachmentStoreOp so[5]; VkImageView views[5]; VkClearValue clr[5]; uint32_t na=0;
     for(uint32_t i=0;i<nc;i++,na++){ pf.c[i]=rp.toDrawable?drawableFormat_:tex(rp.color[i].texture)->format; lo[na]=ci[i].loadOp; so[na]=ci[i].storeOp; views[na]=ci[i].imageView; clr[na]=ci[i].clearValue; }
     if(hasDepth){ pf.depth=rp.toDrawable?VK_FORMAT_D32_SFLOAT:tex(rp.depth.texture)->format; lo[na]=di.loadOp; so[na]=di.storeOp; views[na]=di.imageView; clr[na]=di.clearValue; na++; }
+    if(rp.samples>1&&!rp.toDrawable&&nc==1&&hasDepth&&rp.color[0].load!=LoadAction::Load&&rp.depth.load!=LoadAction::Load&&rp.depth.store==StoreAction::DontCare){ const uint32_t n=rp.samples>=4&&maxSamples_>=4?4:rp.samples>=2&&maxSamples_>=2?2:1; if(n>1&&many(0,pf.c[0],ext,n)&&many(1,pf.depth,ext,n)){ pf.samples=n; views[2]=views[0]; views[0]=many_[0].view; views[1]=many_[1].view; na=3; } }
     const VkRenderPass pass=renderPass(pf,lo,so,hasDepth?&lo[na-1]:nullptr); if(!pass) return;
     VkFramebufferCreateInfo fbi{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO}; fbi.renderPass=pass; fbi.attachmentCount=na; fbi.pAttachments=views; fbi.width=ext.width; fbi.height=ext.height; fbi.layers=1; VkFramebuffer fb=VK_NULL_HANDLE;
     if(vkCreateFramebuffer(dev_,&fbi,nullptr,&fb)!=VK_SUCCESS){ note("vkCreateFramebuffer failed"); return; } defer([this,fb]{ vkDestroyFramebuffer(dev_,fb,nullptr); });
@@ -425,6 +426,10 @@ private:
     if(vkCreatePipelineLayout(dev_,&pi,nullptr,&l.pipe)!=VK_SUCCESS){ note("pipeline layout failed"); return false; } out=(uint32_t)layouts_.size(); layouts_.push_back(l); layoutIndex_[key]=out; return true; }
   // load/store == nullptr: the pass is only used to create pipelines (those only have to match in formats).
   VkRenderPass renderPass(const PassFormats& f,const VkAttachmentLoadOp* lo,const VkAttachmentStoreOp* so,const void*){
+    if(f.samples>1){ const std::string k="many"+f.key(); if(const auto i=passes_.find(k);i!=passes_.end()) return i->second; VkAttachmentDescription a[3]{}; for(int i=0;i<3;i++){ a[i].format=i==1?f.depth:f.c[0]; a[i].samples=i==2?VK_SAMPLE_COUNT_1_BIT:(VkSampleCountFlagBits)f.samples; a[i].loadOp=i==2?VK_ATTACHMENT_LOAD_OP_DONT_CARE:VK_ATTACHMENT_LOAD_OP_CLEAR; a[i].storeOp=i==2?VK_ATTACHMENT_STORE_OP_STORE:VK_ATTACHMENT_STORE_OP_DONT_CARE; a[i].stencilLoadOp=VK_ATTACHMENT_LOAD_OP_DONT_CARE; a[i].stencilStoreOp=VK_ATTACHMENT_STORE_OP_DONT_CARE; a[i].finalLayout=i==1?VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL:VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL; a[i].initialLayout=i==2?a[i].finalLayout:VK_IMAGE_LAYOUT_UNDEFINED; }
+      const VkAttachmentReference c{0,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL}, d{1,VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL}, r{2,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL}; VkSubpassDescription sp{}; sp.pipelineBindPoint=VK_PIPELINE_BIND_POINT_GRAPHICS; sp.colorAttachmentCount=1; sp.pColorAttachments=&c; sp.pResolveAttachments=&r; sp.pDepthStencilAttachment=&d;
+      VkSubpassDependency q{}; q.srcSubpass=VK_SUBPASS_EXTERNAL; q.srcStageMask=q.dstStageMask=VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT|VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT|VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT; q.srcAccessMask=VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT|VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT; q.dstAccessMask=q.srcAccessMask|VK_ACCESS_COLOR_ATTACHMENT_READ_BIT|VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;      // the same images serve every frame
+      VkRenderPassCreateInfo ri{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO}; ri.attachmentCount=3; ri.pAttachments=a; ri.subpassCount=1; ri.pSubpasses=&sp; ri.dependencyCount=1; ri.pDependencies=&q; VkRenderPass p=VK_NULL_HANDLE; if(vkCreateRenderPass(dev_,&ri,nullptr,&p)!=VK_SUCCESS){ note("vkCreateRenderPass (samples) failed"); return VK_NULL_HANDLE; } passes_[k]=p; return p; }
     const uint32_t na=f.nc+(f.depth!=VK_FORMAT_UNDEFINED?1:0); std::string key=f.key(); for(uint32_t i=0;i<na;i++){ key.push_back((char)('0'+(lo?lo[i]:9))); key.push_back((char)('0'+(so?so[i]:9))); } auto it=passes_.find(key); if(it!=passes_.end()) return it->second;
     VkAttachmentDescription a[5]{}; VkAttachmentReference cr[kMaxColorAttachments], dr{f.nc,VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL};
     for(uint32_t i=0;i<na;i++){ const bool dep=i==f.nc; a[i].format=dep?f.depth:f.c[i]; a[i].samples=VK_SAMPLE_COUNT_1_BIT; a[i].loadOp=lo?lo[i]:VK_ATTACHMENT_LOAD_OP_DONT_CARE; a[i].storeOp=so?so[i]:VK_ATTACHMENT_STORE_OP_DONT_CARE; a[i].stencilLoadOp=VK_ATTACHMENT_LOAD_OP_DONT_CARE; a[i].stencilStoreOp=VK_ATTACHMENT_STORE_OP_DONT_CARE;
@@ -432,6 +437,12 @@ private:
     VkSubpassDescription sp{}; sp.pipelineBindPoint=VK_PIPELINE_BIND_POINT_GRAPHICS; sp.colorAttachmentCount=f.nc; sp.pColorAttachments=cr; sp.pDepthStencilAttachment=na>f.nc?&dr:nullptr;
     VkRenderPassCreateInfo ri{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO}; ri.attachmentCount=na; ri.pAttachments=a; ri.subpassCount=1; ri.pSubpasses=&sp; VkRenderPass p=VK_NULL_HANDLE; if(vkCreateRenderPass(dev_,&ri,nullptr,&p)!=VK_SUCCESS){ note("vkCreateRenderPass failed"); return VK_NULL_HANDLE; }
     passes_[key]=p; return p; }
+  struct Many { VkImage image=VK_NULL_HANDLE; VkImageView view=VK_NULL_HANDLE; MemAlloc mem; VkFormat format=VK_FORMAT_UNDEFINED; VkExtent2D ext{}; uint32_t n=0; }; Many many_[2]; uint32_t maxSamples_=1;
+  void dropMany(Many& m){ if(!m.image) return; const Many o=m; m=Many{}; defer([this,o]{ vkDestroyImageView(dev_,o.view,nullptr); vkDestroyImage(dev_,o.image,nullptr); mem_.free(o.mem); }); }
+  bool many(int k,VkFormat f,VkExtent2D e,uint32_t n){      // attachments with several samples: they live only inside a pass, on tile GPUs without memory of their own
+    Many& m=many_[k]; if(m.image&&m.format==f&&m.ext.width==e.width&&m.ext.height==e.height&&m.n==n) return true; dropMany(m); VkImageCreateInfo ci{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO}; ci.imageType=VK_IMAGE_TYPE_2D; ci.format=f; ci.extent={e.width,e.height,1}; ci.mipLevels=ci.arrayLayers=1; ci.samples=(VkSampleCountFlagBits)n; ci.tiling=VK_IMAGE_TILING_OPTIMAL; ci.usage=VK_IMAGE_USAGE_TRANSIENT_ATTACHMENT_BIT|(k?VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT:VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT); if(vkCreateImage(dev_,&ci,nullptr,&m.image)!=VK_SUCCESS){ m=Many{}; note("image with samples failed"); return false; }
+    VkMemoryRequirements mr; vkGetImageMemoryRequirements(dev_,m.image,&mr); if(!mem_.allocate(mr,VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT,VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT,false,m.mem)&&!mem_.allocate(mr,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,false,m.mem)){ vkDestroyImage(dev_,m.image,nullptr); m=Many{}; note("no memory for samples"); return false; } vkBindImageMemory(dev_,m.image,m.mem.memory,m.mem.offset);
+    VkImageViewCreateInfo vi{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO}; vi.image=m.image; vi.viewType=VK_IMAGE_VIEW_TYPE_2D; vi.format=f; vi.subresourceRange={(VkImageAspectFlags)(k?VK_IMAGE_ASPECT_DEPTH_BIT:VK_IMAGE_ASPECT_COLOR_BIT),0,1,0,1}; if(vkCreateImageView(dev_,&vi,nullptr,&m.view)!=VK_SUCCESS){ vkDestroyImage(dev_,m.image,nullptr); mem_.free(m.mem); m=Many{}; return false; } m.format=f; m.ext=e; m.n=n; return true; }
   void destroyPipe(const Pipe& p){ if(p.pipeline) vkDestroyPipeline(dev_,p.pipeline,nullptr); for(auto& v:p.variants) vkDestroyPipeline(dev_,v.second,nullptr); }
   template<class F> void oneShot(F&& fn){
     std::lock_guard<std::mutex> l(queueMu_); VkCommandBufferAllocateInfo ai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO}; ai.commandPool=oneShotPool_; ai.level=VK_COMMAND_BUFFER_LEVEL_PRIMARY; ai.commandBufferCount=1; VkCommandBuffer c; vkAllocateCommandBuffers(dev_,&ai,&c);
@@ -520,7 +531,7 @@ private:
   }
   bool createDevice(std::string* err){
     VkPhysicalDeviceFeatures sup; vkGetPhysicalDeviceFeatures(phys_,&sup); features_=VkPhysicalDeviceFeatures{}; features_.samplerAnisotropy=sup.samplerAnisotropy; features_.depthBiasClamp=sup.depthBiasClamp; features_.textureCompressionETC2=sup.textureCompressionETC2; features_.textureCompressionASTC_LDR=sup.textureCompressionASTC_LDR;
-    anisotropy_=sup.samplerAnisotropy==VK_TRUE;
+    anisotropy_=sup.samplerAnisotropy==VK_TRUE; { const VkSampleCountFlags n=props_.limits.framebufferColorSampleCounts&props_.limits.framebufferDepthSampleCounts; maxSamples_=n&VK_SAMPLE_COUNT_4_BIT?4:n&VK_SAMPLE_COUNT_2_BIT?2:1; }
     VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,nullptr}; f2.features=features_; const float prio=1.f; VkDeviceQueueCreateInfo qi{VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO}; qi.queueFamilyIndex=family_; qi.queueCount=1; qi.pQueuePriorities=&prio;
     std::vector<const char*> ext; if(desc_.surface) ext.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
     { uint32_t en=0; vkEnumerateDeviceExtensionProperties(phys_,nullptr,&en,nullptr); std::vector<VkExtensionProperties> ep(en); vkEnumerateDeviceExtensionProperties(phys_,nullptr,&en,ep.data()); for(auto& e:ep) if(!std::strcmp(e.extensionName,"VK_KHR_portability_subset")){ ext.push_back("VK_KHR_portability_subset"); break; } }   // MoltenVK (iPhone, Mac)
@@ -585,7 +596,7 @@ private:
       for(Frame& f:frames_){ for(auto& fn:f.graveyard) fn(); f.graveyard.clear(); for(auto p:f.dpools) vkDestroyDescriptorPool(dev_,p,nullptr); for(auto& r:f.ring) freeBuffer(r.buffer,r.mem); if(f.queries) vkDestroyQueryPool(dev_,f.queries,nullptr);
         if(f.acquireSem) vkDestroySemaphore(dev_,f.acquireSem,nullptr); if(f.fence) vkDestroyFence(dev_,f.fence,nullptr); if(f.pool) vkDestroyCommandPool(dev_,f.pool,nullptr); }
       for(auto& b:buffers_.items) if(b.live) freeBuffer(b.buffer,b.mem); for(auto& t:textures_.items) if(t.live) destroyTex(t); for(auto& s:samplers_.items) if(s.live) vkDestroySampler(dev_,s.s,nullptr); for(auto& p:pipes_.items) if(p.live) destroyPipe(p);
-      for(auto& m:modules_) vkDestroyShaderModule(dev_,m.second->sm,nullptr); for(auto& r:passes_) vkDestroyRenderPass(dev_,r.second,nullptr); if(dummySampler_) vkDestroySampler(dev_,dummySampler_,nullptr); freeBuffer(dummyBuf_,dummyMem_);
+      for(auto& m:modules_) vkDestroyShaderModule(dev_,m.second->sm,nullptr); for(auto& r:passes_) vkDestroyRenderPass(dev_,r.second,nullptr); for(Many& m:many_) if(m.image){ vkDestroyImageView(dev_,m.view,nullptr); vkDestroyImage(dev_,m.image,nullptr); mem_.free(m.mem); } if(dummySampler_) vkDestroySampler(dev_,dummySampler_,nullptr); freeBuffer(dummyBuf_,dummyMem_);
       if(oneShotFence_) vkDestroyFence(dev_,oneShotFence_,nullptr); if(oneShotPool_) vkDestroyCommandPool(dev_,oneShotPool_,nullptr); for(auto& l:layouts_){ vkDestroyPipelineLayout(dev_,l.pipe,nullptr); vkDestroyDescriptorSetLayout(dev_,l.set,nullptr); }
       destroyOffscreen(); if(depthView_) vkDestroyImageView(dev_,depthView_,nullptr); if(depthImage_) vkDestroyImage(dev_,depthImage_,nullptr); mem_.free(depthMem_);
       destroySwapchainViews(); if(swapchain_) vkDestroySwapchainKHR(dev_,swapchain_,nullptr); mem_.destroyAll(); vkDestroyDevice(dev_,nullptr); dev_=VK_NULL_HANDLE; }

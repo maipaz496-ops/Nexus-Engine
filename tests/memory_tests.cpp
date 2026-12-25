@@ -68,7 +68,7 @@ static void testCodec(){
     std::vector<uint8_t> px; CHECK(decodeETC2(blk,8,4,4,false,px)==0); bool ok=true; for(int i=0;i<16;i++) ok&=px[i*4]==138&&px[i*4+1]==138&&px[i*4+2]==138&&px[i*4+3]==255; CHECK(ok);
     v|=0xFFFFFFFFull; for(int i=0;i<8;i++) blk[i]=(uint8_t)(v>>(56-8*i)); CHECK(decodeETC2(blk,8,4,4,false,px)==0); ok=true; for(int i=0;i<16;i++) ok&=px[i*4]==136-8; CHECK(ok);  // selector 3 -> -8 (large negative)
     uint64_t d=(16ull<<59)|(16ull<<51)|(16ull<<43)|(1ull<<33)|(0ull<<37)|0xFFFFull; for(int i=0;i<8;i++) blk[i]=(uint8_t)(d>>(56-8*i)); CHECK(decodeETC2(blk,8,4,4,false,px)==0); ok=true; for(int i=0;i<16;i++) ok&=px[i*4]==132+8; CHECK(ok);   // 5-bit 16 -> (16<<3)|(16>>2) = 132, selector 1 -> +8
-    uint64_t t=(31ull<<59)|(3ull<<56)|(1ull<<33); for(int i=0;i<8;i++) blk[i]=(uint8_t)(t>>(56-8*i)); CHECK(decodeETC2(blk,8,4,4,false,px)==1);   // R=31,dR=+3 overflows: T/H/planar block is reported, not mis-decoded
+    uint64_t t=(31ull<<59)|(3ull<<56)|(1ull<<33); for(int i=0;i<8;i++) blk[i]=(uint8_t)(t>>(56-8*i)); CHECK(decodeETC2(blk,8,4,4,false,px)==0&&px[0]==255&&px[1]==0&&px[2]==0);   // R=31,dR=+3 overflows on purpose: a T block, all its pixels the first colour (R 15, G 0, B 0)
   }
   const uint32_t W=64,H=48;
   for(int mode=0;mode<3;mode++){

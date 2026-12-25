@@ -23,18 +23,18 @@ run 60
 say
 expect mark 3
 free
-tp -14.6 0.05 -13.8
+tp -14.6 0.05 -14.6
 view 0 -14
 hold 0 1
-run 8
+run 14
 press jump
 run 6
 shot jump
 run 14
 press jump
-run 18
+run 21
 press jump
-run 40
+run 60
 say
 expect mark 4
 free

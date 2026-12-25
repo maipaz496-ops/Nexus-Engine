@@ -121,7 +121,7 @@ void Renderer::setSkyTexture(TextureId t){
 // ------------------------------------------------------------------------------------------------ pipelines
 rhi::PipelineHandle Renderer::meshPipeline(PassKind k,BlendMode b,bool twoSided,bool mrt,bool prepass,bool skinned,bool fade,uint32_t person){
   if((k==PassKind::Shadow||k==PassKind::Prepass)&&b==BlendMode::Translucent) return {};
-  uint64_t key=(uint64_t)k|((uint64_t)b<<4)|((uint64_t)twoSided<<8)|((uint64_t)mrt<<9)|((uint64_t)prepass<<10)|((uint64_t)skinned<<11)|((uint64_t)fade<<12)|((uint64_t)(settings.lite&&!mrt)<<13)|((uint64_t)person<<14);
+  uint64_t key=(uint64_t)k|((uint64_t)b<<4)|((uint64_t)twoSided<<8)|((uint64_t)mrt<<9)|((uint64_t)prepass<<10)|((uint64_t)skinned<<11)|((uint64_t)fade<<12)|((uint64_t)(settings.lite&&!mrt)<<13)|((uint64_t)person<<14)|((uint64_t)(settings.lite&&settings.samples>1)<<20);
   auto it=meshPipelines_.find(key); if(it!=meshPipelines_.end()) return it->second;
   rhi::PipelineDesc pd; pd.cullBack=!twoSided; pd.depthFormat=kDepth;
   switch(k){
@@ -134,11 +134,11 @@ rhi::PipelineHandle Renderer::meshPipeline(PassKind k,BlendMode b,bool twoSided,
       pd.vertexFunction=skinned?"vs_main_skinned":"vs_main";
       pd.fragmentFunction= b==BlendMode::Opaque?(gb?"fs_opaque_gb":"fs_opaque"):(b==BlendMode::Masked?(gb?"fs_masked_gb":"fs_masked"):"fs_translucent");
       if(settings.lite&&!gb) pd.fragmentFunction=b==BlendMode::Translucent?"fs_lite_blend":(b==BlendMode::Masked||fade?"fs_lite_masked":"fs_lite");
-      if(settings.lite&&!gb&&person&&!fade&&b!=BlendMode::Translucent) pd.fragmentFunction=b==BlendMode::Masked?(person==3?"fs_lite_hair_masked":"fs_lite_masked"):person==4?"fs_lite_city":person==3?"fs_lite_hair":person==2?"fs_lite_skin":"fs_lite_char";
+      if(settings.lite&&!gb&&person&&!fade&&b!=BlendMode::Translucent) pd.fragmentFunction=b==BlendMode::Masked?(person==3?"fs_lite_hair_masked":"fs_lite_masked"):person==6?"fs_lite_baked":person==5?"fs_lite_ground":person==4?"fs_lite_city":person==3?"fs_lite_hair":person==2?"fs_lite_skin":"fs_lite_char";
       pd.colorCount=gb?2:1; pd.colorFormats[0]=kHDR; pd.colorFormats[1]=gb?kLDR:rhi::PixelFormat::Invalid;
       if(b==BlendMode::Translucent){ pd.blend=rhi::BlendMode::PremultipliedAlpha; pd.depthWrite=false; pd.colorWrite[1]=false; }
       else if(pre){ pd.depthCompare=rhi::CompareFunction::LessEqual; pd.depthWrite=fade; }   // depth already laid down by the prepass; cross-fading LOD instances skip the prepass (dithered) and write their own depth
-      pd.debugName=pd.fragmentFunction; break; }
+      pd.alphaToCoverage=b==BlendMode::Masked&&settings.lite&&settings.samples>1&&!fade; pd.debugName=pd.fragmentFunction; break; }
   }
   if(skinned) pd.vertexLayout=rhi::VertexLayout::MeshSkinned;
   rhi::PipelineHandle h=dev_.createPipeline(pd); if(h.valid()) pipelinesCreated_++;
@@ -282,7 +282,7 @@ void Renderer::drawBatches(const FrameState& fs,const std::vector<Batch>& batche
     BlendMode bm=materials_.blendMode(m);
     const bool sk=gpuSkinned(d); const bool fd=d.fadeMode!=0&&!suppressFade_;
     if(fd&&kind==PassKind::Prepass) continue;                      // dithered instances are not part of the depth prepass
-    const uint32_t sw=fullMaterial&&settings.lite?materials_.switches(m):0u, person=sw&kSwitchHair?3u:sw&kSwitchSkin?2u:sw&kSwitchCharacter?1u:sw&(kSwitchFacade|kSwitchStreet)?4u:0u;
+    const uint32_t sw=fullMaterial&&settings.lite?materials_.switches(m):0u, person=sw&kSwitchHair?3u:sw&kSwitchSkin?2u:sw&kSwitchCharacter?1u:sw&(kSwitchFacade|kSwitchStreet)?4u:sw&kSwitchGround?5u:sw&kSwitchBaked?6u:0u;
     rhi::PipelineHandle p=meshPipeline(kind,bm,materials_.twoSided(m),mrt,prepass,sk,fd&&kind==PassKind::Main,person);
     if(!p.valid()){ stats_.skipped+=b.count; continue; }
     if(p!=curPipe_){ dev_.setPipeline(p); curPipe_=p; stats_.pipelineSwitches++; }
@@ -572,7 +572,7 @@ void Renderer::drawUi(uint32_t w,uint32_t h){
   if(!uiPipe_.valid()){ rhi::PipelineDesc pd; pd.vertexFunction="vs_ui"; pd.fragmentFunction="fs_ui"; pd.depthTest=false; pd.depthWrite=false; pd.cullBack=false; pd.blend=rhi::BlendMode::PremultipliedAlpha; pd.vertexLayout=rhi::VertexLayout::None; pd.colorCount=1; pd.colorFormats[0]=rhi::PixelFormat::Drawable; pd.depthFormat=rhi::PixelFormat::Invalid; pd.debugName="Ui"; uiPipe_=dev_.createPipeline(pd); pipelinesCreated_++; if(!uiPipe_.valid()) return; }
   const rhi::BufferHandle buf=uiBuffers_[frame_%uiBuffers_.size()]; dev_.updateBuffer(buf,0,ui_->quads.data(),n*sizeof(UiQuad)); const float size[4]={(float)w,(float)h,0,0};
   rhi::RenderPassDesc pd; pd.toDrawable=true; pd.drawableDepth=false; pd.loadDrawable=true; pd.debugName="Ui"; beginPass(pd); dev_.setPipeline(uiPipe_); dev_.setVertexBuffer(buf,0); dev_.setVertexBytes(size,sizeof size,1);
-  dev_.setFragmentTexture(textures_.gpu(ui_->atlas.valid()?ui_->atlas:textures_.defaultTexture(TextureUsage::BaseColor)),0); dev_.setFragmentSampler(clampSampler_,0); dev_.draw(6,(uint32_t)n); stats_.drawCalls++; dev_.endRenderPass(); }
+  dev_.setFragmentTexture(textures_.gpu(ui_->picture.valid()?ui_->picture:textures_.defaultTexture(TextureUsage::BaseColor)),1); dev_.setFragmentTexture(textures_.gpu(ui_->atlas.valid()?ui_->atlas:textures_.defaultTexture(TextureUsage::BaseColor)),0); dev_.setFragmentSampler(clampSampler_,0); dev_.draw(6,(uint32_t)n); stats_.drawCalls++; dev_.endRenderPass(); }
 void Renderer::drawDebugOverlay(const Mat4& vp,uint32_t w,uint32_t h){
   const auto& src=debugDraw_->lines(); const size_t n=std::min(src.size(),DebugDraw::kMaxLines);
   const uint32_t frames=std::max(1u,dev_.caps().framesInFlight);
@@ -707,6 +707,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     stats_.bvhNodes=(uint32_t)bvh_.nodeCount(); stats_.bvhVisited=bvh_.lastVisited();
   }
   else if(bvh_.itemCount()){ bvh_=Bvh{}; bvhN_=0; }
+  if(distances_) for(size_t i=0;i<n;i++){ const Drawable& d=drawables_[i]; if(visible_[i]!=1||(d.upTo<=0&&d.from<=0)) continue; const bool own=d.middle[0]<1e29f; const Mat4* W=own?nullptr:&scene.get(d.entity).world; const float x=(own?d.middle[0]:W->at(0,3))-cam.position.x, z=(own?d.middle[1]:W->at(2,3))-cam.position.z, q=x*x+z*z; if(q<d.from*d.from||(d.upTo>0&&q>=d.upTo*d.upTo)) visible_[i]=0; }
   // small-object discard (projected bounding-sphere radius in pixels) and software occlusion
   if(vis.smallObjectPixels>0.f){
     const float k=fs.proj.at(1,1)*.5f*(float)fs.rh;
@@ -913,6 +914,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   { rhi::RenderPassDesc pd; pd.toDrawable=false; pd.colorCount=fs.mrt?2:1; pd.color[0].texture=fs.sceneColor; set4(pd.color[0].clearColor,0,0,0,1);
     if(fs.mrt){ pd.color[1].texture=fs.gbuffer; set4(pd.color[1].clearColor,.5f,.5f,1,0); }
     pd.depth.texture=fs.sceneDepth; pd.depth.load=fs.prepass?rhi::LoadAction::Load:rhi::LoadAction::Clear; pd.depth.store=s.lite&&!fs.refrTex.valid()?rhi::StoreAction::DontCare:rhi::StoreAction::Store;
+    if(s.lite&&s.samples>1&&!fs.mrt&&!fs.prepass&&!fs.refrTex.valid()) pd.samples=s.samples;
     pd.debugName="Lighting";
     beginPass(pd); bindSceneGlobals(fs,&fs.fu,sizeof fs.fu);
     drawBatches(fs,fs.opaque,PassKind::Main,fs.mrt,fs.prepass,scene);

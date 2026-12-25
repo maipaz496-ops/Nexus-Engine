@@ -9,6 +9,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.SurfaceHolder;
@@ -93,12 +95,23 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private static void delete(File f) { File[] l = f.listFiles(); if (l != null) for (File c : l) delete(c); f.delete(); }
 
+    private final Runnable shake = new Runnable() {
+        @Override public void run() {
+            int ms = Native.buzz();
+            if (ms > 0) {
+                Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+                if (v != null && v.hasVibrator()) { if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE)); else v.vibrate(ms); }
+            }
+            ui.postDelayed(this, 33);
+        }
+    };
+
     private final Runnable poll = new Runnable() {
         @Override public void run() {
             if (started) {
                 String s = Native.status();
                 if (s.startsWith("error")) { fail(s.substring(6)); return; }
-                if (s.startsWith("ok")) { message.setVisibility(View.GONE); return; }
+                if (s.startsWith("ok")) { message.setVisibility(View.GONE); ui.post(shake); return; }
             }
             ui.postDelayed(this, 150);
         }

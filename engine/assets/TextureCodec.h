@@ -12,7 +12,7 @@ namespace nx {
 struct EtcEncodeOptions { bool fast=false; /* only the flip orientation with lower variance */ bool alpha=false; /* emit EAC alpha blocks (16 B/block) */ };
 // rgba: width*height*4 (edge blocks replicate the border). out: ceil(w/4)*ceil(h/4) blocks of 8 (RGB) or 16 (RGBA) bytes.
 void encodeETC2(const uint8_t* rgba,uint32_t width,uint32_t height,const EtcEncodeOptions& opt,std::vector<uint8_t>& out);
-// Decodes individual/differential RGB blocks (+ EAC alpha). Returns the number of blocks it could not decode (T/H/planar modes: filled with magenta), 0 on success.
+// Decodes every ETC2 RGB block (individual, differential, T, H, planar) and EAC alpha. Returns the number of blocks it could not decode (data cut short), 0 on success.
 size_t decodeETC2(const uint8_t* data,size_t size,uint32_t width,uint32_t height,bool alpha,std::vector<uint8_t>& rgba);
 double psnrRGBA(const uint8_t* a,const uint8_t* b,size_t pixels,bool includeAlpha=false);
 

@@ -50,6 +50,7 @@ struct PipelineDesc { const char* vertexFunction="vs_main"; const char* fragment
                       CompareFunction depthCompare=CompareFunction::Less; VertexLayout vertexLayout=VertexLayout::Mesh;
                       uint32_t colorCount=1; PixelFormat colorFormats[kMaxColorAttachments]={PixelFormat::Drawable,PixelFormat::Invalid,PixelFormat::Invalid,PixelFormat::Invalid};
                       PixelFormat depthFormat=PixelFormat::Depth32Float;
+                      bool alphaToCoverage=false;      // with samples > 1: the alpha of colour 0 decides how many samples of a pixel are covered (leaves, fences)
                       bool colorWrite[kMaxColorAttachments]={true,true,true,true}; };   // false: attachment kept untouched
 enum class LoadAction:uint8_t { Clear, Load, DontCare };
 enum class StoreAction:uint8_t { Store, DontCare };
@@ -60,9 +61,10 @@ struct AttachmentDesc { TextureHandle texture; uint32_t level=0, slice=0; LoadAc
 struct RenderPassDesc { float clearColor[4]={0.05f,0.06f,0.09f,1.f}; float clearDepth=1.f;
                         bool toDrawable=true; bool drawableDepth=true; bool loadDrawable=false;   // loadDrawable: keep the drawable contents (overlay passes) instead of clearing
                          uint32_t colorCount=0; AttachmentDesc color[kMaxColorAttachments]; AttachmentDesc depth;
+                        uint32_t samples=1;              // > 1: one colour (stored, cleared) and depth (not stored) are drawn with this many samples a pixel in memory of the device and resolved into the colour texture; up to caps().maxSamples
                         bool frontFaceClockwise=false;   // cube-face captures render mirrored views (cube map convention)
                         const char* debugName=nullptr; };
-struct DeviceCaps { uint32_t maxAnisotropy=1; uint32_t framesInFlight=1; uint32_t maxTextureSize=4096; bool sRGBTextures=true;
+struct DeviceCaps { uint32_t maxAnisotropy=1; uint32_t framesInFlight=1; uint32_t maxTextureSize=4096, maxSamples=1; bool sRGBTextures=true;
                     uint32_t maxColorAttachments=4; bool baseInstance=true; bool gpuSkinning=true;
                     bool compute=false;
                     bool etc2=false, astc=false; };   // Stage 10.2: block-compressed texture support (ETC2/EAC, ASTC LDR). false = upload the uncompressed fallback   // Stage 9.4: compute passes (GPU particles); false = the backend implements none of the compute calls below
