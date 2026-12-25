@@ -28,6 +28,7 @@ import java.io.OutputStream;
 /** A full screen surface and the fingers on it. Everything that is seen, buttons included, is drawn by the engine. */
 public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private static final Object COPY = new Object();
     private TextView message;
     private boolean started;
     private SurfaceHolder waiting;
@@ -66,10 +67,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         try {
             long v = getPackageManager().getPackageInfo(getPackageName(), 0).lastUpdateTime;
             File base = new File(getFilesDir(), "game"), done = new File(base, "ready-" + v), save = new File(getFilesDir(), "save");
-            if (!done.exists()) {
-                delete(base);
-                copy(getAssets(), "royale", new File(base, "data"));
-                if (!done.createNewFile()) throw new IOException("no se pudo terminar la copia");
+            synchronized (COPY) {                          // Android may create the screen twice while the first copy is still going on
+                if (!done.exists()) {
+                    delete(base);
+                    copy(getAssets(), "royale", new File(base, "data"));
+                    if (!done.createNewFile() && !done.exists()) throw new IOException("no se pudo terminar la copia");
+                }
             }
             if (!save.isDirectory() && !save.mkdirs()) throw new IOException("sin espacio");
             ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
