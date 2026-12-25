@@ -23,6 +23,8 @@ public:
   bool away()const{ return first_.level!=0; }             // the first city is drawn as one mesh
   int cornerAt(float x,float z,float& u,float& v)const;    // which kind of corner lies there and where in it (metres from its north-west); -1: none
   Entity spawn(const std::string& kit); void move(Entity e,Vec3 at,float yaw); void drop(Entity e);        // loose pieces of the kit (chips); an invalid entity until the kit is loaded
+  float roof(float x,float z)const;                       // height of the building, motorway or railway above a point of the second city or the bridge; -1 open sky
+  struct Open { int id=0, kind=0, turn=0; Vec3 at{}; }; void open(std::vector<Open>& out)const;   // the furnished shops around the player
   int counterAt(Vec3 p)const; const std::string& shopName(int kind)const{ return rooms_[(size_t)kind].name; }   // kind of shop whose counter p stands at, -1 none
   const std::string& district()const{ return here_; }     // the one the player is in ("" outside the second city); it changes 15 m past the limit
   std::string report()const;                              // "2 D7": the corner the player is at (row letter, column number), or "puente"

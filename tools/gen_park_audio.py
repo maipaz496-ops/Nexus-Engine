@@ -56,3 +56,12 @@ def bell(notes, dur, bright=.35):   # cyberbits: short glassy notes
 save("bits", bell([(0, 1320, .8), (.07, 1980, 1.), (.14, 2640, .7)], .55), .5)
 save("compra", bell([(0, 990, .9), (.09, 1485, 1.)], .5) + .25 * np.pad(band(int(.05 * R), 1200, 6000), (0, int(.5 * R) - int(.05 * R))), .5)
 save("sin_bits", bell([(0, 330, 1.), (.13, 262, 1.)], .45, .1), .45)
+
+# rain: a bed of tiny drops of every size, and the same heard under a roof. Loops without a seam: made on a circle
+def rain(sec, seed, lo, hi, drops, dull):
+    r = np.random.default_rng(seed); n = int(sec * R); f = np.fft.rfftfreq(n, 1 / R); s = np.exp(2j * np.pi * r.random(len(f))); s *= (f > 30) * np.minimum(1, (f / lo) ** 1.1) / np.sqrt(1 + (f / hi) ** 3); x = np.fft.irfft(s, n); x /= np.abs(x).max()
+    slow = np.fft.irfft(np.where((f > 0) & (f < 1.2), np.exp(2j * np.pi * r.random(len(f))), 0), n); x *= 1 + .16 * slow / np.abs(slow).max(); y = np.zeros(n)
+    for _ in range(drops):
+        k = int(r.integers(n)); m = int(R * r.uniform(.004, .016)); t = np.arange(m) / R; g = r.random() ** 3; f0 = r.uniform(900, 5200) * (1 - .6 * dull); y[(k + np.arange(m)) % n] += g * np.sin(2 * np.pi * f0 * t * (1 + 6 * t)) * np.exp(-t * r.uniform(260, 700)) * np.minimum(1, t * 6000)
+    return .62 * x + .55 * y / np.abs(y).max()
+save("lluvia", rain(9., 5, 900., 5200., 5200, 0.), .55); save("lluvia_techo", rain(9., 6, 160., 620., 2600, 1.), .5)

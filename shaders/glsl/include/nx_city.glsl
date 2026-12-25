@@ -31,6 +31,12 @@ vec3 cityMirror(vec3 P, vec3 R, float night, vec3 sky, vec3 amb, float blur) {
         return wall * (1.0 - 0.75 * night) + glow * mix(0.18, 1.0, night) * (1.0 - 0.6 * smoothstep(80.0, 260.0, s)); } }
     if (ax) t.x += dt.x; else t.y += dt.y; }
   return sky; }
+// rings that rain drops leave on standing water: slope of the surface at p (metres), t seconds
+vec2 cityDrops(vec2 p, float t, float amount) {
+  vec2 o = vec2(0.0);
+  for (int k = 0; k < 2; k++) { vec2 q = p * (k == 0 ? 2.6 : 3.7) + float(k) * 17.3, i = floor(q); vec2 h = ch2(i + float(k) * 7.0); float s = t * 1.35 + h.x * 9.0, n = floor(s), a = s - n; vec2 e = ch2(i + n * 3.1 + 0.5) * 0.5 + 0.25; if (h.y > amount) continue;
+    vec2 v = q - i - e; float r = length(v) + 1e-4, x = (r - a * 0.42) * 26.0; o += v / r * (sin(x) * exp(-x * x * 0.10) * (1.0 - a) * (1.0 - a) * step(r, 0.48)); }
+  return o; }
 // light that the shops throw on the pavement and the shade at the foot of the walls: rgb, a = ambient occlusion
 vec4 cityFoot(vec3 P, float night) {
   vec2 g = (P.xz - kCityOrigin) * 0.01, b = floor(g), u = fract(g); vec2 o = max(vec2(0.16) - u, u - vec2(0.84)); vec2 q = b + step(vec2(0.84), u) * 0.0;

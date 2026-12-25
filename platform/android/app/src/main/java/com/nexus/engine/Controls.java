@@ -35,6 +35,51 @@ final class Controls extends View {
 
     Controls(Context c) { super(c); dp = getResources().getDisplayMetrics().density; paint.setTextAlign(Paint.Align.CENTER); }
 
+    Runnable onMap;
+    // ---- charla: tarjeta abajo con la frase y las respuestas; y lo que dicen los demás, en globos ----
+    private String talk = "", who = "", line = "", over = "";
+    private String[] options = new String[0], bubbles = new String[0];
+    private final RectF[] spots = {new RectF(), new RectF(), new RectF(), new RectF(), new RectF(), new RectF()};
+    private float typed; private int pressed = -1; private long last;
+    void setTalk(String t) {
+        if (t.equals(talk)) return;
+        boolean fresh = talk.isEmpty(); talk = t; pressed = -1; if (t.isEmpty()) { options = new String[0]; invalidate(); return; }
+        String[] p = t.split("\t"); who = p[0]; line = p.length > 1 ? p[1] : ""; options = p.length > 2 ? java.util.Arrays.copyOfRange(p, 2, Math.min(p.length, 8)) : new String[0]; typed = 0; last = android.os.SystemClock.uptimeMillis();
+        if (fresh) reset(); invalidate();
+    }
+    boolean talking() { return !talk.isEmpty(); }
+    private java.util.ArrayList<String> wrap(String s, float room) {
+        java.util.ArrayList<String> o = new java.util.ArrayList<>();
+        while (!s.isEmpty()) { int n = paint.breakText(s, true, room, null); if (n < s.length()) { int k = s.lastIndexOf(' ', n); if (k > 0) n = k; } o.add(s.substring(0, Math.max(1, n))); s = s.substring(Math.max(1, n)).trim(); }
+        return o;
+    }
+    private void drawTalk(Canvas c) {
+        long t = android.os.SystemClock.uptimeMillis(); typed += (t - last) * .055f; last = t;
+        float w = Math.min(getWidth() - 24 * dp, 760 * dp), x = (getWidth() - w) / 2, pad = 16 * dp; int n = options.length, cols = wide() ? Math.min(w > 640 * dp ? 5 : 3, Math.max(1, n)) : n > 3 ? 2 : 1, rows = (n + cols - 1) / cols; float bh = 40 * dp, gap = 8 * dp;
+        paint.setTextSize(16 * dp); paint.setFakeBoldText(false); java.util.ArrayList<String> L = wrap(line, w - 2 * pad); float h = 34 * dp + L.size() * 21 * dp + rows * (bh + gap) - 2 * dp, y = getHeight() - h - 12 * dp;
+        paint.setStyle(Paint.Style.FILL); box.set(x, y, x + w, y + h); paint.setColor(0xE60B1420); c.drawRoundRect(box, 20 * dp, 20 * dp, paint);
+        paint.setTextAlign(Paint.Align.LEFT); paint.setFakeBoldText(true); paint.setTextSize(13.5f * dp); float nw = paint.measureText(who); box.set(x + pad - 4 * dp, y - 12 * dp, x + pad + nw + 20 * dp, y + 14 * dp); paint.setColor(TEAL); c.drawRoundRect(box, 13 * dp, 13 * dp, paint); paint.setColor(0xFF0B1A1C); c.drawText(who, x + pad + 8 * dp, y + 6 * dp, paint);
+        paint.setFakeBoldText(false); paint.setTextSize(16 * dp); paint.setColor(0xFFFFFFFF); int left = (int) typed; float ty = y + 38 * dp; for (String s : L) { int k = Math.min(left, s.length()); if (k > 0) c.drawText(s.substring(0, k), x + pad, ty, paint); left -= s.length(); ty += 21 * dp; }
+        float cw = (w - 2 * pad - (cols - 1) * gap) / cols; paint.setTextAlign(Paint.Align.CENTER);
+        for (int i = 0; i < n; i++) { int r0 = i / cols, inRow = Math.min(cols, n - r0 * cols); float bw = inRow < cols ? (w - 2 * pad - (inRow - 1) * gap) / inRow : cw, bx = x + pad + (i % cols) * (bw + gap), by = ty - 12 * dp + r0 * (bh + gap); spots[i].set(bx, by, bx + bw, by + bh); boolean out = i == n - 1; paint.setColor(pressed == i ? TEAL : out ? 0xFF26313F : 0xFF1D3B45); c.drawRoundRect(spots[i], 13 * dp, 13 * dp, paint);
+            String s = options[i]; float size = 14.5f; paint.setTextSize(size * dp); while (size > 10 && paint.measureText(s.replace('\u0243', 'B')) > bw - 14 * dp) paint.setTextSize((size -= .5f) * dp); paint.setColor(pressed == i ? 0xFF0B1A1C : 0xFFFFFFFF); float half = paint.measureText(s.replace('\u0243', 'B')) / 2; paint.setTextAlign(Paint.Align.LEFT); drawBits(c, s, bx + bw / 2 - half, by + bh / 2 + 5 * dp); paint.setTextAlign(Paint.Align.CENTER); }
+        if (typed < line.length()) postInvalidateDelayed(33);
+    }
+    private boolean talkTouch(MotionEvent e) {
+        int a = e.getActionMasked(); if (a == MotionEvent.ACTION_DOWN) { pressed = -1; for (int i = 0; i < options.length; i++) if (spots[i].contains(e.getX(), e.getY())) pressed = i; if (pressed < 0) typed = 999; invalidate(); }
+        else if (a == MotionEvent.ACTION_UP) { if (pressed >= 0 && pressed < options.length && spots[pressed].contains(e.getX(), e.getY())) Native.answer(pressed); pressed = -1; invalidate(); } else if (a == MotionEvent.ACTION_CANCEL) { pressed = -1; invalidate(); }
+        return true;
+    }
+    void setCaptions(String s) { if (s.equals(over)) return; over = s; bubbles = s.isEmpty() ? new String[0] : s.split("\n"); invalidate(); }
+    private void drawBubbles(Canvas c) {
+        for (String b : bubbles) {
+            String[] p = b.split("\\|", 4); if (p.length < 4) continue; float x = Float.parseFloat(p[0]) * getWidth(), y = Float.parseFloat(p[1]) * getHeight(), s = Float.parseFloat(p[2]);
+            paint.setTextSize(13.5f * dp * s); paint.setFakeBoldText(false); java.util.ArrayList<String> L = wrap(p[3], 190 * dp); float w = 0; for (String l : L) w = Math.max(w, paint.measureText(l)); float lh = 17 * dp * s, h = L.size() * lh + 12 * dp * s; w += 22 * dp * s; x = Math.max(w / 2 + 6 * dp, Math.min(getWidth() - w / 2 - 6 * dp, x)); y = Math.max(h + 8 * dp, y); if (x - w / 2 < (MiniMap.LEFT + MiniMap.SIZE) * dp && y - h < (MiniMap.TOP + MiniMap.SIZE + 12) * dp) continue;
+            paint.setStyle(Paint.Style.FILL); paint.setColor(0xD90B1420); box.set(x - w / 2, y - h, x + w / 2, y); c.drawRoundRect(box, 12 * dp * s, 12 * dp * s, paint); hex.rewind(); hex.moveTo(x - 6 * dp * s, y - 1); hex.lineTo(x + 6 * dp * s, y - 1); hex.lineTo(x, y + 7 * dp * s); hex.close(); c.drawPath(hex, paint);
+            paint.setColor(0xFFFFFFFF); paint.setTextAlign(Paint.Align.CENTER); for (int i = 0; i < L.size(); i++) c.drawText(L.get(i), x, y - h + 6 * dp * s + lh * (i + .78f), paint);
+        }
+    }
+
     void setInfo(String s) { if (!s.equals(info)) { info = s; invalidate(); } }
     /** Cyberbits: saldo y último movimiento ("número:texto"); el texto se ve unos segundos debajo del saldo. */
     void setMoney(String m, String e) {
@@ -52,11 +97,11 @@ final class Controls extends View {
     private void drawMoney(Canvas c) {
         if (money.isEmpty()) return;
         paint.setStyle(Paint.Style.FILL); paint.setTextAlign(Paint.Align.LEFT); paint.setTextSize(17 * dp); paint.setFakeBoldText(true);
-        float x = 16 * dp, w = paint.measureText(money.replace('\u0243', 'B')); box.set(x, 12 * dp, x + w + 24 * dp, 40 * dp);
-        paint.setColor(0xB3081013); c.drawRoundRect(box, 14 * dp, 14 * dp, paint); paint.setColor(0xFF2FE3FF); drawBits(c, money, x + 12 * dp, 32 * dp, paint);
+        float x = (MiniMap.LEFT + MiniMap.SIZE + 10) * dp, w = paint.measureText(money.replace('\u0243', 'B')); box.set(x, 12 * dp, x + w + 24 * dp, 40 * dp);
+        paint.setColor(0xB3081013); c.drawRoundRect(box, 14 * dp, 14 * dp, paint); paint.setColor(0xFF2FE3FF); drawBits(c, money, x + 12 * dp, 32 * dp);
         if (!note.isEmpty()) {
             boolean bad = note.startsWith("No"); paint.setTextSize(15 * dp); w = paint.measureText(note.replace('\u0243', 'B')); box.set(x, 46 * dp, x + w + 24 * dp, 72 * dp);
-            paint.setColor(0xCC081013); c.drawRoundRect(box, 13 * dp, 13 * dp, paint); paint.setColor(bad ? ROSE : note.startsWith("+") ? TEAL : 0xFFFFFFFF); drawBits(c, note, x + 12 * dp, 64 * dp, paint);
+            paint.setColor(0xCC081013); c.drawRoundRect(box, 13 * dp, 13 * dp, paint); paint.setColor(bad ? ROSE : note.startsWith("+") ? TEAL : 0xFFFFFFFF); drawBits(c, note, x + 12 * dp, 64 * dp);
         }
         paint.setFakeBoldText(false);
     }
@@ -65,20 +110,20 @@ final class Controls extends View {
     /** Pregunta al motor si está cerca del auto o manejando; mientras maneja redibuja si cambió la marcha. */
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            Native.car(car); Native.place(place);
+            Native.car(car); Native.place(place); setTalk(Native.dialog()); setCaptions(Native.captions());
             if (!driving && (place[0] != p0 || place[1] != p1 || place[2] != p2 || place[3] != p3 || place[4] != p4)) { p0 = place[0]; p1 = place[1]; p2 = place[2]; p3 = place[3]; p4 = place[4]; invalidate(); }
             boolean n = car[0] > 0, d = car[1] > 0;
             if (d != driving) { driving = d; near = n; reset(); }
             if (n != near) { near = n; invalidate(); }
             if (driving && (car[3] != g0 || car[7] != g1 || car[8] != g2 || car[4] != g3)) { g0 = car[3]; g1 = car[7]; g2 = car[8]; g3 = car[4]; invalidate(); }
-            postDelayed(this, driving ? 50 : 120);
+            postDelayed(this, bubbles.length > 0 ? 33 : driving ? 50 : 100);
         }
     };
     private void send() { try { Native.drive(steer, gas >= 0 ? 1 : 0, brake >= 0 ? 1 : 0, hand >= 0); } catch (UnsatisfiedLinkError e) { /* todavía no cargó */ } }
     private static void Native_move(float x, float y) { try { Native.move(x, y); } catch (UnsatisfiedLinkError e) { /* todavía no cargó */ } }
 
-    private float bx(int i) { return i == 0 ? getWidth() - 72 * dp : getWidth() - 44 * dp; }
-    private float by(int i) { return i == 0 ? getHeight() - 96 * dp : 70 * dp + (i - 1) * 70 * dp; }
+    private float bx(int i) { return i == 0 ? getWidth() - 72 * dp : getWidth() - (i == 2 && wide() ? 112 : 44) * dp; }
+    private float by(int i) { return i == 0 ? getHeight() - 96 * dp : wide() ? 70 * dp : 70 * dp + (i - 1) * 70 * dp; }
     private float br(int i) { return (i == 0 ? 42 : 28) * dp; }
     private int button(float x, float y) { for (int i = 0; i < label.length; i++) if (Math.hypot(x - bx(i), y - by(i)) < br(i) + 8 * dp) return i; return -1; }
 
@@ -87,8 +132,8 @@ final class Controls extends View {
     private float wheelX() { return 92 * dp; }
     private float wheelY() { return getHeight() - 112 * dp; }
     private RectF pedal(boolean g) { float r = getWidth() - (g ? 18 : 92) * dp, b = getHeight() - 34 * dp; box.set(r - 62 * dp, b - (g ? 138 : 104) * dp, r, b); return box; }
-    private float sideX(int i) { return i == 0 ? getWidth() - 123 * dp : wide() ? (i == 1 ? getWidth() - 108 * dp : (i == 2 ? 154 : 92) * dp) : getWidth() - 44 * dp; }   // 0 derrape, 1 cámara, 2 luces, 3 bajar; acostado, luces y bajar van a la izquierda para no tapar el retrovisor
-    private float sideY(int i) { return i == 0 ? getHeight() - 172 * dp : wide() ? 70 * dp : 140 * dp + (i - 1) * 64 * dp; }
+    private float sideX(int i) { return i == 0 ? getWidth() - 123 * dp : wide() ? (i == 1 ? getWidth() - 108 * dp : (i == 2 ? 330 : 268) * dp) : getWidth() - 44 * dp; }   // 0 derrape, 1 cámara, 2 luces, 3 bajar; acostado, luces y bajar van a la izquierda para no tapar el retrovisor
+    private float sideY(int i) { return i == 0 ? getHeight() - 172 * dp : wide() ? (i == 1 ? 70 : 42) * dp : 140 * dp + (i - 1) * 64 * dp; }
 
     private boolean carTouch(MotionEvent e, int i, int id) {
         int a = e.getActionMasked();
@@ -131,6 +176,8 @@ final class Controls extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         int i = e.getActionIndex(), id = e.getPointerId(i);
+        if (talking()) return talkTouch(e);
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && onMap != null && Math.hypot(e.getX(i) - (MiniMap.LEFT + MiniMap.SIZE / 2f) * dp, e.getY(i) - (MiniMap.TOP + MiniMap.SIZE / 2f) * dp) < MiniMap.SIZE / 2f * dp) { onMap.run(); return true; }
         if (driving) return carTouch(e, i, id);
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: {
@@ -138,7 +185,7 @@ final class Controls extends View {
                 int b = button(x, y);
                 if (floorTouch(x, y)) break;
                 if (near && Math.hypot(x - bx(0), y - (by(0) - 104 * dp)) < 50 * dp) Native.action();
-                else if (!near && (place[0] >= 1 && place[0] <= 3 || place[0] == 5) && Math.hypot(x - bx(0), y - (by(0) - 104 * dp)) < 50 * dp) Native.use();
+                else if (!near && (place[0] >= 1 && place[0] <= 3 || place[0] >= 5) && Math.hypot(x - bx(0), y - (by(0) - 104 * dp)) < 50 * dp) Native.use();
                 else if (b == 0) Native.jump(); else if (b == 1) { if (onSettings != null) onSettings.run(); } else if (b == 2) Native.camera();
                 else if (x < getWidth() * .45f && stick < 0) { stick = id; sx = kx = x; sy = ky = y; }
                 else if (look < 0) { look = id; lx = x; ly = y; }
@@ -253,11 +300,13 @@ final class Controls extends View {
         paint.setColor(0xFFFFFFFF); paint.setTextSize(23 * dp); paint.setFakeBoldText(true); c.drawText(car[3] == 0 ? "P" : car[3] == 1 ? "R" : String.valueOf((int) car[7]), x, y + 3 * dp, paint); paint.setFakeBoldText(false);
         paint.setColor(man ? ROSE : TEAL); paint.setTextSize(10.5f * dp); c.drawText(man ? "Manual" : "Auto", x, y + 18 * dp, paint);
     }
-    private float shiftX(int k) { return wheelX() + k * 62 * dp; }
-    private float shiftY() { return getHeight() - 220 * dp; }
+    private float shiftX(int k) { return (wide() ? 236 * dp : wheelX()) + k * 60 * dp; }
+    private float shiftY() { return getHeight() - (wide() ? 62 : 220) * dp; }
 
     @Override protected void onDraw(Canvas c) {
+        if (talking()) { drawBubbles(c); drawMoney(c); drawTalk(c); return; }
         if (driving) { drawCar(c); drawInfo(c); return; }
+        drawBubbles(c);
         float cx = stick >= 0 ? sx : 96 * dp, cy = stick >= 0 ? sy : getHeight() - 120 * dp;
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0x33FFFFFF); c.drawCircle(cx, cy, 56 * dp * stickScale, paint);
@@ -270,7 +319,7 @@ final class Controls extends View {
             c.drawText(label[i], bx(i), by(i) + 4 * dp, paint);
         }
         if (near) { circle(c, bx(0), by(0) - 104 * dp, 42 * dp, "Subir", 15, 0xE64FE0C0, 0xFF0B1A1C); }
-        else if (place[0] >= 1) { int q = (int) place[0]; circle(c, bx(0), by(0) - 104 * dp, 42 * dp, q == 1 ? "Abrir" : q == 2 ? "Cerrar" : q == 3 ? "Ascensor" : q == 5 ? "Comprar" : "Ya viene", q > 2 ? 13.5f : 15, q == 4 ? 0x99000000 : 0xE64FE0C0, q == 4 ? 0xFFFFFFFF : 0xFF0B1A1C); }
+        else if (place[0] >= 1) { int q = (int) place[0]; circle(c, bx(0), by(0) - 104 * dp, 42 * dp, q == 1 ? "Abrir" : q == 2 ? "Cerrar" : q == 3 ? "Ascensor" : q == 5 ? "Comprar" : q == 6 ? "Hablar" : "Ya viene", q > 2 ? 13.5f : 15, q == 4 ? 0x99000000 : 0xE64FE0C0, q == 4 ? 0xFFFFFFFF : 0xFF0B1A1C); }
         if (panel()) drawPanel(c);
         drawInfo(c);
     }
@@ -280,7 +329,7 @@ final class Controls extends View {
         paint.setStyle(Paint.Style.FILL);
         if (showInfo && !info.isEmpty()) {
             paint.setTextAlign(Paint.Align.LEFT); paint.setTextSize(11 * dp); float y = (note.isEmpty() ? 58 : 90) * dp;
-            float left = (driving && wide() ? 192 : 16) * dp, room = (driving && wide() ? getWidth() * .5f : getWidth() - 94 * dp) - left;   // sin meterse debajo de los botones ni del retrovisor
+            float left = (MiniMap.LEFT + MiniMap.SIZE + 10) * dp, room = (driving && wide() ? getWidth() * .5f : getWidth() - 94 * dp) - left;   // sin meterse debajo de los botones ni del retrovisor
             for (String l : info.split("\n")) while (!l.isEmpty()) {
                 int n = paint.breakText(l, true, room, null);
                 if (n < l.length()) { int s = l.lastIndexOf(' ', n); if (s > 0) n = s; }

@@ -29,6 +29,11 @@ int main(int argc,char** argv){
       else if(c=="prof"){   // prof N: runs N frames and prints main-thread CPU ms per frame and zone
         in>>n; auto& P=nx::Profiler::instance(); P.setCpuClock(true); P.setEnabled(true); P.reset(); std::map<std::string,double> sum; double all=0; for(int k=0;k<n;k++){ const uint64_t t=nx::cpuClockNs(); host.frame(1.f/30.f); all+=(double)(nx::cpuClockNs()-t)*1e-6; P.endFrame(); for(auto& z:P.lastFrame()) sum[z.name]+=z.ms; }
         std::printf("CPU/frame %.2f ms:",all/n); for(auto& z:sum) if(z.second/n>.01) std::printf(" %s %.2f",z.first.c_str(),z.second/n); std::printf("\n"); P.setEnabled(false); }
+      else if(c=="people") std::printf("people: %s\n",host.people().c_str());
+      else if(c=="weather"){ int k=0; in>>k; host.setWeather(k); }
+      else if(c=="sky") std::printf("sky: %s\n",host.weatherReport().c_str());
+      else if(c=="answer"){ int k=0; in>>k; host.answer(k); }
+      else if(c=="dialog"){ std::string s=host.dialog(); for(char& q:s) if(q=='\t') q='|'; std::printf("dialog: %s\ncaption: %s\n",s.c_str(),host.captions().c_str()); }
       else if(c=="money") std::printf("money: %s | %s | prompt %d\n",host.moneyText().c_str(),host.moneyEvent().c_str(),host.place().prompt);
       else if(c=="district") std::printf("district: %s\n",host.district().c_str());
       else if(c=="passes"){ for(auto& t:dev->passTimes()) std::printf("%s %.1f | ",t.name.c_str(),t.ms); std::printf("%s\n",host.stats().c_str()); }

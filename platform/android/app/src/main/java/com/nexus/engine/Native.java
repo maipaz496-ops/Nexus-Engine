@@ -18,10 +18,15 @@ final class Native {
     static native void lamps();                           // luces del auto
     static native void use();                             // puerta o ascensor: lo que haya cerca
     static native void floor(int n);                      // botón del ascensor: 0 planta baja, pisos + 1 = terraza
-    static native void place(float[] out);                // aviso (1 abrir, 2 cerrar, 3 llamar, 4 viene), en cabina, viajando, pisos, piso actual, destino
+    static native void place(float[] out);                // aviso (1 abrir, 2 cerrar, 3 llamar, 4 viene, 5 comprar, 6 hablar), en cabina, viajando, pisos, piso actual, destino
     static native void shift(int d);                      // marcha +1 o -1 (pasa a manual)
     static native void manual();                          // automática / manual
     static native void car(float[] out);                  // cerca, manejando, km/h, marcha (0 P, 1 R, 2 D), luces, cámara interior, frenando, número de marcha, manual
+    static native String dialog();                         // "" o nombre, frase y respuestas separados por tabulaciones
+    static native void answer(int option);                 // -1: irse
+    static native String captions();                       // lo que dicen otros: líneas "x|y|tamaño|texto"
+    static native int where(float[] now, float[] dots);    // para el mapa; devuelve cuántos números hay en dots (x, z, tipo)
+    static native void weather(int kind);                  // 0 solo, 1 despejado, 2 nublado, 3 lluvia, 4 tormenta
     static native void setHour(float h);                   // 0..24
     static native float hour();
     static native void volume(float v);                    // 0..1

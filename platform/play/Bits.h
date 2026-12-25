@@ -16,6 +16,7 @@ public:
   void update(float dt,Vec3 at,bool driving);
   int64_t balance()const{ return have_; }
   void earn(int64_t n,const std::string& what=""); bool spend(int64_t n,const std::string& what);   // false (and nothing changes) when the balance does not cover it
+  void dots(std::vector<float>& xz,Vec3 at)const{ for(const Chip& c:chips_) if(c.wait<=0.f&&std::fabs(c.at.x-at.x)<160.f&&std::fabs(c.at.z-at.z)<160.f){ xz.push_back(c.at.x); xz.push_back(c.at.z); xz.push_back(2.f); } }
   int offer(Vec3 at)const;                                  // kind of shop whose counter the player is at, -1 none
   bool buy(Vec3 at);
   const std::string& event()const{ return event_; }         // "<number>:<text>", a new number for every movement of money

@@ -62,6 +62,7 @@ struct SkySettings {
   float cloudTime=0.f, starIntensity=0.f;       // cloud drift clock (s); star brightness (shader fades them with daylight)
   Vec3 moonDirection{0,-1,0}; float moonIntensity=0.f;   // unit vector TOWARD the moon; 0 = no moon
 };
+struct WeatherLook { float wet=0.f, rain=0.f, lens=0.f; };   // 0..1: soaked ground, drops falling on it (scene shaders, kSwitchStreet materials), drops on the lens (lite post chain)
 struct WindSettings { float directionDeg=0.f /*0 = +X*/, strength=0.f, speed=1.f; };   // Stage 9.4: global wind for Drawable::wind meshes (driven by the vegetation system / environment)
 struct DynamicResolutionSettings { bool enabled=false; float targetFrameMs=16.6f, minScale=.6f, maxScale=1.f, step=.05f; uint32_t settleFrames=30; };
 // Stage 10.2 visibility. BVH: hierarchical frustum culling used when the scene has at least bvhMinDrawables drawables (below that the linear loop is cheaper).
@@ -92,7 +93,7 @@ struct RenderSettings {
   bool lite=false;                     // cheap shading and post chain for small mobile GPUs (scene_lite.frag, post_lite.frag). Vulkan only; ignored when a G-buffer is needed
   float sharpness=0.f;                 // 0..1: contrast adaptive sharpening inside the FXAA / upscale pass (0 = off, no cost)
   ShadowSettings shadows; SSAOSettings ssao; BloomSettings bloom; DepthOfFieldSettings dof; MotionBlurSettings motionBlur;
-  SSRSettings ssr; ColorSettings color; FogSettings fog; VolumetricFogSettings volFog; WaterRenderSettings water; MirrorSettings mirror; SkySettings sky; DynamicResolutionSettings dynamicResolution; ProbeSettings probes; WindSettings wind; VisibilitySettings visibility; LodSettings lod; MemorySettings memory;
+  SSRSettings ssr; ColorSettings color; FogSettings fog; VolumetricFogSettings volFog; WaterRenderSettings water; MirrorSettings mirror; SkySettings sky; WeatherLook weather; DynamicResolutionSettings dynamicResolution; ProbeSettings probes; WindSettings wind; VisibilitySettings visibility; LodSettings lod; MemorySettings memory;
 
   static RenderSettings preset(QualityLevel q){
     RenderSettings s; s.quality=q;

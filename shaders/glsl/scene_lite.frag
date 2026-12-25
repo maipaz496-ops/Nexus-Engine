@@ -128,11 +128,12 @@ void main() {
   if ((flags & kRooms) != 0u) { vec2 tilt; vec3 T = normalize(vTangent.xyz), W = normalize(vNormal); emissive = nxRoom(tBase, smp, uv0, W, T, toEye / dist, em.w, mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w, materials[mi].baseColor.rgb, tilt); base.rgb = vec3(0.0); N = normalize(W + T * tilt.x + vec3(0.0, tilt.y, 0.0)); }
 #endif
 #ifdef NX_CITY
-  float cnight = saturate((em.w - 0.6) * 2.5), wet = 0.0; vec3 bounce = vec3(0.0);
+  float cnight = saturate((em.w - 0.6) * 2.5), wet = 0.0, soaked = f.renderParams.z, rain = f.renderParams.w; vec2 rings = vec2(0.0); vec3 bounce = vec3(0.0);
   { vec4 foot = dist < 160.0 && vWorldPos.y < 9.0 && vWorldPos.y > -1.0 ? cityFoot(vWorldPos, cnight) : vec4(0.0, 0.0, 0.0, 1.0); bool flat_ = vNormal.y > 0.7;
     if (flat_) { bounce = foot.rgb * 0.62; base.rgb *= mix(1.0, foot.a, 0.75);
-      if (dist < 200.0) { vec2 q = vWorldPos.xz; float n = cnoise(q * 0.13) + 0.45 * cnoise(q * 0.47 + 9.0) + 0.16 * cnoise(q * 1.9); wet = smoothstep(0.80, 0.98, n) * mix(0.55, 1.0, cnight) * (1.0 - smoothstep(120.0, 200.0, dist));   // puddles, on a film of water at night
-        N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.94 * wet)); base.rgb *= 1.0 - 0.45 * wet - 0.12 * cnight; } }
+      if (dist < 200.0) { vec2 q = vWorldPos.xz; float n = cnoise(q * 0.13) + 0.45 * cnoise(q * 0.47 + 9.0) + 0.16 * cnoise(q * 1.9); wet = smoothstep(mix(0.80, 0.50, soaked), mix(0.98, 0.86, soaked), n) * max(mix(0.55, 1.0, cnight), soaked) * (1.0 - smoothstep(120.0, 200.0, dist));   // puddles, on a film of water at night
+        N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.94 * wet)); base.rgb *= (1.0 - 0.45 * wet - 0.12 * cnight) * (1.0 - 0.30 * soaked);
+        if (rain > 0.0 && dist < 24.0) { rings = cityDrops(q, f.cameraParams.y, 0.25 + 0.55 * rain) * ((0.35 + 0.65 * wet) * (1.0 - dist / 24.0)); N = normalize(N + vec3(rings.x, 0.0, rings.y) * 0.45); } } }
     else bounce = cityNeon(ch1(floor(vWorldPos.xz * 0.02) + 3.0)) * (cnight * 0.20 * exp(-abs(vWorldPos.y - 5.0) * 0.22)); }
 #endif
   rough = clamp(rough, 0.08, 1.0); metallic = saturate(metallic);
@@ -205,8 +206,8 @@ void main() {
   mediump vec3 col = diffuse * (lit + amb) + spec + emissive; mediump float alpha = 1.0;
 #ifdef NX_CITY   // mirrors: puddles and the wet film; the panes of the shops (the lit pictures of the street atlas lie behind glass)
   { bool ground = vNormal.y > 0.7, pane = !ground && em.x > 0.0 && (uv0.y < 0.3125 || (uv0.y < 0.625 && uv0.x > 0.5 && uv0.x < 0.75) || (uv0.y > 0.75 && uv0.y < 0.875 && uv0.x > 0.4375 && uv0.x < 0.625)) && dist < 70.0;
-    float film = ground ? max(wet, 0.30 * cnight) : 0.0; if (pane || (film > 0.02 && dist < 170.0)) {
-      vec3 M = ground ? normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.75)) : normalize(vNormal), R = reflect(-V, M); R.y = ground ? max(R.y, 0.02) : R.y; float c = 1.0 - saturate(dot(M, V)), c2 = c * c, F = (ground ? 0.03 : 0.045) + 0.95 * c2 * c2 * c; vec3 sky0 = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w;
+    float film = ground ? max(wet, max(0.30 * cnight, 0.52 * soaked)) : 0.0; if (pane || (film > 0.02 && dist < 170.0)) {
+      vec3 M = ground ? normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.75) + vec3(rings.x, 0.0, rings.y) * 0.10) : normalize(vNormal), R = reflect(-V, M); R.y = ground ? max(R.y, 0.02) : R.y; float c = 1.0 - saturate(dot(M, V)), c2 = c * c, F = (ground ? 0.03 : 0.045) + 0.95 * c2 * c2 * c; vec3 sky0 = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w;
       vec3 seen = cityMirror(vWorldPos + M * 0.05, R, cnight, skyAt(R), sky0, ground ? mix(1.0, 0.25, wet) : 0.0); F *= ground ? film : 1.0; col = col * (1.0 - F) + seen * F; } }
 #endif
 #ifdef NX_HAIR

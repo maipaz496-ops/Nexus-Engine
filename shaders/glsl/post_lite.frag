@@ -23,7 +23,15 @@ void main() {
 #else
 layout(std140, set = 1, binding = 0) uniform NxFXAAParams { vec4 texel; float subpix, edgeThreshold, edgeThresholdMin, sharp; } p;
 layout(set = 2, binding = 0) uniform mediump texture2D tTex;
+// drops on the lens while it rains (p.subpix = how much, p.edgeThreshold = time, p.edgeThresholdMin = width / height): round beads that show the picture behind them upside down, some run down and leave smaller ones
+float lh(vec2 q) { vec3 a = fract(vec3(q.xyx) * 0.1031); a += dot(a, a.yzx + 33.33); return fract((a.x + a.y) * a.z); }
+vec3 lens(vec2 uv, float tm, float amount) {   // xy = offset, z = coverage
+  vec3 o = vec3(0.0); vec2 q = uv * vec2(p.edgeThresholdMin, 1.0);
+  { vec2 g = q * vec2(7.0, 2.6); float col = floor(g.x), hc = lh(vec2(col, 3.0)); g.y -= tm * (0.05 + 0.10 * hc) + hc * 7.0; vec2 i = floor(g), v = g - i; float h = lh(i + 11.0); if (h < 0.16 * amount) { float w = fract(tm * 0.11 + h * 9.0), y = 0.5 + 0.34 * sin(w * 6.283 + sin(w * 6.283) * 0.7), x = 0.5 + (hc - 0.5) * 0.4 + 0.06 * sin(v.y * 11.0 + h * 40.0); vec2 e = (v - vec2(x, y)) / vec2(7.0, 2.6); float r = 0.014 + 0.012 * fract(h * 57.0), k = 1.0 - length(e) / r; if (k > 0.0) o = vec3(-e * 1.7, smoothstep(0.0, 0.25, k)); } }
+  if (o.z <= 0.0) { vec2 g = q * 15.0, i = floor(g), v = g - i; float h = lh(i), s = tm * 0.10 + h * 13.0, n = floor(s), a = s - n; float h2 = lh(i + n * 1.7 + 5.0); if (h2 < 0.10 * amount) { vec2 e = (v - 0.3 - 0.4 * vec2(lh(i + n), lh(i - n + 9.0))) / 15.0; float r = (0.003 + 0.007 * fract(h2 * 91.0)) * smoothstep(0.0, 0.06, a) * (1.0 - smoothstep(0.7, 1.0, a)), k = 1.0 - length(e) / max(r, 1e-4); if (k > 0.0) o = vec3(-e * 1.9, smoothstep(0.0, 0.3, k)); } }
+  o.x /= p.edgeThresholdMin; return o; }
 void main() {
+  if (p.subpix > 0.0) { vec3 d = lens(vUV, p.edgeThreshold, p.subpix); if (d.z > 0.02) { mediump vec3 a = SAMP(tTex, clamp(vUV + d.xy * 2.0, 0.002, 0.998)).rgb, b = SAMP(tTex, vUV).rgb; mediump float rim = 1.0 - d.z; outColor = vec4(toLinear(saturate(mix(b, a * (1.04 - 0.30 * rim) + 0.02 * d.z, d.z))), 1.0); return; } }
   vec2 t = p.texel.xy; mediump vec4 M = SAMP(tTex, vUV), N = SAMP(tTex, vUV + vec2(0, -t.y)), S = SAMP(tTex, vUV + vec2(0, t.y)), E = SAMP(tTex, vUV + vec2(t.x, 0)), W = SAMP(tTex, vUV + vec2(-t.x, 0));
   mediump float hi = max(M.a, max(max(N.a, S.a), max(E.a, W.a))), lo = min(M.a, min(min(N.a, S.a), min(E.a, W.a)));
   mediump vec3 c = M.rgb;

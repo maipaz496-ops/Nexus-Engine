@@ -22,6 +22,7 @@ public:
   void update(float dt,bool night,bool away); void retune(){ mats_=false; }          // away: in the car, nothing to use
   void use(); void go(int level); PlaceState state()const; void screens(float dt,bool night);
   void shot(const std::string& n,float vol,float pitch=1.f);   // a sound of assets/audio/park, not placed in space
+  struct Hall { int place=0, level=0; char kind='A'; Vec3 at{}; float yaw=0; }; bool hall(Hall& h)const;      // the furnished storey that is laid out now
   bool onRoof()const{ return onRoof_; }
   int floorAt(Vec3 p)const;                                                                                          // 5 wood, 6 stone, 7 the plate of the lift, 2/4 roof; -1: on the ground, or outside
 private:

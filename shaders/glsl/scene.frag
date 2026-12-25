@@ -174,10 +174,11 @@ Shaded shadeSurface(bool frontFacing) {
     vec3 T = normalize(vTangent.xyz - N * dot(N, vTangent.xyz)); vec3 B = cross(N, T) * vTangent.w;
     N = normalize(T * nt.x + B * nt.y + N * nt.z);
   }
-  float cnight = 0.0, wet = 0.0; vec3 bounce = vec3(0.0); const bool street = (flags & kStreet) != 0u;
+  float cnight = 0.0, wet = 0.0; const float soaked = f.renderParams.z, rain = f.renderParams.w; vec2 rings = vec2(0.0); vec3 bounce = vec3(0.0); const bool street = (flags & kStreet) != 0u;
   if (street) { cnight = saturate((m.emissive.w - 0.6) * 2.5); float dist = length(f.cameraPos.xyz - vWorldPos); vec4 foot = dist < 220.0 && vWorldPos.y < 9.0 && vWorldPos.y > -1.0 ? cityFoot(vWorldPos, cnight) : vec4(0.0, 0.0, 0.0, 1.0);
-    if (vNormal.y > 0.7) { bounce = foot.rgb * 0.62; ao *= foot.a; vec2 q = vWorldPos.xz; float n = cnoise(q * 0.13) + 0.45 * cnoise(q * 0.47 + 9.0) + 0.16 * cnoise(q * 1.9); wet = smoothstep(0.80, 0.98, n) * mix(0.55, 1.0, cnight) * (1.0 - smoothstep(160.0, 260.0, dist));
-      N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.94 * wet)); base.rgb *= 1.0 - 0.45 * wet - 0.12 * cnight; }
+    if (vNormal.y > 0.7) { bounce = foot.rgb * 0.62; ao *= foot.a; vec2 q = vWorldPos.xz; float n = cnoise(q * 0.13) + 0.45 * cnoise(q * 0.47 + 9.0) + 0.16 * cnoise(q * 1.9); wet = smoothstep(mix(0.80, 0.50, soaked), mix(0.98, 0.86, soaked), n) * max(mix(0.55, 1.0, cnight), soaked) * (1.0 - smoothstep(160.0, 260.0, dist));
+      N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.94 * wet)); base.rgb *= (1.0 - 0.45 * wet - 0.12 * cnight) * (1.0 - 0.30 * soaked);
+      if (rain > 0.0 && dist < 30.0) { rings = cityDrops(q, f.cameraParams.y, 0.25 + 0.55 * rain) * ((0.35 + 0.65 * wet) * (1.0 - dist / 30.0)); N = normalize(N + vec3(rings.x, 0.0, rings.y) * 0.45); } }
     else bounce = cityNeon(ch1(floor(vWorldPos.xz * 0.02) + 3.0)) * (cnight * 0.20 * exp(-abs(vWorldPos.y - 5.0) * 0.22)); }
   const vec2 suv0 = NX_UV(kSlotEmissive);
   #undef NX_UV
@@ -245,8 +246,8 @@ Shaded shadeSurface(bool frontFacing) {
   s.diffuse = dif + diffuseColor * irradiance * ao;
   s.specular = spe + prefiltered * (f0 * dfg.x + dfg.y) * energyComp * specAO + emissive;
   if (street) { bool ground = vNormal.y > 0.7, pane = !ground && m.emissive.x > 0.0 && (suv0.y < 0.3125 || (suv0.y < 0.625 && suv0.x > 0.5 && suv0.x < 0.75) || (suv0.y > 0.75 && suv0.y < 0.875 && suv0.x > 0.4375 && suv0.x < 0.625));
-    float film = ground ? max(wet, 0.30 * cnight) : 0.0; s.diffuse += diffuseColor * bounce;
-    if (pane || film > 0.02) { vec3 M = ground ? normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.75)) : normalize(vNormal), Q = reflect(-V, M); Q.y = ground ? max(Q.y, 0.02) : Q.y; float c = 1.0 - saturate(dot(M, V)), c2 = c * c, F = (ground ? 0.03 : 0.045) + 0.95 * c2 * c2 * c;
+    float film = ground ? max(wet, max(0.30 * cnight, 0.52 * soaked)) : 0.0; s.diffuse += diffuseColor * bounce;
+    if (pane || film > 0.02) { vec3 M = ground ? normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.75) + vec3(rings.x, 0.0, rings.y) * 0.10) : normalize(vNormal), Q = reflect(-V, M); Q.y = ground ? max(Q.y, 0.02) : Q.y; float c = 1.0 - saturate(dot(M, V)), c2 = c * c, F = (ground ? 0.03 : 0.045) + 0.95 * c2 * c2 * c;
       vec3 seen = cityMirror(P + M * 0.05, Q, cnight, nxSky(Q), mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w, ground ? mix(1.0, 0.25, wet) : 0.0); F *= ground ? film : 1.0; s.diffuse *= 1.0 - F; s.specular = s.specular * (1.0 - F) + seen * F; } }
   if ((flags & kWater) == 0u && f.waterCaustics.x > 0.5 && P.y < f.waterCaustics.y) {
     float wd = f.waterCaustics.y - P.y; float tc = f.cameraParams.y * 0.6; vec2 cp = P.xz * 0.7;

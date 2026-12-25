@@ -1,0 +1,295 @@
+{
+ "nombres": {
+  "mora": "Mora",
+  "vera": "Vera",
+  "nadia": "Nadia",
+  "irina": "Irina",
+  "pixel": "Pixel",
+  "bruno": "Bruno",
+  "teo": "Teo",
+  "kenji": "Kenji",
+  "don": "Don Aldo",
+  "lio": "Lío"
+ },
+ "quien": {
+  "mora": "Soy Mora. Dibujo carteles, y la mitad de los neones que ves los pinté yo.",
+  "vera": "Vera. Coso ropa para la lluvia; acá se vende sola.",
+  "nadia": "Nadia, encantada. Corro todas las mañanas hasta el puente y vuelvo.",
+  "irina": "Soy Irina, la farmacéutica. Si algo duele, preguntame.",
+  "pixel": "Me dicen Pixel. Tengo el récord en tres máquinas, y no pienso decir cuáles.",
+  "bruno": "Bruno. Cuido la recepción de una torre y conozco a todos los vecinos.",
+  "teo": "Teo. Reparto en bici, así que me sé todas las calles.",
+  "kenji": "Kenji. Hago el caldo a las cinco de la mañana, todos los días.",
+  "don": "Aldo, pero todos me dicen Don. Vivo acá desde antes de que pusieran el tren.",
+  "lio": "Lío. Estudio de noche y duermo de día. Bueno, a veces."
+ },
+ "hola": [
+  "¡Hola! ¿Todo bien?",
+  "¿Qué tal? Lindo encontrarse con alguien.",
+  "Hola. ¿Te puedo ayudar en algo?",
+  "¡Buenas! ¿Paseando un rato?",
+  "Ey, hola. No te había visto."
+ ],
+ "hola_noche": [
+  "Buenas noches. De noche esto brilla el doble.",
+  "Hola. ¿Tampoco podés dormir?",
+  "¡Buenas noches! Cuidado, que el piso está resbaloso."
+ ],
+ "hola_lluvia": [
+  "¡Hola! Qué manera de llover, ¿no?",
+  "Uf, hola. Me agarró justo la lluvia.",
+  "Buenas. ¿Sin paraguas vas?"
+ ],
+ "clima": {
+  "despejado": [
+   "Está divino. Aprovechá, que acá cambia rápido.",
+   "Ni una nube grande. Así da gusto caminar."
+  ],
+  "nublado": [
+   "Se está nublando. Yo no saldría sin paraguas.",
+   "Esas nubes traen algo, vas a ver."
+  ],
+  "lluvia": [
+   "Me gusta la lluvia: la calle se llena de reflejos.",
+   "Dicen que para en un rato. Yo no les creo mucho."
+  ]
+ },
+ "zona": {
+  "": [
+   "Acá está tranquilo. Si querés movimiento, cruzá el puente: del otro lado está la ciudad grande.",
+   "Los edificios tienen ascensor, y desde las terrazas se ve todo."
+  ],
+  "Monte Lincoln": [
+   "Monte Lincoln es lo más alto de la ciudad. Mirá para arriba, pero no te choques con nadie."
+  ],
+  "Everest": [
+   "Estás en Everest. Los rascacielos más grandes están por acá."
+  ],
+  "Distrito 27": [
+   "Distrito 27: poca gente, mucho neón. Nadie se acuerda de los otros veintiséis."
+  ],
+  "Hikaru": [
+   "Hikaru es lo primero que se ve al cruzar el puente. Acá se come muy bien."
+  ],
+  "Kukoi": [
+   "Kukoi es barrio de verdad: todos se saludan. Casi todos."
+  ],
+  "Akijiko": [
+   "Akijiko tiene el parque más grande. Andá, está acá nomás."
+  ],
+  "Onojo": [
+   "Onojo queda lejos de todo, y por eso me gusta."
+  ]
+ },
+ "dato": [
+  "Si ves una ficha girando, agarrala: son Cyberbits.",
+  "El tren elevado da toda la vuelta. Desde abajo se escucha antes de verlo.",
+  "En la casa de ramen hay cola a la noche. Vale la pena.",
+  "El auto que está en la primera ciudad anda solo con batería. Probalo."
+ ],
+ "chau": [
+  "¡Nos vemos!",
+  "Chau, que andes bien.",
+  "Dale, cuidate.",
+  "¡Suerte!"
+ ],
+ "apuro": [
+  "Uy, disculpá, voy apurado.",
+  "Perdón, ¡cuidado!"
+ ],
+ "gracias": [
+  "¡Gracias! Que lo disfrutes.",
+  "Acá tenés. ¡Gracias por venir!",
+  "Excelente elección."
+ ],
+ "falta": [
+  "Mmm, no te alcanza. Dicen que en las esquinas hay fichas.",
+  "Te faltan Cyberbits. Volvé cuando juntes."
+ ],
+ "charlas": [
+  [
+   "¿Viste el cartel nuevo?",
+   "¿El que cambia de color?",
+   "Ese. No me deja dormir.",
+   "Comprate una cortina, che."
+  ],
+  [
+   "Ayer llegué en doce minutos.",
+   "¿Desde Onojo? Imposible.",
+   "Te juro. No había nadie."
+  ],
+  [
+   "¿Comiste?",
+   "Todavía no.",
+   "Vamos al ramen, invito yo.",
+   "Eso lo quiero escuchar de nuevo."
+  ],
+  [
+   "Dicen que va a llover.",
+   "Siempre dicen lo mismo.",
+   "Y siempre llueve."
+  ],
+  [
+   "¿Cómo va el estudio?",
+   "Mejor no preguntes.",
+   "Entonces va como siempre."
+  ],
+  [
+   "Se me cortó la luz del pasillo.",
+   "¿Avisaste en recepción?",
+   "Tres veces.",
+   "Avisá cuatro."
+  ],
+  [
+   "Mi hermana se mudó a Everest.",
+   "¿A qué piso?",
+   "Al cuarenta y dos.",
+   "Con razón no baja nunca."
+  ],
+  [
+   "¿Escuchaste el tren anoche?",
+   "Yo ya no lo escucho.",
+   "Vivís abajo de la vía…",
+   "Por eso mismo."
+  ],
+  [
+   "Encontré una ficha de quinientos.",
+   "¿Dónde?",
+   "Si te digo, vas vos."
+  ],
+  [
+   "Me gusta tu campera.",
+   "Es de Trama 9.",
+   "Se nota. Yo la quería en verde."
+  ]
+ ],
+ "venta": {
+  "ramen": {
+   "hola": [
+    "¡Bienvenida a Luna Roja! ¿Qué te preparo?",
+    "¡Pasá, pasá! El caldo recién sale."
+   ],
+   "items": [
+    [
+     "Ramen de la casa",
+     200
+    ],
+    [
+     "Ramen picante",
+     300
+    ],
+    [
+     "Gyozas",
+     100
+    ]
+   ],
+   "charla": [
+    "El secreto es la paciencia. Y el jengibre.",
+    "El nivel diez lo terminó una sola persona. Lloró, pero lo terminó."
+   ]
+  },
+  "arcade": {
+   "hola": [
+    "¡Hola! Bienvenida a Nebula. ¿Fichas?",
+    "Ey, ¿venís a jugar o a mirar?"
+   ],
+   "items": [
+    [
+     "1 ficha",
+     100
+    ],
+    [
+     "6 fichas",
+     500
+    ]
+   ],
+   "charla": [
+    "La máquina del fondo hace trampa. Yo no dije nada.",
+    "El récord es mío. Podés intentarlo."
+   ]
+  },
+  "ropa": {
+   "hola": [
+    "Hola, bienvenida a Trama 9. Todo es impermeable.",
+    "¡Buenas! Los probadores están al fondo."
+   ],
+   "items": [
+    [
+     "Campera Trama 9",
+     500
+    ],
+    [
+     "Remera",
+     300
+    ],
+    [
+     "Gorra",
+     200
+    ]
+   ],
+   "charla": [
+    "Con este clima, lo negro nunca falla.",
+    "Diseñamos acá mismo, en el piso de arriba."
+   ]
+  },
+  "farma": {
+   "hola": [
+    "Hola, ¿en qué te ayudo?",
+    "Buenas. Contame qué necesitás."
+   ],
+   "items": [
+    [
+     "Bebida fría",
+     100
+    ],
+    [
+     "Vitaminas",
+     200
+    ],
+    [
+     "Curitas",
+     100
+    ]
+   ],
+   "charla": [
+    "Dormí bien y tomá agua. Eso es gratis.",
+    "De noche vienen todos por lo mismo: café y curitas."
+   ]
+  },
+  "lobby": {
+   "hola": [
+    "Buenas. ¿Venís a ver a alguien?",
+    "Bienvenida. Los ascensores están en mantenimiento."
+   ],
+   "items": [],
+   "charla": [
+    "Acá viven más de ochocientas personas. Me sé casi todos los nombres.",
+    "El jardín del fondo lo riega un vecino. Nunca supe cuál."
+   ]
+  },
+  "bar": {
+   "hola": [
+    "¡Hola! ¿Qué te sirvo?",
+    "Buenas, ¿qué vas a querer?"
+   ],
+   "items": [
+    [
+     "Café",
+     100
+    ],
+    [
+     "Medialunas",
+     100
+    ],
+    [
+     "Jugo",
+     100
+    ]
+   ],
+   "charla": [
+    "El café es de la primera tanda. El de la tarde no te lo recomiendo.",
+    "Sentate donde quieras, hoy está tranquilo."
+   ]
+  }
+ }
+}

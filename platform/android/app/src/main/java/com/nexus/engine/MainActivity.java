@@ -26,6 +26,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private TextView message, place;
     private String district = "";
     private Controls controls;
+    private final CityMap city = new CityMap();
+    private MiniMap map;
     private SettingsPanel panel;
     private boolean started;
     private SurfaceHolder waiting;
@@ -42,6 +44,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         controls = new Controls(this);
         controls.setVisibility(View.INVISIBLE);
         root.addView(controls);
+        map = new MiniMap(this, city); map.setVisibility(View.INVISIBLE); root.addView(map); controls.onMap = map::toggle;
         panel = new SettingsPanel(this, controls);
         controls.onSettings = panel::toggle;
         root.addView(panel, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
@@ -76,6 +79,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
             ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi);
             ui.post(() -> {
+                city.load(new File(base, "nexus/models/park/mapa.txt"));
                 Native.start(new File(base, "nexus").getPath(), new File(getFilesDir(), "project").getPath(), mi.totalMem);
                 panel.apply();
                 started = true;
@@ -111,9 +115,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 String s = Native.status();
                 if (s.startsWith("error")) { fail(s.substring(6).trim()); return; }
                 if (s.startsWith("ok")) {
-                    if (message.getVisibility() == View.VISIBLE) { message.setVisibility(View.GONE); controls.setVisibility(View.VISIBLE); controls.start(); }
+                    if (message.getVisibility() == View.VISIBLE) { message.setVisibility(View.GONE); controls.setVisibility(View.VISIBLE); controls.start(); map.setVisibility(View.VISIBLE); map.start(); }
                     int line = s.indexOf('\n'); String[] f = (line > 3 ? s.substring(3, line) : "").split("\\|", -1); String d = f[0];
                     if (f.length > 2) controls.setMoney(f[1], f[2]);
+                    { int m = Math.round(Native.hour() * 60) % 1440; map.setClock(String.format(java.util.Locale.ROOT, "%02d:%02d", m / 60, m % 60)); }
                     if (!d.equals(district)) {
                         district = d;
                         if (!d.isEmpty()) { place.animate().cancel(); place.setText(d); place.setAlpha(0f); place.animate().alpha(1f).setStartDelay(0).setDuration(500).withEndAction(() -> place.animate().alpha(0f).setStartDelay(2600).setDuration(900)); }
@@ -127,6 +132,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private void fail(String why) {
         controls.setVisibility(View.GONE);
+        map.setVisibility(View.GONE);
         panel.setVisibility(View.GONE);
         message.setVisibility(View.VISIBLE);
         message.setBackgroundColor(0xE0000000);
@@ -142,7 +148,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override protected void onPause() { super.onPause(); if (started) Native.paused(true); controls.reset(); }
     @Override protected void onResume() { super.onResume(); if (started) Native.paused(false); }
 
-    @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (panel.isOpen()) panel.toggle(); else super.onBackPressed(); }
+    @SuppressWarnings("deprecation") @Override public void onBackPressed() { if (map.isOpen()) map.toggle(); else if (controls.talking()) Native.answer(-1); else if (panel.isOpen()) panel.toggle(); else super.onBackPressed(); }
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);

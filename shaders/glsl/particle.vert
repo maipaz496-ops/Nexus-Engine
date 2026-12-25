@@ -13,6 +13,9 @@ void main() {
   ParticleInstance I = inst[iid];
   const vec2 corner[6] = vec2[6](vec2(-1,-1), vec2(1,-1), vec2(-1,1), vec2(-1,1), vec2(1,-1), vec2(1,1));
   vec2 c = corner[vid];
+  if (I.pad0 > 0.0) {   // a streak: size wide, pad0 long, along the way it falls (rotation, -1, pad1), its flat side to the camera
+    vec3 a = normalize(vec3(I.rotation, -1.0, I.pad1)), b = normalize(cross(a, cross(P.right.xyz, P.up.xyz)) + 1e-5); gl_Position = P.viewProj * vec4(I.pos + b * (c.x * 0.5 * I.size) + a * (c.y * 0.5 * I.pad0), 1.0);
+    vUV = (vec2(I.frame, 0.0) + vec2(c.x * 0.5 + 0.5, c.y * 0.5 + 0.5)) * vec2(P.sheet.z, P.sheet.w); vColor = I.color; return; }
   float s = sin(I.rotation), co = cos(I.rotation);
   vec2 r = vec2(c.x * co - c.y * s, c.x * s + c.y * co) * (0.5 * I.size);
   vec3 world = I.pos + P.right.xyz * r.x + P.up.xyz * r.y;

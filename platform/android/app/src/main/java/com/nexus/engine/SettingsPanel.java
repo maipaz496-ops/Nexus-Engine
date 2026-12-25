@@ -83,7 +83,7 @@ final class SettingsPanel extends LinearLayout {
     /** Manda al motor lo guardado (al abrir el juego y con cada cambio). */
     void apply() {
         Native.graphics(prefs.getInt("detalle", 1), prefs.getBoolean("sombras", true), prefs.getFloat("nitidez", .7f));
-        Native.volume(prefs.getFloat("volumen", .8f));
+        Native.volume(prefs.getFloat("volumen", .8f)); Native.weather(prefs.getInt("clima", 0));
     }
 
     boolean isOpen() { return getVisibility() == VISIBLE; }
@@ -120,6 +120,10 @@ final class SettingsPanel extends LinearLayout {
             slider("Velocidad de la cámara", "camara", .5f, SettingsPanel::percent, v -> controls.lookSpeed = camera(v));
             slider("Tamaño del joystick", "joystick", .5f, SettingsPanel::percent, v -> { controls.stickScale = stick(v); controls.invalidate(); });
         } else {
+            String[] sky = {"Cambia solo", "Despejado", "Nublado", "Lluvia", "Tormenta"}; int now = prefs.getInt("clima", 0);
+            body.addView(text("Clima", 16, INK, false), below(12)); LinearLayout row = new LinearLayout(getContext());
+            for (int i = 0; i < sky.length; i++) { final int w = i; TextView b = button(sky[i], i == now ? BLUE : SOFT, i == now ? 0xFFFFFFFF : INK, 12); b.setTextSize(12); b.setOnClickListener(v -> { prefs.edit().putInt("clima", w).apply(); Native.weather(w); open(3); }); LayoutParams p = new LayoutParams(0, px(44), i == 0 ? 1.25f : 1); if (i > 0) p.leftMargin = px(5); row.addView(b, p); }
+            body.addView(row, below(8));
             bar("Hora del día", Native.hour() / 24f, SettingsPanel::clock, v -> Native.setHour(Math.min(v * 24f, 23.95f)));
         }
     }

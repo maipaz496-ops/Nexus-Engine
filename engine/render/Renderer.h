@@ -137,6 +137,7 @@ public:
   void requestProbeCapture(ProbeHandle h={});           // invalid handle = all probes (e.g. after moving objects)
   bool probeReady(ProbeHandle h)const;
   bool skyProbeReady()const{ return skyProbe_.ready; }
+  void setCloudTexture(TextureId noise);                 // tiling noise (r heaps, g wisps, b cirrus): the procedural sky draws clouds with volume from it; ignored while a sky texture is set
   void setSkyTexture(TextureId equirect);                // optional LDR equirectangular sky (BaseColor usage); invalid = procedural
   const SkyState& skyState()const{ return sky_; }
   PostProcessStack& postProcess(){ return post_; }
@@ -195,7 +196,7 @@ private:
   std::vector<BoundsCache> boundsCache_; std::vector<uint8_t> prevState_; Bvh bvh_; uint32_t bvhAge_=0; size_t bvhN_=0; OcclusionCuller occlusion_;
   std::vector<DrawItem> opaque_, translucent_;
   std::vector<LightSlot> lights_; LightHandle sun_;
-  std::vector<Probe> probes_; Probe skyProbe_; Vec3 skyProbeSun_{0,0,0}; float skyProbeKey_=-1.f; TextureId skyMap_;
+  std::vector<Probe> probes_; Probe skyProbe_; Vec3 skyProbeSun_{0,0,0}; float skyProbeKey_=-1.f; TextureId skyMap_, cloudMap_;
   TextureId dfgLut_; rhi::SamplerHandle clampSampler_, shadowSampler_;
   std::vector<rhi::BufferHandle> instanceBuffers_, frameBuffers_; size_t instanceCapacity_=0;
   std::vector<InstanceGPU> instances_;

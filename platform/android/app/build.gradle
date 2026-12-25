@@ -6,7 +6,7 @@ android {
         applicationId 'com.nexus.engine'
         minSdk 28            // Vulkan 1.1 loader
         targetSdk 34
-        versionCode 23
+        versionCode 24
         versionName "2.0"
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }   // 32-bit too: some phones with these chips ship a 32-bit system
         externalNativeBuild { cmake {

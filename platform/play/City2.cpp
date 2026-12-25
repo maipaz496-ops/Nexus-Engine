@@ -50,6 +50,10 @@ bool City2::collect(){
 Entity City2::spawn(const std::string& n){ auto it=kit_.find(n); if(!ready_||it==kit_.end()) return {}; Piece q; put(q,it->second,{0,-60.f,0},0,1,true); return q.parts.empty()?Entity{}:q.parts[0]; }
 void City2::move(Entity e,Vec3 at,float yaw){ Node& n=s_->get(e); n.position=at; n.rotation=Quat::fromAxisAngle({0,1,0},yaw); }
 void City2::drop(Entity e){ s_->destroy(e); r_->removeDeadDrawables(*s_); }
+float City2::roof(float x,float z)const{
+  if(!ok_||x<x0_) return -1.f; float top=-1.f; for(const Lot& l:lots_){ if(std::fabs(x-l.at.x)>45.f||std::fabs(z-l.at.z)>45.f) continue; const Kind& k=kinds_[(size_t)l.kind]; for(const CarSim::Box& b:k.solid){ const AABB t=turned(AABB{Vec3{b.x0,0,b.z0},Vec3{b.x1,b.y1,b.z1}},l.turn,l.at); if(x>t.min.x-.6f&&x<t.max.x+.6f&&z>t.min.z-.6f&&z<t.max.z+.6f) top=std::max(top,b.y1); } }
+  const auto over=[&](const Loop& q,float h){ if(q.x1<=q.x0) return; const bool in=x>q.x0-h&&x<q.x1+h&&z>q.z0-h&&z<q.z1+h; if(in&&(std::min(std::fabs(x-q.x0),std::fabs(x-q.x1))<h||std::min(std::fabs(z-q.z0),std::fabs(z-q.z1))<h)) top=std::max(top,q.y-.9f); }; over(road_,6.6f); over(rail_,4.4f); return top; }
+void City2::open(std::vector<Open>& o)const{ for(size_t i=0;i<shops_.size();i++) if(shops_[i].p.level==2) o.push_back({(int)i,shops_[i].kind,shops_[i].turn,shops_[i].at}); }
 int City2::counterAt(Vec3 p)const{ if(near_<0) return -1; const Shop& s=shops_[(size_t)near_]; const Vec3 q=within(s,p); return s.p.level==2&&std::fabs(q.x)<2.9f&&q.z<-6.3f&&q.z>-9.2f&&q.y>-.4f&&q.y<2.f?s.kind:-1; }
 Vec3 City2::within(const Shop& s,Vec3 p)const{ return turned(p-s.at,(4-s.turn)&3); }
 int City2::floorAt(Vec3 p)const{ if(near_<0) return -1; const Shop& s=shops_[(size_t)near_]; const Vec3 q=within(s,p); return std::fabs(q.x)<6.f&&q.z<.05f&&q.z>-11.f&&q.y>-.4f&&q.y<4.f?rooms_[(size_t)s.kind].floor:-1; }

@@ -57,7 +57,7 @@ Renderer::~Renderer(){
   for(auto b:boneBuffers_) dev_.destroy(b);
   for(DynMesh& d:dyns_) if(d.used) for(auto b:d.ring) dev_.destroy(b);
   if(debugPipe_.valid()) dev_.destroy(debugPipe_);
-  textures_.release(dfgLut_); if(skyMap_.valid()) textures_.release(skyMap_);
+  textures_.release(dfgLut_); if(skyMap_.valid()) textures_.release(skyMap_); if(cloudMap_.valid()) textures_.release(cloudMap_);
   dev_.destroy(clampSampler_); dev_.destroy(shadowSampler_);
 }
 GpuMesh Renderer::uploadMesh(const MeshData& m){
@@ -109,6 +109,7 @@ void Renderer::requestProbeCapture(ProbeHandle h){
     if(p.used&&(!h.valid()||(h.index==i&&h.gen==p.gen))){ p.pending=true; p.facesDone=0; } }
 }
 bool Renderer::probeReady(ProbeHandle h)const{ return h.valid()&&h.index<probes_.size()&&probes_[h.index].used&&probes_[h.index].gen==h.gen&&probes_[h.index].ready; }
+void Renderer::setCloudTexture(TextureId t){ if(cloudMap_.valid()) textures_.release(cloudMap_); cloudMap_=textures_.alive(t)?t:TextureId{}; if(cloudMap_.valid()) textures_.addRef(cloudMap_); }
 void Renderer::setSkyTexture(TextureId t){
   if(skyMap_.valid()) textures_.release(skyMap_);
   skyMap_=textures_.alive(t)?t:TextureId{}; if(skyMap_.valid()) textures_.addRef(skyMap_);
@@ -264,7 +265,7 @@ void Renderer::bindSceneGlobals(const FrameState& fs,const void* frame,size_t by
   dev_.setFragmentTexture(textures_.gpu(dfgLut_),kTexDFG); dev_.setFragmentTexture(fs.atlas,kTexShadowAtlas);
   dev_.setFragmentTexture(skyProbe_.filtered,kTexSkyProbe); dev_.setFragmentTexture(skyProbe_.filtered,kTexLocalProbe);
   dev_.setFragmentTexture(fs.aoTex.valid()?fs.aoTex:textures_.gpu(textures_.defaultTexture(TextureUsage::Data)),kTexSSAO);
-  dev_.setFragmentTexture(textures_.gpu(skyMap_.valid()?skyMap_:textures_.defaultTexture(TextureUsage::BaseColor)),kTexSkyMap);
+  dev_.setFragmentTexture(textures_.gpu(skyMap_.valid()?skyMap_:cloudMap_.valid()?cloudMap_:textures_.defaultTexture(TextureUsage::BaseColor)),kTexSkyMap);
   dev_.setFragmentSampler(textures_.defaultSampler(),kSampMaterial); dev_.setFragmentSampler(clampSampler_,kSampClamp);
   dev_.setFragmentSampler(shadowSampler_,kSampShadow);
   { const rhi::TextureHandle dflt=textures_.gpu(textures_.defaultTexture(TextureUsage::Data));
@@ -317,7 +318,7 @@ void Renderer::fillFrameUniforms(FrameUniforms& fu,const Mat4& view,const Mat4& 
   set4(fu.skyZenith,sky_.zenith.x,sky_.zenith.y,sky_.zenith.z,s.sky.ambientIntensity);
   { const float a=s.wind.directionDeg*kPi/180.f; set4(fu.windParams,std::cos(a),std::sin(a),std::max(0.f,std::min(8.f,std::isfinite(s.wind.strength)?s.wind.strength:0.f)),s.wind.speed); }
   set4(fu.cloudParams,s.sky.cloudCoverage,s.sky.cloudDarkness,s.sky.cloudTime,s.sky.starIntensity); { Vec3 md=normalize(s.sky.moonDirection); set4(fu.moonDir,md.x,md.y,md.z,s.sky.moonIntensity); }
-  set4(fu.skyHorizon,sky_.horizon.x,sky_.horizon.y,sky_.horizon.z,skyMap_.valid()?1.f:0.f);
+  set4(fu.skyHorizon,sky_.horizon.x,sky_.horizon.y,sky_.horizon.z,skyMap_.valid()?1.f:cloudMap_.valid()&&!forCapture?.25f:0.f);
   set4(fu.groundColor,sky_.ground.x,sky_.ground.y,sky_.ground.z,skyProbe_.ready?(float)skyProbe_.mips:0.f);
   Vec3 fogC=s.fog.tintFromSky?(sky_.horizon*.85f+s.fog.color*.15f):s.fog.color;
   set4(fu.fogColor,fogC.x,fogC.y,fogC.z,s.fog.enabled?s.fog.density:0.f);
@@ -330,7 +331,7 @@ void Renderer::fillFrameUniforms(FrameUniforms& fu,const Mat4& view,const Mat4& 
   for(int i=0;i<8;i++){ const float* r=s.water.ripples[i]; const bool ok=!forCapture&&std::isfinite(r[0])&&std::isfinite(r[1])&&std::isfinite(r[2])&&std::isfinite(r[3]); set4(fu.waterRipples[i],ok?r[0]:0.f,ok?r[1]:0.f,ok?r[2]:0.f,ok?r[3]:0.f); }
   set4(fu.waterCaustics,(!forCapture&&s.water.caustics&&std::isfinite(s.water.causticLevel))?1.f:0.f,std::isfinite(s.water.causticLevel)?s.water.causticLevel:0.f,std::max(0.f,std::min(4.f,std::isfinite(s.water.causticStrength)?s.water.causticStrength:1.f)),0.f);
   set4(fu.aoParams,(fs.ssao&&!forCapture)?1.f:0.f,1.f,s.probes.intensity,s.lite&&!forCapture?.045f+.03f*sky_.nightFactor:0.f);   // w: fill and rim of people (scene_lite.frag NX_CHAR)
-  set4(fu.renderParams,1.f/(float)w,1.f/(float)h,1.f,0.f);
+  set4(fu.renderParams,1.f/(float)w,1.f/(float)h,std::max(0.f,std::min(1.f,s.weather.wet)),std::max(0.f,std::min(1.f,s.weather.rain)));
 }
 
 // ------------------------------------------------------------------------------------------------ probes
@@ -358,7 +359,7 @@ void Renderer::captureProbes(FrameState& fs,const Scene& scene){
     rhi::PipelineHandle p=fullscreenPipeline("fs_sky_capture",&kHDR,1,rhi::BlendMode::Opaque,false);
     beginPass(pd);
     if(p.valid()){ dev_.setPipeline(p); dev_.setFragmentBytes(&fu,sizeof fu,kBufFrame);
-      dev_.setFragmentTexture(textures_.gpu(skyMap_.valid()?skyMap_:textures_.defaultTexture(TextureUsage::BaseColor)),kTexSkyMap);
+      dev_.setFragmentTexture(textures_.gpu(skyMap_.valid()?skyMap_:cloudMap_.valid()?cloudMap_:textures_.defaultTexture(TextureUsage::BaseColor)),kTexSkyMap);
       dev_.setFragmentSampler(textures_.defaultSampler(),kSampMaterial); dev_.draw(3); stats_.drawCalls++; }
     dev_.endRenderPass(); stats_.probeFaces++; budget--;
     if(++sp.facesDone==6){ dev_.generateMipmaps(sp.capture); prefilterProbe(sp); sp.ready=true; sp.pending=false; }
@@ -940,7 +941,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     switch(s.aaQuality){ case AaQuality::Low: fp.subpix=.5f; fp.edgeThreshold=.25f; fp.edgeThresholdMin=.125f; break;
       case AaQuality::Medium: fp.subpix=.75f; fp.edgeThreshold=.166f; fp.edgeThresholdMin=.0833f; break;
       case AaQuality::High: fp.subpix=1.f; fp.edgeThreshold=.125f; fp.edgeThresholdMin=.0625f; break; }
-    fp.pad=std::max(0.f,std::min(1.f,s.sharpness));
+    fp.pad=std::max(0.f,std::min(1.f,s.sharpness)); if(s.lite){ fp.subpix=std::max(0.f,std::min(1.f,s.weather.lens)); fp.edgeThreshold=std::fmod(time_,3600.f); fp.edgeThresholdMin=(float)w_/(float)std::max(1u,h_); }   // the lite pass has no use for the edge presets: drops on the lens
     finalPipe=fullscreenPipeline(fxaa?(s.lite?"fs_fxaa_lite":"fs_fxaa"):"fs_present",&drawableFmt,1,rhi::BlendMode::Opaque,false);
     rhi::RenderPassDesc pd; pd.toDrawable=true; pd.drawableDepth=false; pd.debugName=fxaa?"FXAA":"Present";
     beginPass(pd);

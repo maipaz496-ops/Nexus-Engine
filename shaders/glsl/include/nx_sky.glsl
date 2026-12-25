@@ -43,6 +43,28 @@ vec3 moonLayer(vec3 d, vec3 col, vec3 m, vec3 sunD, float intensity) {
   vec3 surf = vec3(1.0, 0.97, 0.90) * saturate(albedo) * (0.72 + 0.28 * z) * (0.02 + 0.98 * lit) * intensity * 0.78;
   return mix(col, surf + col, edge);
 }
+// Clouds with body, for skies that come with a noise picture (Renderer::setCloudTexture, f.skyHorizon.w = 0.25): a slab of cloud above the city, crossed in a few steps. Its floor is flat and dark, the tops
+// are heaped; light is what a second look towards the sun lets through, with a bright seam against it. Behind it a veil of cirrus. At night the city lights the bellies.
+vec4 cloudTex(vec2 p) { return textureLod(sampler2D(tSkyMap, sSky), p, 0.0); }
+vec3 cloudSlab(vec3 d, vec3 col, float day) {
+  float cov = f.cloudParams.x, dark = f.cloudParams.y, tm = f.cloudParams.z; float inv = 1.0 / (d.y + 0.14); vec2 p = d.xz * inv, w = vec2(tm * 0.0011, tm * 0.00045); float low = smoothstep(0.015, 0.16, d.y);
+  vec3 Ld = f.sunDir.y > -0.06 ? f.sunDir.xyz : normalize(f.moonDir.xyz); vec3 beam = f.sunDir.y > -0.06 ? f.sunColor.rgb * 0.34 : vec3(0.30, 0.36, 0.52) * f.moonDir.w * 0.30;
+  float mu = saturate(dot(d, Ld)), seam = mu * mu; seam *= seam; seam *= seam; float s4 = seam * seam; s4 *= s4; vec3 up = f.skyZenith.rgb, side = f.skyHorizon.rgb;
+  float ci = cloudTex(p * vec2(0.055, 0.075) + w * 0.6 + 0.3).b; ci = smoothstep(0.50, 1.0, ci) * (0.42 - 0.25 * cov) * low; col = mix(col, side * 0.85 + beam * (0.75 + 1.6 * seam), ci);
+  float th = 1.02 - cov * 1.02, T = 1.0; vec3 sum = vec3(0.0); vec2 toSun = Ld.xz * (0.030 / (0.25 + abs(Ld.y))); float jit = 0.5 + 0.28 * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5);
+#ifdef NX_LITE
+  const int n = 4;
+#else
+  const int n = 6;
+#endif
+  vec3 glow = f.fogColor.rgb * (1.0 - day) * 1.35;
+  for (int i = 0; i < n; i++) {
+    float h = (float(i) + jit) / float(n); vec2 q = p * (1.0 + 0.16 * h) * 0.105 + w; vec4 a = cloudTex(q); float shape = a.r - th - 0.34 * h * h - 0.05 * (1.0 - h); if (shape < -0.10) continue;
+    float e = cloudTex(q * 3.7 + w * 1.3).g; float r = saturate((shape - (1.0 - e) * 0.13 * (0.4 + h)) * 4.2); if (r <= 0.0) continue;
+    float b = cloudTex(q + toSun).r - th - 0.34 * (h + 0.35) * (h + 0.35), lit = exp(-max(b, 0.0) * mix(5.5, 9.0, dark)); lit = mix(lit, 1.0, 0.10) * (0.45 + 0.55 * h);
+    vec3 c = beam * lit * (1.0 + 1.5 * seam + 5.0 * s4 * (1.0 - r)) + mix(side * 0.42, up * 0.75 + side * 0.25, h) * (0.62 + 0.38 * h) * (1.0 - 0.62 * dark) + glow * (1.0 - h);
+    float o = 1.0 - exp(-r * (9.0 / float(n))); sum += c * o * T; T *= 1.0 - o; if (T < 0.03) break; }
+  return mix(col, col * T + sum, low); }
 vec3 skyLayers(vec3 d, vec3 col, bool withSun) {
   float day = saturate(f.sunDir.y * 4.0 + 0.3);
   if (withSun && d.y > 0.0) {
@@ -56,7 +78,8 @@ vec3 skyLayers(vec3 d, vec3 col, bool withSun) {
     if (f.moonDir.w > 0.0) col = mix(moonLayer(d, col, normalize(f.moonDir.xyz), f.sunDir.xyz, f.moonDir.w), col, 0.9 * f.cloudParams.x);   // thick clouds hide it
   }
   float cov = f.cloudParams.x;
-  if (cov > 0.01 && d.y > 0.02) {
+  if (f.skyHorizon.w > 0.1) { if (d.y > 0.015) col = cloudSlab(d, col, day); }
+  else if (cov > 0.01 && d.y > 0.02) {
     vec2 uv = d.xz / (d.y + 0.2) * 1.6 + vec2(f.cloudParams.z * 0.02, f.cloudParams.z * 0.008);
     float c = cloudDensity(uv, cov) * saturate(d.y * 5.0);
     float lit = saturate(0.35 + 0.65 * saturate(f.sunDir.y + 0.2)) * (1.0 - 0.7 * f.cloudParams.y);
