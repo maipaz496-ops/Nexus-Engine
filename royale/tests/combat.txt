@@ -1,0 +1,147 @@
+run 2
+expect weapon 7
+get 10
+get 2
+expect weapon 2
+tp -6 0.05 25.5
+view 0 -4.2
+run 20
+press aim
+run 14
+down fire
+run 4
+shot fire1
+run 5
+shot fire2
+up fire
+say
+expect hits 1
+run 12
+shot fire3
+press reload
+expect busy 1
+run 10
+film -40 2.6 1.4 1.1
+run 6
+shot rel1
+run 14
+shot rel2
+run 16
+shot rel3
+film
+run 40
+expect busy 0
+expect mag 30
+hold 1 0
+run 20
+film 0 3.4 1.2 .95
+run 1
+shot side1
+run 7
+shot side2
+film
+hold 0 -1
+run 20
+film -60 3.4 1.2 .95
+run 1
+shot back1
+run 7
+shot back2
+film
+free
+press crouch
+run 20
+film -55 2.8 1.0 .75
+run 1
+shot low1
+film
+press prone
+run 30
+film -55 2.8 .9 .35
+run 1
+shot low2
+film
+shot low3
+press jump
+run 20
+expect stance 0
+tp -4 0.05 26
+get 11
+get 4
+press slot1
+run 20
+expect weapon 4
+tp 3 0.05 27
+view 0 -0.6
+run 20
+press aim
+run 20
+shot scope
+down fire
+run 2
+up fire
+shot scope2
+run 4
+say
+expect hits 1
+press aim
+get 8
+tp -9 0.05 21
+view 0 -14
+run 5
+press nade
+run 30
+shot nade1
+run 45
+shot boom1
+run 2
+shot boom2
+run 12
+shot boom3
+get 5
+get 12
+get 17
+get 20
+get 22
+get 13
+get 14
+tp -9.5 0.05 21
+view 0 -6
+run 10
+press bag
+run 2
+shot bag
+press drop12
+run 2
+expect says Cartuchos
+press bag
+press slot1
+run 25
+film 150 2.8 1.6 1.2
+run 1
+shot gear
+film
+press slot0
+run 25
+press slot3
+run 25
+expect weapon 7
+tp -6 0.05 21.2
+view 0 0
+press fire
+run 6
+shot knife
+expect hits 1
+say
+press slot1
+tp -6 0.05 23
+view -5 -2
+run 25
+press fire
+run 1
+shot shell
+run 26
+press fire
+run 5
+shot fell
+expect says derribados

@@ -37,5 +37,8 @@ public sealed class Body
         Health -= damage; return damage;
     }
 
+    /// <summary>True when it killed.</summary>
+    public bool Wound(float damage) { var was = Alive; Health -= damage; return was && !Alive; }
+    public void Mend(float points, float top) { if (Health < top) Health = Math.Min(top, Health + points); }
     public void Heal() { Health = 100; Stamina = 1; spent = false; }
 }

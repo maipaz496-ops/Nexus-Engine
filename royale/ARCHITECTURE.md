@@ -26,10 +26,12 @@ C++20 moves bodies and draws; C# 14 decides. The bridge is two plain structs per
 | Renderer | `engine/render` |
 | Gameplay, SaveSystem | `rules/` (C#) |
 | Platform | `android/`; `tools/preview.cpp` is the host without a screen |
-| Weapons, Inventory (phase 2), AI (5), Vehicles, Audio (6) | not started: no empty files stand in for them |
+| Weapon, Inventory (rules) | `rules/Items.cs` (tables), `Fighter.cs` (hands, bag, plates, reload), `Range.cs` (tables and targets) |
+| Weapon (seen and heard) | `src/arms.*` (arms by inverse kinematics, no clip per weapon), `src/combat.*` (rays, holes, sparks, grenades), `src/sound.*` (mixer). Models and sounds are made by `tools/arms.py` |
+| AI (5), Vehicles (6) | not started: no empty files stand in for them |
 
 ## Phases
-1 done: character, stances, camera, collisions, training ground, touch controls. 2 combat. 3 map. 4 plane, parachute, zone, win / lose. 5 bots, in steps 5, 10, 20, 35, 49, measuring each. 6 vehicles, shields, clothes, weather, sound. 7 menus. 8 optimisation. 9 closed beta.
+1 done: character, stances, camera, collisions, training ground, touch controls. 2 done: eight weapons, aim, damage, vest and helmet, inventory, healing, grenade, sounds, shooting range. 3 map. 4 plane, parachute, zone, win / lose. 5 bots, in steps 5, 10, 20, 35, 49, measuring each. 6 vehicles, shields, clothes, weather, sound. 7 menus. 8 optimisation. 9 closed beta.
 
 ## Risks
 - **50 animated people on a small GPU.** The present model has 126 joints and about 35 000 triangles: fine for one, not for fifty. Bots need a light body with levels of detail (the 28-joint people of the city are the base).
@@ -38,4 +40,4 @@ C++20 moves bodies and draws; C# 14 decides. The bridge is two plain structs per
 - Nothing here has been measured on a real phone yet.
 
 ## Tests
-`tests/rules_test.cpp` (C# through the bridge), `tests/course.txt` (whole course played with the real controls: `tools/preview.cpp`), `tests/emulator.sh` (the APK on Android), `physics_regression_tests` (stairs, body height).
+`tests/rules_test.cpp` (C# through the bridge), `tests/course.txt` and `tests/combat.txt` (played with the real controls: `tools/preview.cpp`), `tests/emulator.sh` (the APK on Android), `physics_regression_tests` (stairs, body height).

@@ -1,0 +1,19 @@
+#pragma once
+// Hands on a weapon. Runs after the clips and the legs: turns the trunk to where she aims, puts the weapon at the shoulder (or low and across the body), then both arms reach it (two-bone IK)
+// and the fingers close. Works the same standing, running, crouched and prone, so no weapon needs clips of its own.
+#include "animation/Animator.h"
+#include "animation/PoseTools.h"
+#include <array>
+#include <vector>
+namespace royale {
+using namespace nx;
+#include "arms.inc"
+struct ArmsIn { int item=-1; bool ready=false; Vec3 aim{0,0,1}; float turn=0;   /* aim: skeleton space; turn: how far the chest must turn when not ready (legs that run sideways) */ float reload=0, kick=0, swing=0; float dt=0; };
+class Arms {
+public:
+  void setup(const anim::Skeleton& sk); void pose(anim::Pose& p,const ArmsIn& in); const anim::BoneXform& gun()const{ return gun_; } bool holds()const{ return item_>=0&&ok_; } const anim::BoneXform& back()const{ return back_; }      // skeleton space; back: between the shoulder blades
+private:
+  struct Side { int shoulder=-1, arm=-1, fore=-1, hand=-1; Quat handBind; Vec3 fingers, palm, thumb; std::vector<std::pair<int,Quat>> closed; }; void reach(anim::Pose& p,const Side& s,Vec3 wrist,const Quat& hand,Vec3 pole,float w);
+  const anim::Skeleton* sk_=nullptr; bool ok_=false; Side r_, l_; int spine_[3]={-1,-1,-1}, neck_=-1, head_=-1; Quat headBind_, chestBind_; anim::GlobalPose g_; anim::BoneXform gun_, back_; int item_=-1; float ready_=0, held_=0, kick_=0;
+};
+}

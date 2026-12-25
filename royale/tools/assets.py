@@ -24,7 +24,15 @@ def again(c): c.set_line_width(9); c.arc(48, 50, 27, -.9, 4.1); c.stroke(); c.mo
 def heart(c): c.move_to(48, 82); c.curve_to(6, 52, 12, 18, 34, 18); c.curve_to(43, 18, 48, 27, 48, 31); c.curve_to(48, 27, 53, 18, 62, 18); c.curve_to(84, 18, 90, 52, 48, 82); c.fill()
 def bolt(c): [c.line_to(*p) for p in ((56, 8), (24, 54), (45, 54), (38, 88), (72, 40), (51, 40))]; c.close_path(); c.fill()
 def mark(c): c.move_to(48, 90); c.curve_to(40, 74, 20, 58, 20, 38); c.arc(48, 38, 28, math.pi, 0); c.curve_to(76, 58, 56, 74, 48, 90); c.arc(48, 38, 11, 0, 2 * math.pi); c.set_fill_rule(1); c.fill()
-ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=again, heart=heart, bolt=bolt, mark=mark)
+def shot(c): c.translate(48, 48); c.rotate(.785); c.move_to(-9, 30); c.line_to(-9, -8); c.curve_to(-9, -22, -4, -30, 0, -36); c.curve_to(4, -30, 9, -22, 9, -8); c.line_to(9, 30); c.close_path(); c.fill(); c.set_operator(ca.OPERATOR_CLEAR); c.rectangle(-12, 13, 24, 4); c.fill()
+def aim(c): c.set_line_width(6); c.arc(48, 48, 24, 0, 2 * math.pi); c.stroke(); [limb(c, 6, (48 + a * 16, 48 + b * 16), (48 + a * 38, 48 + b * 38)) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))]; c.arc(48, 48, 4, 0, 2 * math.pi); c.fill()
+def reload(c): [((c.arc(48, 48, 28, a + .35, a + 2.45), c.set_line_width(9), c.stroke()), (c.save(), c.translate(48 + 28 * math.cos(a + 2.6), 48 + 28 * math.sin(a + 2.6)), c.rotate(a + 2.6 + math.pi / 2), c.move_to(14, 0), c.line_to(-8, -15), c.line_to(-8, 15), c.close_path(), c.fill(), c.restore())) for a in (0, math.pi)]
+def nade(c): c.arc(44, 58, 25, 0, 2 * math.pi); c.fill(); c.rectangle(34, 22, 20, 14); c.fill(); limb(c, 6, (52, 22), (72, 30), (76, 50)); c.set_operator(ca.OPERATOR_CLEAR); limb(c, 3.5, (20, 52), (68, 52)); limb(c, 3.5, (20, 66), (68, 66))
+def heal(c): c.rectangle(38, 14, 20, 68); c.fill(); c.rectangle(14, 38, 68, 20); c.fill()
+def bag(c): c.move_to(20, 84); c.line_to(20, 46); c.curve_to(20, 26, 32, 20, 48, 20); c.curve_to(64, 20, 76, 26, 76, 46); c.line_to(76, 84); c.close_path(); c.fill(); c.set_line_width(6); c.arc(48, 20, 11, math.pi, 0); c.stroke(); c.set_operator(ca.OPERATOR_CLEAR); limb(c, 4, (30, 58), (66, 58)); limb(c, 4, (30, 58), (30, 76), (66, 76), (66, 58))
+def take(c): limb(c, 9, (48, 16), (48, 52)); c.move_to(28, 44); c.line_to(48, 68); c.line_to(68, 44); c.close_path(); c.fill(); limb(c, 9, (18, 66), (18, 82), (78, 82), (78, 66))
+def knife(c): c.translate(48, 48); c.rotate(-.785); c.move_to(-8, -2); c.line_to(38, -6); c.curve_to(34, 8, 20, 12, -8, 12); c.close_path(); c.fill(); limb(c, 5, (-11, -10), (-11, 18)); limb(c, 12, (-18, 4), (-38, 4))
+ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=again, heart=heart, bolt=bolt, mark=mark, shot=shot, aim=aim, reload=reload, nade=nade, heal=heal, bag=bag, take=take, knife=knife)
 def atlas():
     F = ImageFont.truetype(R + '/platform/android/app/src/main/res/font/rajdhani_bold.ttf', PX); im = Image.new('L', (W, HH), 0); d = ImageDraw.Draw(im); x, y, L = 2, 2, 56; out = []
     for ch in [chr(c) for c in range(33, 127)] + list('áéíóúüñÁÉÍÓÚÑ¡¿·'):
@@ -39,4 +47,4 @@ def atlas():
     with open(H + '/../src/atlas.inc', 'w') as f:
         f.write('// made by royale/tools/assets.py\nstruct Glyph { uint32_t code; float x, y, w, advance; };\ninline constexpr float kAtlasW=%d, kAtlasH=%d, kGlyphH=%d, kGlyphPx=%d, kGlyphBase=40, kSpace=%.2ff, kIconPx=96;\n' % (W, HH, L, PX, F.getlength(' ')))
         f.write('inline constexpr Glyph kGlyphs[]={' + ','.join('{%d,%d,%d,%d,%.2ff}' % g for g in out) + '};\nenum class Icon { ' + ', '.join(n.capitalize() for n, *_ in ic) + ' };\ninline constexpr float kIcons[][2]={' + ','.join('{%d,%d}' % (a, b) for _, a, b in ic) + '};\n')
-if __name__ == '__main__': surfaces(); atlas(); os.system(f'du -sh {O}')
+if __name__ == '__main__': 'ui' in sys.argv or surfaces(); atlas(); os.system(f'du -sh {O}')

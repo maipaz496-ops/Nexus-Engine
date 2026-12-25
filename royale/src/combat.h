@@ -1,0 +1,24 @@
+#pragma once
+// What a shot does in the world: rays, holes, sparks, tracers, grenades; and the things and targets the rules put there. The rules (C#) say how much and whether; here is only where and how it looks and sounds.
+#include "arms.h"
+#include "level.h"
+#include "render/Camera.h"
+#include "rules.h"
+#include "sound.h"
+#include <random>
+#include <utility>
+namespace royale {
+enum : uint8_t { kTargets=3 };
+class Combat {
+public:
+  struct Mark { Vec3 at; float damage=0, age=0; bool head=false, fell=false; };                         // numbers that float over a hit
+  ~Combat(); bool create(Renderer& r,Scene& s,phys::PhysicsWorld& w,Sounds& a,const std::string& assets,std::string& err);
+  void shoot(const Camera& c,float cameraDistance,Vec3 muzzle,const RulesOut& o,Rules& rules,phys::BodyHandle self); void throwIt(const Camera& c,Vec3 hand);
+  void update(float dt,const Camera& c,Rules& rules,const RulesOut& o,Vec3 player,bool alive);           // after the physics
+  GpuMesh mesh(int item)const{ return arms_[(size_t)item]; } MaterialHandle material()const{ return mat_; } const std::vector<Mark>& marks()const{ return marks_; } float hitAge()const{ return hitAge_; } bool hitHead()const{ return hitHead_; } bool hitFell()const{ return hitFell_; } int uidOf(int item,float* x,float* y,float* z)const{ for(const auto& t:things_) if(t.item==item){ const Vec3 p=std::as_const(*s_).get(t.e).position; *x=p.x; *y=p.y; *z=p.z; return t.uid; } return -1; } size_t flying()const{ return flying_.size(); }
+private:
+  struct Bit { Vec3 at, v; float size=0, life=1, age=0, long_=0, fall=0; float c[4]={1,1,1,1}; bool add=false; }; struct Shown { int uid=0; Entity e; int item=0; }; struct Dummy { Entity base, vest, helmet; phys::BodyHandle body, head; float tilt=0; bool up=true; }; struct Nade { phys::BodyHandle b; Entity e; float fuse=0; };
+  void struck(int target,const HitResult& h,Vec3 at); void hole(Vec3 at,Vec3 n); void puff(Vec3 at,Vec3 n,bool metal); void blast(Vec3 at,Rules& rules,Vec3 player,bool alive); float rnd(float a=0,float b=1){ return a+(b-a)*(float)(dice_()&0xFFFFFF)/16777216.f; } Vec3 ball(){ return {rnd(-1),rnd(-1),rnd(-1)}; }
+  Renderer* r_=nullptr; Scene* s_=nullptr; phys::PhysicsWorld* w_=nullptr; Sounds* a_=nullptr; std::vector<GpuMesh> arms_; GpuMesh hole_; MaterialHandle mat_, holeMat_; TextureId soft_; std::vector<Shown> things_; int revision_=-1; std::vector<Dummy> dummies_; std::vector<Entity> holes_; size_t nextHole_=0; std::vector<Bit> bits_; std::vector<ParticleInstanceGPU> plain_, glow_; std::vector<Nade> flying_; std::vector<Mark> marks_; float hitAge_=9; bool hitHead_=false, hitFell_=false; std::minstd_rand dice_;
+};
+}

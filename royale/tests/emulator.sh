@@ -7,4 +7,5 @@ adb logcat -c; adb shell am start -W -n com.aether.royale/.MainActivity; for i i
 sleep 20; adb exec-out screencap -p > emu1.png; adb shell input swipe 130 350 130 270 9000 & sleep 7; adb exec-out screencap -p > emu2.png; wait
 adb shell input keyevent HOME; sleep 5; adb exec-out screencap -p > emu3.png; adb shell am start -n com.aether.royale/.MainActivity; sleep 25; adb exec-out screencap -p > emu4.png
 adb shell input swipe 850 200 700 200 1500; sleep 5; adb exec-out screencap -p > emu5.png
+adb shell input swipe 889 348 889 348 6000 & sleep 4; adb exec-out screencap -p > emu6.png; wait; adb shell input swipe 35 63 35 63 1500; sleep 6; adb exec-out screencap -p > emu7.png      # the attack button, the bag
 adb logcat -d | grep -E "Royale|FATAL|AndroidRuntime|DEBUG  " | tail -80 > emu.txt; cat emu.txt; adb shell pidof com.aether.royale && echo "alive at the end" | tee -a emu.txt
