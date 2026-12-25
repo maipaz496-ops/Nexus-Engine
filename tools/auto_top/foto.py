@@ -18,8 +18,28 @@ def mesh(name,v,f,ms,mi=None,smooth=True):
     for q_ in ms:m.materials.append(q_)
     if mi is not None:m.polygons.foreach_set('material_index',np.asarray(mi,'i4'))
     m.update(calc_edges=True);m.polygons.foreach_set('use_smooth',np.full(len(m.polygons),smooth));o=bpy.data.objects.new(name,m);C.objects.link(o);return o
-D=np.load('auto.npz');v,f,nn,mi=D['v'],D['f'],D['n'],D['m']
-for s in(1,-1):o=mesh('cuerpo',v*[1,s,1],f if s>0 else f[:,::-1],M,mi);o.data.normals_split_custom_set_from_vertices((nn*[1,s,1]).tolist())
+import os;V=os.environ.get('FRENTE','A');D=np.load(f'auto{V}.npz');v,f,nn=D['v'],D['f'],D['n']
+BM=M[0];n=BM.node_tree.nodes;l=BM.node_tree.links;b=n['Principled BSDF'];lk=lambda p:b.inputs[p].links[0].from_socket if b.inputs[p].links else None
+def spec(m):
+    c=m.node_tree.nodes['Principled BSDF'];return [tuple(c.inputs[p].default_value) if hasattr(c.inputs[p].default_value,'__len__') else c.inputs[p].default_value for p in('Base Color','Roughness','Metallic','Coat Weight','Emission Color','Emission Strength')]
+cur={p:lk(p) or (tuple(b.inputs[p].default_value) if hasattr(b.inputs[p].default_value,'__len__') else b.inputs[p].default_value) for p in('Base Color','Roughness','Metallic','Coat Weight')};cur['Em']=(0,0,0,1)
+ck=n.new('ShaderNodeTexChecker');ck.inputs['Scale'].default_value=90;ck.inputs[1].default_value=(.012,.012,.013,1);ck.inputs[2].default_value=(.045,.045,.05,1);gg=n.new('ShaderNodeNewGeometry');l.new(gg.outputs['Position'],ck.inputs[0])
+for i,kk in enumerate(D['k']):
+    at=n.new('ShaderNodeAttribute');at.attribute_name=f'd{i}';gt=n.new('ShaderNodeMath');gt.operation='GREATER_THAN';gt.inputs[1].default_value=0;l.new(at.outputs['Fac'],gt.inputs[0]);S=spec(M[kk]) if kk else None;tg={'Base Color':ck.outputs[0] if kk==1 else S[0],'Roughness':S[1],'Metallic':S[2],'Coat Weight':S[3],'Em':tuple(q*S[5] for q in S[4][:3])+(1,) if M[kk].name[:3] in('luz','roj') else (0,0,0,1)}
+    for p,t in tg.items():
+        col=p in('Base Color','Em');x=n.new('ShaderNodeMix');x.data_type='RGBA' if col else 'FLOAT';A,B_,O=(x.inputs[6],x.inputs[7],x.outputs[2]) if col else (x.inputs[2],x.inputs[3],x.outputs[0]);x.clamp_result=False;l.new(gt.outputs[0],x.inputs[0])
+        for sk,vl in((A,cur[p]),(B_,t)):
+            if isinstance(vl,bpy.types.NodeSocket):l.new(vl,sk)
+            else:sk.default_value=vl
+        cur[p]=O
+for p in('Base Color','Roughness','Metallic','Coat Weight'):l.new(cur[p],b.inputs[p])
+l.new(cur['Em'],b.inputs['Emission Color']);b.inputs['Emission Strength'].default_value=1.
+PA=mat('pintura2',(.05,.01,.10),.24,.85,1.)
+for s in(1,-1):
+    o=mesh('cuerpo',v*[1,s,1],f if s>0 else f[:,::-1],[BM])
+    for i,dv in enumerate(D['d']):o.data.attributes.new(f'd{i}','FLOAT','POINT').data.foreach_set('value',dv)
+    o.data.normals_split_custom_set_from_vertices((nn*[1,s,1]).tolist())
+M[0]=PA
 def box(p,d,m,rot=(0,0,0),bev=.004):
     x,y,z=np.array(d)/2;o=mesh('b',[(a*x,b*y,c*z) for c in(-1,1) for a,b in((-1,-1),(1,-1),(1,1),(-1,1))],[(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)],[m],smooth=False);o.location=p;o.rotation_euler=rot
     if bev:t=o.modifiers.new('b','BEVEL');t.width=bev;t.segments=3
@@ -60,10 +80,15 @@ lathe([(0,0),(.060,0)],(0,0,0),M[5])
 def tor(p,R,r,m,ax=(0,math.pi/2,0)):bpy.ops.mesh.primitive_torus_add(major_radius=R,minor_radius=r,major_segments=64,minor_segments=14,location=p,rotation=ax);bpy.context.object.data.materials.append(m);[setattr(k_,'use_smooth',True) for k_ in bpy.context.object.data.polygons]
 for y in(-.17,0,.17):tor((-2.13,y,.50),.062 if y else .070,.006,M[3]);tor((-2.10,y,.50),.045,.006,cian)
 box((-2.10,0,.50),(.01,.55,.14),M[5],bev=0);box((-2.235,0,.700),(.012,1.02,.010),M[6],(0,0,0),0)
-for s in(1,-1):
-    for y,h_,x in((.715,.150,2.02),(.775,.200,1.99),(.835,.170,1.94)):box((x,s*y,.450),(.05,.022,h_+.02),M[5],bev=.004);box((x+.024,s*y,.450),(.010,.012,h_),M[4],bev=0)
+if V=='C':
+    for k in range(-8,9):box((2.10,k*.050,.265),(.10,.006,.12),M[3],bev=0)
+if V=='A':
+    for s in(1,-1):[box((1.99-.05*k,s*(.50+k*.09),.26),(.16,.006,.13),M[1],(0,0,s*-.5),0) for k in range(4)]
+if V=='B':
+    for s in(1,-1):[box((2.08-.03*k,s*.44,.225+k*.036),(.10,.62,.006),M[3],(s*.06,0,s*-.40),0) for k in range(3)]
 # emblem: a small gold facet, no letters
-o=mesh('e',[(2.22,0,.445),(2.19,.018,.449),(2.13,0,.464),(2.19,-.018,.449),(2.19,0,.459)],[(0,1,4),(1,2,4),(2,3,4),(3,0,4)],[M[3]],smooth=False)
+zE=dict(A=(0,.035),B=(.04,.045),C=(0,.012))[V]
+o=mesh('e',[(a_+zE[0],b_,c_+zE[1]) for a_,b_,c_ in((2.22,0,.445),(2.19,.018,.449),(2.13,0,.464),(2.19,-.018,.449),(2.19,0,.459))],[(0,1,4),(1,2,4),(2,3,4),(3,0,4)],[M[3]],smooth=False)
 # showroom
 fl=mat('piso',(.022,.022,.026),.09,.0);mesh('p',[(-40,-40,0),(40,-40,0),(40,40,0),(-40,40,0)],[(0,1,2,3)],[fl]);wl=mat('pared',(.030,.030,.036),.6);[box(p,d,wl,bev=0) for p,d in(((0,-9,4),(40,.3,9)),((0,9,4),(40,.3,9)),((-13,0,4),(.3,20,9)),((13,0,4),(.3,20,9)))]
 tb=mat('tubo',(1,1,1),em=(1,.93,.85),es=9);tb2=mat('tubo2',(1,1,1),em=(.45,.7,1),es=7);tb3=mat('tubo3',(1,1,1),em=(1,.3,.75),es=5)
@@ -73,7 +98,7 @@ tor((0,0,.004),3.5,.012,M[3],(0,0,0))
 def area(p,to,s,e,c=(1,1,1)):l_=bpy.data.lights.new('a','AREA');l_.shape='RECTANGLE';l_.size,l_.size_y=s;l_.energy=e;l_.color=c;o=bpy.data.objects.new('a',l_);C.objects.link(o);o.location=p;o.rotation_euler=(Vector(to)-Vector(p)).to_track_quat('-Z','Y').to_euler();o.visible_camera=False
 area((0,0,4.4),(0,0,0),(6,2.2),420);area((5,-6,2.6),(0,0,.5),(4,1.),200,(1,.9,.8));area((-5,6,2.6),(0,0,.5),(4,1.),200,(.6,.8,1));area((-6,-5,2.2),(-1,0,.6),(3,1),170,(.9,.8,1));area((6,5,2.2),(1,0,.6),(3,1),170,(.9,.9,1))
 w=bpy.data.worlds.new('w');sc.world=w;w.use_nodes=True;w.node_tree.nodes['Background'].inputs[0].default_value=(.02,.022,.03,1)
-r=sc.render;r.engine='CYCLES';r.resolution_x,r.resolution_y=(1280,720) if q>=1 else (720,405);sc.cycles.samples=int(70*q);sc.cycles.use_denoising=True;sc.cycles.denoiser='OPENIMAGEDENOISE';sc.cycles.max_bounces=6;sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast';sc.view_settings.exposure=.35
-CAM=dict(cerca=((4.2,-1.9,.95),(1.4,-.15,.45),42),frente=((5.1,-3.7,1.25),(.25,.0,.50),38),atras=((-5.1,-3.3,1.35),(-.35,0,.50),37),lado=((0,-7.4,.95),(0,0,.56),50),arriba=((3.6,-3.2,4.0),(0,0,.4),32))
+r=sc.render;r.engine='CYCLES';r.resolution_x,r.resolution_y=(1280,720) if q>=1 else (720,405);sc.cycles.samples=int(42*q);sc.cycles.use_denoising=True;sc.cycles.denoiser='OPENIMAGEDENOISE';sc.cycles.max_bounces=6;sc.view_settings.view_transform='AgX';sc.view_settings.look='AgX - Medium High Contrast';sc.view_settings.exposure=.35
+CAM=dict(cara=((6.2,0,1.0),(1.4,0,.46),62),tres=((4.7,-2.6,1.15),(1.15,-.05,.46),42),cerca=((4.2,-1.9,.95),(1.4,-.15,.45),42),frente=((5.1,-3.7,1.25),(.25,.0,.50),38),atras=((-5.1,-3.3,1.35),(-.35,0,.50),37),lado=((0,-7.4,.95),(0,0,.56),50),arriba=((3.6,-3.2,4.0),(0,0,.4),32))
 for k in cams:
-    p,t,ln=CAM[k];c=bpy.data.cameras.new('c');c.lens=ln;o=bpy.data.objects.new('c',c);C.objects.link(o);o.location=p;o.rotation_euler=(Vector(t)-Vector(p)).to_track_quat('-Z','Y').to_euler();sc.camera=o;r.filepath=f'/home/claude/auto2/{k}.png';bpy.ops.render.render(write_still=True)
+    p,t,ln=CAM[k];c=bpy.data.cameras.new('c');c.lens=ln;o=bpy.data.objects.new('c',c);C.objects.link(o);o.location=p;o.rotation_euler=(Vector(t)-Vector(p)).to_track_quat('-Z','Y').to_euler();sc.camera=o;r.filepath=f'/home/claude/auto2/{k}{V}.png';bpy.ops.render.render(write_still=True)
