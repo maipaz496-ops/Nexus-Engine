@@ -16,6 +16,7 @@ final class Controls extends View {
     private int stick = -1, look = -1, look2 = -1;
     private float sx, sy, kx, ky, lx, ly, spread;
     private String info = "";
+    private String money = "", event = "", note = "";      // saldo, último movimiento y lo que se está mostrando
     boolean showInfo = true;
     float lookSpeed = 1, stickScale = 1;                   // ajustes del panel
     Runnable onSettings;
@@ -35,6 +36,25 @@ final class Controls extends View {
     Controls(Context c) { super(c); dp = getResources().getDisplayMetrics().density; paint.setTextAlign(Paint.Align.CENTER); }
 
     void setInfo(String s) { if (!s.equals(info)) { info = s; invalidate(); } }
+    /** Cyberbits: saldo y último movimiento ("número:texto"); el texto se ve unos segundos debajo del saldo. */
+    void setMoney(String m, String e) {
+        if (m.equals(money) && e.equals(event)) return;
+        money = m;
+        if (!e.equals(event)) { event = e; int k = e.indexOf(':'); note = k < 0 ? "" : e.substring(k + 1); removeCallbacks(hush); postDelayed(hush, 2600); }
+        invalidate();
+    }
+    private final Runnable hush = new Runnable() { @Override public void run() { note = ""; invalidate(); } };
+    private void drawMoney(Canvas c) {
+        if (money.isEmpty()) return;
+        paint.setStyle(Paint.Style.FILL); paint.setTextAlign(Paint.Align.LEFT); paint.setTextSize(17 * dp); paint.setFakeBoldText(true);
+        float x = 16 * dp, w = paint.measureText(money); box.set(x, 12 * dp, x + w + 24 * dp, 40 * dp);
+        paint.setColor(0xB3081013); c.drawRoundRect(box, 14 * dp, 14 * dp, paint); paint.setColor(0xFF2FE3FF); c.drawText(money, x + 12 * dp, 32 * dp, paint);
+        if (!note.isEmpty()) {
+            boolean bad = note.startsWith("No"); paint.setTextSize(15 * dp); w = paint.measureText(note); box.set(x, 46 * dp, x + w + 24 * dp, 72 * dp);
+            paint.setColor(0xCC081013); c.drawRoundRect(box, 13 * dp, 13 * dp, paint); paint.setColor(bad ? ROSE : note.startsWith("+") ? TEAL : 0xFFFFFFFF); c.drawText(note, x + 12 * dp, 64 * dp, paint);
+        }
+        paint.setFakeBoldText(false);
+    }
     void reset() { stick = look = look2 = wheel = gas = brake = hand = -1; steer = 0; up = down = false; Native_move(0, 0); send(); invalidate(); }
     void start() { removeCallbacks(tick); post(tick); }
     /** Pregunta al motor si está cerca del auto o manejando; mientras maneja redibuja si cambió la marcha. */
@@ -113,7 +133,7 @@ final class Controls extends View {
                 int b = button(x, y);
                 if (floorTouch(x, y)) break;
                 if (near && Math.hypot(x - bx(0), y - (by(0) - 104 * dp)) < 50 * dp) Native.action();
-                else if (!near && place[0] >= 1 && place[0] <= 3 && Math.hypot(x - bx(0), y - (by(0) - 104 * dp)) < 50 * dp) Native.use();
+                else if (!near && (place[0] >= 1 && place[0] <= 3 || place[0] == 5) && Math.hypot(x - bx(0), y - (by(0) - 104 * dp)) < 50 * dp) Native.use();
                 else if (b == 0) Native.jump(); else if (b == 1) { if (onSettings != null) onSettings.run(); } else if (b == 2) Native.camera();
                 else if (x < getWidth() * .45f && stick < 0) { stick = id; sx = kx = x; sy = ky = y; }
                 else if (look < 0) { look = id; lx = x; ly = y; }
@@ -245,15 +265,16 @@ final class Controls extends View {
             c.drawText(label[i], bx(i), by(i) + 4 * dp, paint);
         }
         if (near) { circle(c, bx(0), by(0) - 104 * dp, 42 * dp, "Subir", 15, 0xE64FE0C0, 0xFF0B1A1C); }
-        else if (place[0] >= 1) { int q = (int) place[0]; circle(c, bx(0), by(0) - 104 * dp, 42 * dp, q == 1 ? "Abrir" : q == 2 ? "Cerrar" : q == 3 ? "Ascensor" : "Ya viene", q > 2 ? 13.5f : 15, q == 4 ? 0x99000000 : 0xE64FE0C0, q == 4 ? 0xFFFFFFFF : 0xFF0B1A1C); }
+        else if (place[0] >= 1) { int q = (int) place[0]; circle(c, bx(0), by(0) - 104 * dp, 42 * dp, q == 1 ? "Abrir" : q == 2 ? "Cerrar" : q == 3 ? "Ascensor" : q == 5 ? "Comprar" : "Ya viene", q > 2 ? 13.5f : 15, q == 4 ? 0x99000000 : 0xE64FE0C0, q == 4 ? 0xFFFFFFFF : 0xFF0B1A1C); }
         if (panel()) drawPanel(c);
         drawInfo(c);
     }
 
     private void drawInfo(Canvas c) {
+        drawMoney(c);
         paint.setStyle(Paint.Style.FILL);
         if (showInfo && !info.isEmpty()) {
-            paint.setTextAlign(Paint.Align.LEFT); paint.setTextSize(11 * dp); float y = 42 * dp;
+            paint.setTextAlign(Paint.Align.LEFT); paint.setTextSize(11 * dp); float y = (note.isEmpty() ? 58 : 90) * dp;
             float left = (driving && wide() ? 192 : 16) * dp, room = (driving && wide() ? getWidth() * .5f : getWidth() - 94 * dp) - left;   // sin meterse debajo de los botones ni del retrovisor
             for (String l : info.split("\n")) while (!l.isEmpty()) {
                 int n = paint.breakText(l, true, room, null);

@@ -42,7 +42,7 @@ void run(){
     const auto now=std::chrono::steady_clock::now(); const float dt=std::chrono::duration<float>(now-last).count(); last=now; host->frame(dt>0.f?dt:.016f);
     { const auto c=host->car(); const auto p=host->place(); const float cv[9]={(float)c.near,(float)c.driving,c.kmh,c.gear=='D'?2.f:c.gear=='R'?1.f:0.f,(float)c.lights,(float)c.inside,(float)c.braking,(float)c.number,(float)c.manual}, pv[6]={(float)p.prompt,(float)p.cabin,(float)p.moving,(float)p.floors,(float)p.level,(float)p.target};
       std::lock_guard<std::mutex> l(g.mu); std::copy(cv,cv+9,g.car); std::copy(pv,pv+6,g.place); }
-    if(frames++%20==0){ std::string s="ok\n"+dev->deviceName()+"\n"+host->stats(); const auto di=dev->diagnostics(); if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; const float t=host->timeOfDay(); std::lock_guard<std::mutex> l(g.mu); g.status=s; g.clock=t; }
+    if(frames++%20==0){ std::string s="ok|"+host->district()+"|"+host->moneyText()+"|"+host->moneyEvent()+"\n"+dev->deviceName()+"\n"+host->stats(); const auto di=dev->diagnostics(); if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; const float t=host->timeOfDay(); std::lock_guard<std::mutex> l(g.mu); g.status=s; g.clock=t; }
   } }
 void* entry(void*){ pthread_setname_np("nexus.engine"); pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE,0); run(); return nullptr; }
 template<class F> void put(F f){ std::lock_guard<std::mutex> l(g.mu); f(); }

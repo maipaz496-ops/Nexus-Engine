@@ -8,6 +8,27 @@ final class ParkControls: UIView {
   var lookSpeed: CGFloat = 1
   var stickScale: CGFloat = 1 { didSet { setNeedsDisplay() } }
   var info = "" { didSet { if info != oldValue { setNeedsDisplay() } } }
+  private var money = "", event = "", note = "", hush: Timer?
+  /// Cyberbits: the balance and the last movement ("number:text"), shown for a moment below it.
+  func setMoney(_ m: String, _ e: String) {
+    if m == money, e == event { return }
+    money = m
+    if e != event {
+      event = e; note = e.firstIndex(of: ":").map { String(e[e.index(after: $0)...]) } ?? ""
+      hush?.invalidate(); hush = Timer.scheduledTimer(withTimeInterval: 2.6, repeats: false) { [weak self] _ in self?.note = ""; self?.setNeedsDisplay() }
+    }
+    setNeedsDisplay()
+  }
+  private func pill(_ s: String, _ y: CGFloat, _ size: CGFloat, _ color: UIColor) {
+    let a: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: size), .foregroundColor: color], z = (s as NSString).size(withAttributes: a), r = CGRect(x: L + 16, y: T + y, width: z.width + 24, height: size + 11)
+    UIColor(red: 8/255, green: 16/255, blue: 19/255, alpha: 0.75).setFill(); UIBezierPath(roundedRect: r, cornerRadius: r.height / 2).fill()
+    (s as NSString).draw(at: CGPoint(x: r.minX + 12, y: r.midY - z.height / 2), withAttributes: a)
+  }
+  private func drawMoney() {
+    if money.isEmpty { return }
+    pill(money, 12, 17, UIColor(red: 0x2F/255, green: 0xE3/255, blue: 1, alpha: 1))
+    if !note.isEmpty { pill(note, 46, 15, note.hasPrefix("No") ? Self.rose : note.hasPrefix("+") ? Self.teal : .white) }
+  }
   private var stick: UITouch?, look: UITouch?, look2: UITouch?, wheel: UITouch?, gas: UITouch?, brake: UITouch?, hand: UITouch?
   private var s0 = CGPoint.zero, knob = CGPoint.zero, last = CGPoint.zero, spread: CGFloat = 0, wheelX0: CGFloat = 0, steer: CGFloat = 0
   private var up = false, down = false
@@ -76,7 +97,7 @@ final class ParkControls: UIView {
         else if look == nil { look = t; last = p } else if look2 == nil { look2 = t; spread = 0 }
       } else {
         if levelTouch(p) { continue }
-        if near, hit(p, act, 50) { NXPark.action() } else if !near, place[0] >= 1, place[0] <= 3, hit(p, act, 50) { NXPark.use() }
+        if near, hit(p, act, 50) { NXPark.action() } else if !near, place[0] >= 1, place[0] != 4, hit(p, act, 50) { NXPark.use() }
         else if hit(p, spot(0), 50) { NXPark.jump() } else if hit(p, spot(1), 36) { onSettings?() } else if hit(p, spot(2), 36) { NXPark.camera() }
         else if p.x < bounds.width * 0.45, stick == nil { stick = t; s0 = p; knob = p } else if look == nil { look = t; last = p } else if look2 == nil { look2 = t; spread = 0 }
       }
@@ -129,13 +150,14 @@ final class ParkControls: UIView {
       button(spot(0), 42, "Saltar", 13, UIColor(white: 0, alpha: 0.4)); button(spot(2), 28, "Cámara", 11, UIColor(white: 0, alpha: 0.4)); icon()
       if near { button(act, 42, "Subir", 15, Self.teal.withAlphaComponent(0.9), Self.ink) }
       else if place[0] >= 1 {
-        let q = min(4, Int(place[0])), name = ["", "Abrir", "Cerrar", "Ascensor", "Ya viene"][q], size: CGFloat = q > 2 ? 13.5 : 15
+        let q = min(5, Int(place[0])), name = ["", "Abrir", "Cerrar", "Ascensor", "Ya viene", "Comprar"][q], size: CGFloat = q > 2 ? 13.5 : 15
         let back: UIColor = q == 4 ? UIColor(white: 0, alpha: 0.6) : Self.teal.withAlphaComponent(0.9), front: UIColor = q == 4 ? .white : Self.ink
         button(act, 42, name, size, back, front) }
       if panel { drawPanel() } }
+    drawMoney()
     if showInfo, !info.isEmpty {
       let inCar = driving && wide, x: CGFloat = inCar ? L + 192 : L + 16, end: CGFloat = inCar ? bounds.width * 0.5 : W - 94, room: CGFloat = end - x, sh = NSShadow(); sh.shadowColor = UIColor(white: 0, alpha: 0.7); sh.shadowOffset = CGSize(width: 1, height: 1)
-      (info as NSString).draw(with: CGRect(x: x, y: T + 28, width: max(60, room), height: 200), options: .usesLineFragmentOrigin, attributes: [.font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.white, .shadow: sh], context: nil) }
+      (info as NSString).draw(with: CGRect(x: x, y: T + (note.isEmpty ? 46 : 80), width: max(60, room), height: 200), options: .usesLineFragmentOrigin, attributes: [.font: UIFont.systemFont(ofSize: 11), .foregroundColor: UIColor.white, .shadow: sh], context: nil) }
   }
   private func drawPanel() {
     let r = panelR, go = place[2] > 0; UIColor(red: 0x08/255, green: 0x10/255, blue: 0x13/255, alpha: 0.8).setFill(); UIBezierPath(roundedRect: r, cornerRadius: 18).fill()

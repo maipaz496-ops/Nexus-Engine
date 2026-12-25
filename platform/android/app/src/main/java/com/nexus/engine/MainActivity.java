@@ -23,7 +23,8 @@ import java.io.OutputStream;
 
 public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private TextView message;
+    private TextView message, place;
+    private String district = "";
     private Controls controls;
     private SettingsPanel panel;
     private boolean started;
@@ -52,6 +53,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         message.setPadding(p, p, p, p);
         message.setText("Nexus Park\n\nPreparando…");
         root.addView(message);
+        place = new TextView(this);                          // nombre del distrito al entrar
+        place.setTextColor(Color.WHITE); place.setTextSize(30); place.setLetterSpacing(.14f); place.setAllCaps(true); place.setGravity(Gravity.CENTER); place.setAlpha(0f);
+        place.setTypeface(android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)); place.setShadowLayer(14, 0, 2, 0xE0000000);
+        FrameLayout.LayoutParams at = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        at.topMargin = (int) (96 * getResources().getDisplayMetrics().density); root.addView(place, at);
         setContentView(root);
         new Thread(this::prepare, "assets").start();
         ui.post(poll);
@@ -106,10 +112,16 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 if (s.startsWith("error")) { fail(s.substring(6).trim()); return; }
                 if (s.startsWith("ok")) {
                     if (message.getVisibility() == View.VISIBLE) { message.setVisibility(View.GONE); controls.setVisibility(View.VISIBLE); controls.start(); }
-                    controls.setInfo(s.substring(2).trim());
+                    int line = s.indexOf('\n'); String[] f = (line > 3 ? s.substring(3, line) : "").split("\\|", -1); String d = f[0];
+                    if (f.length > 2) controls.setMoney(f[1], f[2]);
+                    if (!d.equals(district)) {
+                        district = d;
+                        if (!d.isEmpty()) { place.animate().cancel(); place.setText(d); place.setAlpha(0f); place.animate().alpha(1f).setStartDelay(0).setDuration(500).withEndAction(() -> place.animate().alpha(0f).setStartDelay(2600).setDuration(900)); }
+                    }
+                    controls.setInfo(line < 0 ? "" : s.substring(line).trim());
                 } else message.setText("Nexus Park\n\nCargando el parque…");
             }
-            ui.postDelayed(this, 400);
+            ui.postDelayed(this, started ? 200 : 400);
         }
     };
 

@@ -29,6 +29,8 @@ int main(int argc,char** argv){
       else if(c=="prof"){   // prof N: runs N frames and prints main-thread CPU ms per frame and zone
         in>>n; auto& P=nx::Profiler::instance(); P.setCpuClock(true); P.setEnabled(true); P.reset(); std::map<std::string,double> sum; double all=0; for(int k=0;k<n;k++){ const uint64_t t=nx::cpuClockNs(); host.frame(1.f/30.f); all+=(double)(nx::cpuClockNs()-t)*1e-6; P.endFrame(); for(auto& z:P.lastFrame()) sum[z.name]+=z.ms; }
         std::printf("CPU/frame %.2f ms:",all/n); for(auto& z:sum) if(z.second/n>.01) std::printf(" %s %.2f",z.first.c_str(),z.second/n); std::printf("\n"); P.setEnabled(false); }
+      else if(c=="money") std::printf("money: %s | %s | prompt %d\n",host.moneyText().c_str(),host.moneyEvent().c_str(),host.place().prompt);
+      else if(c=="district") std::printf("district: %s\n",host.district().c_str());
       else if(c=="passes"){ for(auto& t:dev->passTimes()) std::printf("%s %.1f | ",t.name.c_str(),t.ms); std::printf("%s\n",host.stats().c_str()); }
       else if(c=="worst"){ std::printf("worst frame %.1f ms, %d over 60 | %s\n",worst,slow,worstAt.c_str()); worst=0; slow=0; }   // main-thread time of the slowest frame since the last call
       else if(c=="background"){ dev->releaseSurface(); for(int k=0;k<3;k++) host.frame(1.f/30.f); if(!dev->restoreSurface(d.width,d.height)){ std::printf("restoreSurface failed\n"); rc=1; } }

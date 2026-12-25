@@ -119,3 +119,10 @@ for v in (0, 256): jo[v:v + 5] = 1; jo[:, v:v + 5] = 1
 for y in (64, 192, 320, 448):
     for x in (64, 192, 320, 448): cv2.circle(jo, (x, y), 5, .8, -1)
 a *= (1 - .55 * jo)[..., None]; h_ -= blur(jo, 1.2) * 3.; gx, gy = cv2.Sobel(h_, 6, 1, 0) * .30, cv2.Sobel(h_, 6, 0, 1) * .30; L_ = np.sqrt(gx ** 2 + gy ** 2 + 1); save('hormigon', grain(a, 2.5), 88); save('hormigon_n', np.stack([-gx / L_, gy / L_, 1 / L_], 2) * 127.5 + 127.5, 90)
+
+# ---- names of the districts: road signs and stations, 1024 x 512, two columns of 512 x 128
+N_ = [('MONTE LINCOLN', 'モンテ・リンカーン', '#7fb6ff'), ('EVEREST', 'エベレスト', '#38f0ff'), ('DISTRITO 27', '第27区', '#ffb02e'), ('HIKARU', 'ヒカル', '#ff4fb0'), ('KUKOI', 'クコイ', '#ff5a4a'), ('AKIJIKO', 'アキジコ', '#b887ff'), ('ONOJO', 'オノジョ', '#46e6a0')]; Y_ = []
+for k, (n, j, c) in enumerate(N_): zat(k % 2 * 512, k // 2 * 128, 512, 128, '#0a1420', f"<rect x='5' y='5' width='502' height='118' rx='10' fill='none' stroke='{c}' stroke-width='4'/><rect x='24' y='28' width='9' height='72' fill='{c}'/>" + t(50, 74, n, 58 if len(n) < 9 else 48, '#ffffff', 800, F, 1, 'start') + t(52, 104, j, 24, c, 700, J, 2, 'start'), Y_)
+for k, c in enumerate(('#2fe3ff', '#ff4fb0', '#ffb02e')):       # cyberbits: 100, 200, 500
+    zat(512 + k * 128, 384, 128, 128, c, f"<circle cx='64' cy='64' r='51' fill='#07121c'/><circle cx='64' cy='64' r='51' fill='none' stroke='#fff' stroke-width='3' opacity='.8'/><circle cx='64' cy='64' r='43' fill='none' stroke='{c}' stroke-width='2' stroke-dasharray='9 6'/><text x='64' y='87' font-size='66' font-weight='800' font-family='Inter Display' text-anchor='middle' fill='{c}'>\u0243</text>", Y_)
+B = render(Y_, [], '/tmp/dis.png'); save('distritos', B[:512], 93)

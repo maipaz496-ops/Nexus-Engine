@@ -2,6 +2,7 @@
 #include "Car.h"
 #include "Places.h"
 #include "Zones.h"
+#include "Bits.h"
 #include "City2.h"
 #include "assets/AssetManager.h"
 #include "assets/Model.h"
@@ -24,7 +25,7 @@ namespace nx::play {
 // Declaration order = reverse destruction order: editor, world, scene, assets, renderer, jobs. The device outlives the host.
 struct PlayHost::Impl {
   rhi::IRenderDevice* device=nullptr; std::unique_ptr<JobSystem> jobs; std::unique_ptr<Renderer> renderer; std::unique_ptr<AssetManager> assets;
-  std::unique_ptr<Scene> scene; std::unique_ptr<World> world; std::unique_ptr<editor::Editor> ed; RenderStats last; float fps=0.f, cpu=0.f, cpuSim=0.f; int lit=-1; size_t tuned=0; bool fixedRes=false; Car car; Places places; Zones zones; City2 city2;
+  std::unique_ptr<Scene> scene; std::unique_ptr<World> world; std::unique_ptr<editor::Editor> ed; RenderStats last; float fps=0.f, cpu=0.f, cpuSim=0.f; int lit=-1; size_t tuned=0; bool fixedRes=false; Car car; Places places; Zones zones; City2 city2; Bits bits;
   void lamps(){   // street lamps only at night: also saves the light cost during the day
     const bool on=ed->environmentSystem().daylight()<.35f; if(lit==(int)on) return; lit=on; tuned=0; for(ObjectId id:world->allIds()){ Object* o=world->find(id); if(o&&o->light&&o->name.rfind("Luz de calle",0)==0) o->visible=on; } world->touch(); }
   struct Room { float x0,x1,z0,z1,h; }; std::vector<Room> rooms; LightHandle glow, fill; float power=0.f, haze=0.f;
@@ -62,6 +63,7 @@ struct PlayHost::Impl {
       if(m.rfind("fach_",0)==0){ const bool curtain=m=="fach_vidrio"||m=="fach_banda"; M.setSwitches(d.material,kSwitchFacade); M.setScalar(d.material,"Metallic",m=="fach_celda"?.86f:m=="fach_panel"?.52f:.14f); M.setScalar(d.material,"Specular",curtain?.24f:.07f); }
       if(full.find("ciudad2")!=std::string::npos) for(const char* g:{"asphalt","paint","yellow","losa","pavers","kerb","hormigon","zocalo"}) if(m==g){ M.setSwitches(d.material,M.switches(d.material)|kSwitchStreet); if(m!="zocalo") M.setScalar(d.material,"EmissiveIntensity",lit==1?1.f:0.f); }
       if(m.rfind("fach_",0)==0||m=="zocalo") M.setScalar(d.material,"EmissiveIntensity",lit==1?(m=="zocalo"?1.05f:1.15f):(m=="zocalo"?.55f:0.f)); if(m=="neon") M.setScalar(d.material,"EmissiveIntensity",lit==1?2.6f:1.1f);      // second city: neon burns by day too
+      if(m=="distrito"){ M.setScalar(d.material,"Specular",0.f); M.setScalar(d.material,"EmissiveIntensity",lit==1?.95f:.35f); d.castShadows=false; }
       const bool glass=m=="windows"||m=="office"||m=="lobby"; if(glass||m=="led") M.setScalar(d.material,"EmissiveIntensity",lit==1?(m=="led"?3.2f:m=="lobby"?.9f:1.f):0.f); }); }
 };
 PlayHost::PlayHost():i_(std::make_unique<Impl>()){}
@@ -90,7 +92,7 @@ bool PlayHost::start(rhi::IRenderDevice& device,const HostDesc& d,std::string* e
   { std::ifstream in(d.assetsRoot+"/models/park/park_layout.json",std::ios::binary); const std::string text((std::istreambuf_iterator<char>(in)),std::istreambuf_iterator<char>()); Json L; std::string pe; if(Json::parse(text,L,&pe)) for(const Json& r:L["rooms"].items()) m.rooms.push_back({r.at(0).asFloat(),r.at(1).asFloat(),r.at(2).asFloat(),r.at(3).asFloat(),r.at(4).asFloat()});
     for(ObjectId id:m.world->allIds()){ const Object* o=m.world->find(id); if(o&&o->light&&o->name=="Luz de local"){ LightDesc l=o->light->desc; m.world->find(id)->visible=false; m.world->touch(); l.enabled=false; m.power=l.intensity; m.glow=m.renderer->addLight(l); l.range=6.f; m.fill=m.renderer->addLight(l); } }
     m.world->incrementalSync=true; }
-  m.zones.create(*m.world,*m.renderer,*m.assets,*m.ed,d.assetsRoot); m.city2.create(*m.world,*m.renderer,*m.scene,d.assetsRoot); m.places.create(*m.world,*m.renderer,*m.ed,d.assetsRoot); m.car.create(*m.world,*m.renderer,*m.ed,d.assetsRoot);
+  m.zones.create(*m.world,*m.renderer,*m.assets,*m.ed,d.assetsRoot); m.city2.create(*m.world,*m.renderer,*m.scene,d.assetsRoot); m.places.create(*m.world,*m.renderer,*m.ed,d.assetsRoot); m.bits.create(m.city2,d.assetsRoot+"/models/park/ciudad2.json",(std::filesystem::path(d.projectDir).parent_path()/"cyberbits.txt").string()); m.bits.sound=[&m](const char* n,float v){ m.places.shot(n,v); }; m.car.create(*m.world,*m.renderer,*m.ed,d.assetsRoot);
   { std::ifstream in(d.assetsRoot+"/models/park/suelo.bin",std::ios::binary); char h[4]{}; uint32_t n[3]{}; in.read(h,4); in.read((char*)n,12); const size_t size=(size_t)n[0]*n[0]+(size_t)n[1]*n[2]*n[2];
     if(in&&std::string(h,4)=="SUE1"&&n[0]==800&&n[2]==200&&size<(64u<<20)){ m.soil.resize(size); in.read((char*)m.soil.data(),(std::streamsize)size); if(in){ m.soilN=n[0]; m.soilK=n[1]; m.soilC=n[2]; } } m.ed->parkAudio().underfoot=[&m](Vec3 p){ return m.underfoot(p); }; }
   m.ed->update(); m.assets->waitIdle(std::chrono::milliseconds(20000)); m.ed->update();
@@ -98,7 +100,7 @@ bool PlayHost::start(rhi::IRenderDevice& device,const HostDesc& d,std::string* e
   m.zones.settle(m.ed->rig()->feet()); m.tuned=0; m.scenery(); m.city2.update(m.ed->rig()->feet(),{},m.lit==1);
   return true; }
 void PlayHost::resize(uint32_t w,uint32_t h){ if(i_->ed&&w&&h) { i_->ed->resizeViewport(w,h); i_->car.setAspect((float)w/(float)h); } }
-void PlayHost::frame(float dt){ Impl& m=*i_; if(!m.ed) return; const uint64_t t0=cpuClockNs(); if(dt>0.f) m.fps=m.fps>0.f?m.fps*.95f+.05f/dt:1.f/dt; m.ed->setGpuMs(m.device->lastGpuFrameMs()); { NX_ZONE("host.scenery"); m.lamps(); m.scenery(); } { NX_ZONE("host.shops"); m.shops(); } { NX_ZONE("host.car"); m.car.update(std::min(dt,.1f),m.lit==1); } { NX_ZONE("host.zones"); if(m.ed->rig()){ const std::string fresh=m.zones.update(std::min(dt,.1f),m.car.busy()?m.car.at():m.ed->rig()->feet(),m.car.busy()?m.car.velocity():Vec3{}); if(!fresh.empty()) m.scenery(fresh); if(m.city2.update(m.car.busy()?m.car.at():m.ed->rig()->feet(),m.car.busy()?m.car.velocity():Vec3{},m.lit==1,std::min(dt,.1f))||true) { m.car.posts(m.city2.posts()); m.car.walls(m.city2.walls()); m.renderer->settings.visibility.occlusion=!m.renderer->occluderBoxes.empty(); } m.zones.away(m.city2.away()); m.tuned=0; size_t n=0; m.renderer->forEachDrawable([&](const Drawable&){ n++; }); m.tuned=n; } } { NX_ZONE("host.places"); m.places.update(std::min(dt,.1f),m.lit==1,m.car.busy()); }
+void PlayHost::frame(float dt){ Impl& m=*i_; if(!m.ed) return; const uint64_t t0=cpuClockNs(); if(dt>0.f) m.fps=m.fps>0.f?m.fps*.95f+.05f/dt:1.f/dt; m.ed->setGpuMs(m.device->lastGpuFrameMs()); { NX_ZONE("host.scenery"); m.lamps(); m.scenery(); } { NX_ZONE("host.shops"); m.shops(); } { NX_ZONE("host.car"); m.car.update(std::min(dt,.1f),m.lit==1); } { NX_ZONE("host.zones"); if(m.ed->rig()){ const std::string fresh=m.zones.update(std::min(dt,.1f),m.car.busy()?m.car.at():m.ed->rig()->feet(),m.car.busy()?m.car.velocity():Vec3{}); if(!fresh.empty()) m.scenery(fresh); if(m.city2.update(m.car.busy()?m.car.at():m.ed->rig()->feet(),m.car.busy()?m.car.velocity():Vec3{},m.lit==1,std::min(dt,.1f))||true) { m.car.posts(m.city2.posts()); m.car.walls(m.city2.walls()); m.renderer->settings.visibility.occlusion=!m.renderer->occluderBoxes.empty(); } m.zones.away(m.city2.away()); m.tuned=0; size_t n=0; m.renderer->forEachDrawable([&](const Drawable&){ n++; }); m.tuned=n; } } { NX_ZONE("host.bits"); if(m.ed->rig()) m.bits.update(std::min(dt,.1f),m.car.busy()?m.car.at():m.ed->rig()->feet(),m.car.busy()); } { NX_ZONE("host.places"); m.places.update(std::min(dt,.1f),m.lit==1,m.car.busy()); }
   { ShadowSettings& sh=m.renderer->settings.shadows; const bool ride=m.car.busy(), low=m.renderer->settings.lite; sh.maxDistance=ride?(low?64.f:90.f):(low?28.f:45.f); sh.cascadeCount=ride?3:2; }   // at speed the shadows have to be there long before the car is
   m.ed->simulate(std::min(dt,.1f));
   { FogSettings& fg=m.renderer->settings.fog; const float x=m.car.busy()?m.car.at().x:m.ed->rig()?m.ed->rig()->feet().x:0.f, k=m.lit==1?std::max(0.f,std::min(1.f,(x-900.f)/400.f)):0.f; m.haze+=(k-m.haze)*.05f; fg.tintFromSky=m.haze<.02f; if(!fg.tintFromSky){ const Vec3 h=m.renderer->skyState().horizon; fg.color=h*(1.f-m.haze)+Vec3{.075f,.030f,.120f}*m.haze; m.renderer->settings.sky.ambientIntensity*=1.f+1.7f*m.haze; }
@@ -118,7 +120,8 @@ void PlayHost::setGraphics(const GraphicsOptions& o){ Impl& m=*i_; if(!m.rendere
   s.sharpness=std::max(0.f,std::min(1.f,o.sharpness));
   if(o.detail==Detail::Smooth){ s.renderScale=.7f; s.dynamicResolution.minScale=.8f; } else if(o.detail==Detail::Sharp) s.dynamicResolution.enabled=false; }
 void PlayHost::drive(float steer,float gas,float brake,bool hand){ i_->car.input({steer,gas,brake,hand}); }
-void PlayHost::use(){ i_->places.use(); } void PlayHost::goToFloor(int l){ i_->places.go(l); } PlaceState PlayHost::place()const{ return i_->places.state(); }
+void PlayHost::use(){ if(place().prompt==5) i_->bits.buy(i_->ed->rig()->feet()); else i_->places.use(); } void PlayHost::goToFloor(int l){ i_->places.go(l); } PlaceState PlayHost::place()const{ PlaceState s=i_->places.state(); if(!s.prompt&&!s.cabin&&!i_->car.busy()&&i_->ed->rig()&&i_->bits.offer(i_->ed->rig()->feet())>=0) s.prompt=5; return s; }
+int64_t PlayHost::money()const{ return i_->bits.balance(); } std::string PlayHost::moneyText()const{ return Bits::text(i_->bits.balance()); } std::string PlayHost::moneyEvent()const{ return i_->bits.event(); }
 void PlayHost::carAction(){ i_->car.action(); }
 void PlayHost::carLights(){ i_->car.toggleLights(); } void PlayHost::carShift(int d){ i_->car.shift(d); } void PlayHost::carManual(){ i_->car.toggleManual(); }
 CarState PlayHost::car()const{ return i_->car.state(); }
@@ -132,6 +135,7 @@ bool PlayHost::attachAudio(std::unique_ptr<audio::IAudioBackend> b){ setVolume(1
 void PlayHost::setVolume(float v){ if(i_->ed) i_->ed->audioSystem().setMasterVolume(v*1.4f); }   // phone speakers are small; the mixer's limiter catches the peaks
 void PlayHost::renderAudio(float* s,int n){ if(i_->ed) i_->ed->audioSystem().mixer().render(s,n); }
 std::string PlayHost::zones()const{ return i_->city2.inside()?i_->city2.report():i_->zones.report(); }
+std::string PlayHost::district()const{ return i_->city2.district(); }
 std::string PlayHost::audioReport()const{ if(!i_->ed) return ""; const auto& c=i_->ed->parkAudio().count; const auto m=i_->ed->audioSystem().mixer().stats(); char b[320];
   std::snprintf(b,sizeof b,"cesped %d asfalto %d vereda %d tierra %d grava %d madera %d piso %d metal %d arena %d | steps %d water %d jumps %d landings %d splashes %d strokes %d birds %d gulls %d | voices %d peak %.2f limited %llu",c.ground[0],c.ground[1],c.ground[2],c.ground[3],c.ground[4],c.ground[5],c.ground[6],c.ground[7],c.ground[8],c.steps,c.waterSteps,c.jumps,c.landings,c.splashes,c.strokes,c.birds,c.gulls,m.active,m.peak,(unsigned long long)m.limited); return b; }
 std::string PlayHost::stats()const{ const Impl& m=*i_; if(!m.renderer) return ""; char b[256];

@@ -48,3 +48,11 @@ n = int(8.0 * R); t = np.arange(n) / R; x = np.zeros(n)   # crickets: several in
 for f0, per, g in ((4150, .92, 1.0), (4480, 1.13, .55), (3900, 1.37, .4), (4700, .81, .25)):
     ph = (t + rng.uniform(0, per)) % per; on = ph < .30; pulse = np.clip(np.sin(2 * np.pi * ph / .05), 0, 1) ** 1.5; x += g * on * pulse * np.sin(2 * np.pi * f0 * t)
 x = x + .05 * band(n, 2500, 6000); save("crickets", loop(x, .5), .45)
+
+def bell(notes, dur, bright=.35):   # cyberbits: short glassy notes
+    n = int(dur * R); t = np.arange(n) / R; x = np.zeros(n)
+    for a, f0, g in notes: d = np.maximum(0, t - a); on = t > a; x += g * on * np.exp(-d / .09) * (np.sin(2 * np.pi * f0 * d) + bright * np.sin(2 * np.pi * 2.76 * f0 * d) * np.exp(-d / .03))
+    return x * np.minimum(1, (dur - t) / .03)
+save("bits", bell([(0, 1320, .8), (.07, 1980, 1.), (.14, 2640, .7)], .55), .5)
+save("compra", bell([(0, 990, .9), (.09, 1485, 1.)], .5) + .25 * np.pad(band(int(.05 * R), 1200, 6000), (0, int(.5 * R) - int(.05 * R))), .5)
+save("sin_bits", bell([(0, 330, 1.), (.13, 262, 1.)], .45, .1), .45)

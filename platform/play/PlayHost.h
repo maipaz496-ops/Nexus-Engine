@@ -13,7 +13,7 @@ enum class Detail:uint8_t { Smooth, Balanced, Sharp, Full };
 struct GraphicsOptions { Detail detail=Detail::Balanced; bool shadows=true; float sharpness=.7f; };
 // The electric car. near: its driver can get in; gear: 'P', 'D' or 'R'.
 struct CarState { bool near=false, driving=false, lights=false, inside=false, braking=false; float kmh=0, height=0; char gear='P'; int number=1; bool manual=false; };   // number: 1..6 while gear is 'D'
-// The buildings. prompt: 0 nothing, 1 open the door, 2 close it, 3 call the lift, 4 it is coming; cabin: inside the lift, level 0..floors, floors+1 = roof terrace.
+// The buildings. prompt: 0 nothing, 1 open the door, 2 close it, 3 call the lift, 4 it is coming, 5 buy at the counter; cabin: inside the lift, level 0..floors, floors+1 = roof terrace.
 struct PlaceState { int prompt=0, floors=0, level=0, target=0; bool cabin=false, moving=false; };
 struct HostDesc { std::string assetsRoot, projectDir; uint32_t width=720,height=1600; uint64_t deviceMemory=0; Quality quality=Quality::Low; bool backgroundLoading=true, fixedResolution=false; };
 class PlayHost {
@@ -32,7 +32,8 @@ public:
   bool attachAudio(std::unique_ptr<audio::IAudioBackend> b); void setVolume(float v);
   void renderAudio(float* stereo,int frames);      // manual pump for the preview tool (no backend attached)
   std::string audioReport()const;
-  std::string stats()const; std::string zones()const;     // letters of the loading zones in detail, the current one first
+  std::string stats()const; std::string zones()const; std::string district()const;
+  int64_t money()const; std::string moneyText()const, moneyEvent()const;           // cyberbits: balance, "1.200 \u0243", last movement as "<number>:<text>"     // letters of the loading zones in detail, the current one first
 private:
   struct Impl; std::unique_ptr<Impl> i_;
 };

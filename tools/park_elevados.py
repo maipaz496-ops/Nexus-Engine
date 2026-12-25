@@ -87,9 +87,27 @@ def tren_via(bend, lod, kind_=None):
             for x in (-20, 0, 20): me.box('led', V(x - 6, Y + 4.92, s_ * 6. - .12), V(x + 6, Y + 4.99, s_ * 6. + .12), 'xXzZy')
             for x in (-31, 31):
                 if s_ > 0: me.box('hormigon', V(x - 1, 0, 6.2) if False else V(x - .6, Y - 3, 4.4), V(x + .6, Y - .5, 7.4))
-        for k_, x in ((-1, -14.), (1, 14.)):
-            for z_, n_ in ((8.68, 1), (-8.68, -1)): u = V(n_, 0, 0); o = V(x, Y + 6.1, z_); w_, h_ = 9.6, 2.4; q = SCREEN['s1' if k_ < 0 else 's6']; Q = [o + u * a_ + V(0, b_, 0) for a_, b_ in ((-w_ / 2, -h_ / 2), (w_ / 2, -h_ / 2), (w_ / 2, h_ / 2), (-w_ / 2, h_ / 2))]; me.quad('neon', Q, V(0, 0, n_), u, [(q[0] / 1024, (q[1] + q[3]) / 1024), ((q[0] + q[2]) / 1024, (q[1] + q[3]) / 1024), ((q[0] + q[2]) / 1024, q[1] / 1024), (q[0] / 1024, q[1] / 1024)]); me.box('oscuro', V(x - w_ / 2 - .1, Y + 4.8, z_ - n_ * .3), V(x + w_ / 2 + .1, Y + 7.4, z_ - n_ * .02), 'xXzZY')
     return me
+DIS = ['Monte Lincoln', 'Everest', 'Distrito 27', 'Hikaru', 'Kukoi', 'Akijiko', 'Onojo']                                    # the same limits as City2::district
+def barrio(x, z): return (3 if z < 200 else 4) if x < 1950 else ((0 if z < -200 else 1 if z < 200 else 5) if x < 2750 else (2 if z < 200 else 6))
+def nombre(me, k, c, n, w, h):
+    """the board of a district: its middle c, facing n"""
+    n = V(*n); u = np.cross(V(0, 1, 0), n); c = V(*c); x, y = k % 2 * .5, k // 2 * .25; Q = [c + u * a - V(0, b, 0) for a, b in ((-w / 2, h / 2), (w / 2, h / 2), (w / 2, -h / 2), (-w / 2, -h / 2))]; me.quad('distrito', Q, n, u, [(x + .002, y + .247), (x + .498, y + .247), (x + .498, y + .003), (x + .002, y + .003)])
+    p, q = c - u * (w / 2 + .1) - V(0, h / 2 + .1, 0) - n * .36, c + u * (w / 2 + .1) + V(0, h / 2 + .1, 0) - n * .11; me.box('oscuro', p, q, 'xXzZYy')
+def cartel(k):
+    """road sign over the right half of an avenue, for whoever drives towards +x"""
+    me = Mesh(); me.box('mastil', V(-.16, 0, 10.74), V(.16, 8.1, 11.06), 'xXzZY'); me.box('mastil', V(-.12, 7.55, .9), V(.12, 7.85, 10.8), 'xXyYz'); me.box('mastil', V(-.12, 6.35, .9), V(.12, 6.6, 10.8), 'xXyYz'); nombre(me, k, (-.44, 7.1, 4.6), (-1, 0, 0), 7., 1.75); return me
+def ficha(v):
+    """a cyberbit chip, 70 cm: six sides, the sign on both faces"""
+    me = Mesh(); R_, t_ = .36, .045; A = [math.pi / 6 + k * math.pi / 3 for k in range(6)]; P = [(R_ * math.cos(a), R_ * math.sin(a)) for a in A]; x0, y0, s_ = .5 + v * .125, .75, .125
+    for sg in (-1, 1):
+        for a, b in ((0, 1), (2, 3), (4, 5)):
+            q = [(0, 0), P[a], P[b], P[(b + 1) % 6]]; me.quad('distrito', [V(x, y, sg * t_) for x, y in q], V(0, 0, sg), V(sg, 0, 0), [(x0 + s_ * (.5 + sg * x / .76), y0 + .25 * (.5 - y / .76)) for x, y in q])
+    for k in range(6): (a, b), (c, d) = P[k], P[(k + 1) % 6]; me.quad('distrito', [V(a, b, -t_), V(c, d, -t_), V(c, d, t_), V(a, b, t_)], unit(V(a + c, b + d, 0)), V(0, 0, 1), [(x0 + s_ * .5, y0 + .012)] * 4)
+    return me
+def andenes(k):
+    """the name on both sides of a station"""
+    me = Mesh(); [nombre(me, k, (x, TY + 6.1, s_ * 8.7), (0, 0, s_), 9.6, 2.4) for s_ in (-1, 1) for x in (-14., 14.)]; return me
 def portico():
     """a sign bridge over the motorway"""
     me = Mesh(); Y = HY
@@ -121,7 +139,9 @@ def lejano(col):
     bx(col, -2.2, 2.2, .28, .88, .9); bx('negro', -1.4, 1., .88, 1.38, .78)
     for z_ in (-.6, .6): [me.quad('zocalo', [V(x, y0, z_ - .26), V(x, y0, z_ + .26), V(x, y1, z_ + .26), V(x, y1, z_ - .26)], V(n_, 0, 0), V(0, 0, 1), sw(n)) for x, n_, n, y0, y1 in ((2.23, 1, 'farol', .48, .72), (-2.23, -1, 'rojo', .54, .76))]
     return me
-KM.update(luz_tren=dict(base=(.9, .8, .6), emis=(1, .84, .56), power=1.6, rough=.5), faro=dict(base=(1, 1, 1), emis=(1, .97, .88), power=6, rough=.5))
+for k in range(3): c2[f'CB{k}_NOLOD'] = ficha(k)
+for k in range(len(DIS)): c2[f'CA{k}N_NOLOD'] = c2[f'CA{k}F_NOLOD'] = cartel(k); c2[f'ES{k}N_NOLOD'] = c2[f'ES{k}F_NOLOD'] = andenes(k)
+KM.update(distrito=dict(tex='distritos.jpg', emisTex='distritos.jpg', emis=(1, 1, 1), power=1, rough=.9), luz_tren=dict(base=(.9, .8, .6), emis=(1, .84, .56), power=1.6, rough=.5), faro=dict(base=(1, 1, 1), emis=(1, .97, .88), power=6, rough=.5))
 for lod, q in ((0, 'N'), (1, 'F')):
     c2[f'H{q}_NOLOD'] = autopista(False, lod); c2[f'HC{q}_NOLOD'] = autopista(True, lod); c2[f'T{q}_NOLOD'] = tren_via(False, lod); c2[f'TC{q}_NOLOD'] = tren_via(True, lod); c2[f'TS{q}_NOLOD'] = tren_via(False, lod, 'est'); c2[f'TP{q}_NOLOD'] = tren_via(False, lod, 'portal')
 for c in range(4): c2[f'L{c}_NOLOD'] = guide(ruta(False), HW, HY - .12, c, .9); c2[f'LC{c}_NOLOD'] = guide(ruta(True), HW, HY - .12, c, .9); c2[f'M{c}_NOLOD'] = guide(ruta(False), TW, TY - .2, c, .8); c2[f'MC{c}_NOLOD'] = guide(ruta(True), TW, TY - .2, c, .8)
@@ -134,9 +154,20 @@ def vueltas(loop, straight, bend, rail):
     return [[k, x, z, t, distrito(x, z)] for k, x, z, t in U_]
 EST = {(2150., 100.), (2150., -300.), (2650., 900.), (3150., 800.), (2650., -500.)}
 ELEV = vueltas(HLOOP, lambda x, z: 'H', 'HC', 0) + vueltas(TLOOP, lambda x, z: 'TS' if (x, float(z)) in EST else 'TP' if x == 3150 and -200 < z < 600 else 'T', 'TC', 1)
+RUMBO = {0: (1, 0), 1: (0, -1), 2: (-1, 0), 3: (0, 1)}                                         # where a unit turned by q quarters looks along its +x
+def senales():
+    out = [['CA3', 1222., 200., 0, 0]]                                                        # at the end of the bridge
+    def put(x, z, q): dx, dz = RUMBO[q]; rx, rz = -dz, dx; a = barrio(x + rx * 5, z + rz * 5); b = barrio(x - dx * 90 + rx * 5, z - dz * 90 + rz * 5); a != b and out.append([f'CA{a}', x, z, q, 0])
+    for z in (-500., -200., 200., 600., 900.):
+        for x in (1950., 2750.): put(x + 44, z, 0); put(x - 44, z, 2)
+    for x in (1250., 1650., 2150., 2650., 3150.):
+        for z in (-200., 200.): put(x, z + 44, 3); put(x, z - 44, 1)
+    return out
+SEN = senales(); ELEV += SEN + [[f'ES{barrio(x, z)}', x, z, 1 if x in TLOOP[:2] and z not in TLOOP[2:] else 0, 0] for x, z in sorted(EST)]
 PIL = []
 for k, x, z, t, _ in ELEV:                                                                        # what stands on the ground: the feet of the columns (not those of the railway on top of the motorway)
-    if k == 'TP': continue
+    if k[:2] in ('TP', 'ES'): continue
+    if k[:2] == 'CA': a, b = 0, 10.9; [(a, b) for _ in ()]; q_ = RUMBO[t]; PIL.append((x - q_[1] * 10.9, z + q_[0] * 10.9, .2, .2)); continue
     for a, b in ([(-25, 0), (25, 0)] if k in ('H', 'T', 'TS') else [(25, .4), (.4, 25)]):
         l_, w_ = (1.6, 1.15) if abs(a) > abs(b) else (1.15, 1.6)
         for _ in range(t): a, b = b, -a; l_, w_ = w_, l_

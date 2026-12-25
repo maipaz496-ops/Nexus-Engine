@@ -51,7 +51,7 @@ void run(){
     const auto now=std::chrono::steady_clock::now(); const float dt=std::chrono::duration<float>(now-last).count(); last=now;
     host->frame(dt>0.f?dt:.016f); (void)win;
     { const auto c=host->car(); std::lock_guard<std::mutex> l(g.mu); g.car[0]=c.near; g.car[1]=c.driving; g.car[2]=c.kmh; g.car[3]=c.gear=='D'?2.f:c.gear=='R'?1.f:0.f; g.car[4]=c.lights; g.car[5]=c.inside; g.car[6]=c.braking; g.car[7]=(float)c.number; g.car[8]=c.manual; const auto p=host->place(); g.place[0]=(float)p.prompt; g.place[1]=p.cabin; g.place[2]=p.moving; g.place[3]=(float)p.floors; g.place[4]=(float)p.level; g.place[5]=(float)p.target; }
-    if(frames++%20==0){ std::string s="ok\n"+dev->deviceName()+"\n"+host->stats(); { s+="\n"; for(const auto& t:dev->passTimes()){ char b[48]; std::snprintf(b,sizeof b,"%s %.1f  ",t.name.c_str(),t.ms); s+=b; } } const auto di=dev->diagnostics(); if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; setStatus(s); std::lock_guard<std::mutex> l(g.mu); g.clock=host->timeOfDay(); }
+    if(frames++%20==0){ std::string s="ok|"+host->district()+"|"+host->moneyText()+"|"+host->moneyEvent()+"\n"+dev->deviceName()+"\n"+host->stats(); { s+="\n"; for(const auto& t:dev->passTimes()){ char b[48]; std::snprintf(b,sizeof b,"%s %.1f  ",t.name.c_str(),t.ms); s+=b; } } const auto di=dev->diagnostics(); if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; setStatus(s); std::lock_guard<std::mutex> l(g.mu); g.clock=host->timeOfDay(); }
   }
 }
 }

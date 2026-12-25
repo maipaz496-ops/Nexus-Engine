@@ -27,6 +27,7 @@ void City2::create(World& w,Renderer& r,Scene& s,const std::string& assets){
     for(const Json& k:L["kinds"].items()){ Kind n; n.top=k["top"].asFloat(); for(const Json& q:k["solids"].items()) n.solid.push_back({q.at(0).asFloat(),q.at(1).asFloat(),q.at(2).asFloat(),q.at(3).asFloat(),0.f,n.top});
       for(const Json& q:k["occ"].items()) n.hides.push_back({Vec3{q.at(0).asFloat(),q.at(2).asFloat(),q.at(4).asFloat()},Vec3{q.at(1).asFloat(),q.at(3).asFloat(),q.at(5).asFloat()}}); for(const Json& q:k["luz"].items()) n.glow.push_back({q.at(0).asFloat(),q.at(2).asFloat(),q.at(1).asFloat()}); kinds_.push_back(std::move(n)); }
     for(const Json& q:L["lots"].items()){ Lot l; l.kind=(int)q.at(0).asNumber(); l.at={q.at(1).asFloat(),.12f,q.at(2).asFloat()}; l.turn=(int)q.at(3).asNumber()&3; if(l.kind>=0&&l.kind<(int)kinds_.size()) lots_.push_back(l); } built_.resize(lots_.size()); }
+  if(L["districts"].isArray()) for(const Json& n:L["districts"].items()) names_.push_back(n.asString());
   if(const Json& E=L["elev"];E.isObject()){
     for(const Json& u:E["units"].items()) units_.push_back({u.at(0).asString(),Vec3{u.at(1).asFloat(),0,u.at(2).asFloat()},(int)u.at(3).asNumber()&3,(int)u.at(4).asNumber()&3}); up_.resize(units_.size());
     for(const Json& q:E["feet"].items()) feet_.push_back({q.at(0).asFloat()-q.at(2).asFloat(),q.at(0).asFloat()+q.at(2).asFloat(),q.at(1).asFloat()-q.at(3).asFloat(),q.at(1).asFloat()+q.at(3).asFloat(),0.f,9.f});
@@ -46,6 +47,10 @@ bool City2::collect(){
   for(Room& q:rooms_){ ObjectId id=0; for(ObjectId o:w_->allIds()){ const Object* b=w_->find(o); if(b&&b->name=="Local "+q.name) id=o; } const ModelInstance* m=id?w_->modelInstance(id):nullptr; if(!m) continue; std::unordered_map<uint32_t,std::string> nm; for(Entity e:m->nodes) if(e.valid()) nm[e.index]=q.name+":"+s.get(e).name;
     r_->forEachDrawable([&](Drawable& d){ auto it=nm.find(d.entity.index); if(it==nm.end()) return; Drawable c=d; c.visible=true; c.castShadows=false; kit_[it->second].push_back(c); d.visible=false; }); }
   std::unordered_map<uint32_t,bool> own; for(Entity e:k->nodes) if(e.valid()) own[e.index]=true; r_->forEachDrawable([&](Drawable& d){ if(own.count(d.entity.index)) d.visible=false; }); return true; }
+Entity City2::spawn(const std::string& n){ auto it=kit_.find(n); if(!ready_||it==kit_.end()) return {}; Piece q; put(q,it->second,{0,-60.f,0},0,1,true); return q.parts.empty()?Entity{}:q.parts[0]; }
+void City2::move(Entity e,Vec3 at,float yaw){ Node& n=s_->get(e); n.position=at; n.rotation=Quat::fromAxisAngle({0,1,0},yaw); }
+void City2::drop(Entity e){ s_->destroy(e); r_->removeDeadDrawables(*s_); }
+int City2::counterAt(Vec3 p)const{ if(near_<0) return -1; const Shop& s=shops_[(size_t)near_]; const Vec3 q=within(s,p); return s.p.level==2&&std::fabs(q.x)<2.9f&&q.z<-6.3f&&q.z>-9.2f&&q.y>-.4f&&q.y<2.f?s.kind:-1; }
 Vec3 City2::within(const Shop& s,Vec3 p)const{ return turned(p-s.at,(4-s.turn)&3); }
 int City2::floorAt(Vec3 p)const{ if(near_<0) return -1; const Shop& s=shops_[(size_t)near_]; const Vec3 q=within(s,p); return std::fabs(q.x)<6.f&&q.z<.05f&&q.z>-11.f&&q.y>-.4f&&q.y<4.f?rooms_[(size_t)s.kind].floor:-1; }
 bool City2::room(Vec3 p,float r[5])const{ if(near_<0) return false; const Shop& s=shops_[(size_t)near_]; if(s.p.level!=2) return false; (void)p; const AABB b=turned(AABB{Vec3{-5.8f,0,-10.8f},Vec3{5.8f,4.2f,0.f}},s.turn,s.at); r[0]=b.min.x; r[1]=b.max.x; r[2]=b.min.z; r[3]=b.max.z; r[4]=4.2f; return true; }
@@ -95,8 +100,9 @@ void City2::traffic(float dt){
   for(Mover& m:cars_){ if(!m.e.valid()) continue; const int lane=m.kind%4, i=m.kind/4; const bool back=lane>1; const float speed=(lane&1)?23.f:29.f, off=(lane&1)?4.45f:1.85f; const double shift=clock_*speed;   // a car is number k of its lane for ever; the pool only decides who draws it
     const double base=back?(double)(R-mid):(double)mid; int64_t k=(int64_t)std::floor((base-480.0-shift)/gapm); k+=((int64_t)i-k%each+each)%each; const float jitter=rnd((float)(k%997),(float)lane)*50.f; double s=shift+(double)k*gapm+jitter; Vec3 p; float yaw; road_.at((float)std::fmod(back?R*8.0-std::fmod(s,(double)R):s+R*8.0,(double)R),back?-off:off,p,yaw); if(!near_) p.y=-60.f; place(m.e,p,back?yaw+kPi:yaw); }
   s_->updateTransforms(); }
+int City2::district(float x,float z){ return x<1950.f?(z<200.f?3:4):x<2750.f?(z<-200.f?0:z<200.f?1:5):z<200.f?2:6; }   // as barrio() in tools/park_elevados.py
 bool City2::update(Vec3 at,Vec3 v,bool night,float dt){
-  if(!ok_) return false; const bool jump=!ready_||length(at-at_)>30.f; int light=jump?999:5, corners=jump?999:1; at_=at;   // a few pieces per frame, so that no frame has to wait; all of them after a jump
+  if(!ok_) return false; if(!names_.empty()){ if(at.x<x0_) here_.clear(); else { const int k=district(at.x,at.z); bool stay=false; for(int i=0;i<4;i++){ const int n=district(at.x+(i==0?15.f:i==1?-15.f:0.f),at.z+(i==2?15.f:i==3?-15.f:0.f)); stay=stay||(n<(int)names_.size()&&names_[(size_t)n]==here_); } if(!stay&&k<(int)names_.size()) here_=names_[(size_t)k]; } } const bool jump=!ready_||length(at-at_)>30.f; int light=jump?999:5, corners=jump?999:1; at_=at;   // a few pieces per frame, so that no frame has to wait; all of them after a jump
   if(!ready_){ if(!collect()) return false; ready_=true; put(towers_,kit_["PT"],{}); }
   dirty_=dead_=false; const Vec3 ahead=at+v*.8f; const float bx=x0_-800.f;
   for(int b=0;b<12;b++){ const int bi=b%4, bj=b/4; const float X=x0_+500.f*(float)bi, Z=z0_+500.f*(float)bj, d=std::min(gap(at,X,X+500.f,Z,Z+500.f),gap(ahead,X,X+500.f,Z,Z+500.f)); Piece& p=blocks_[(size_t)b];
@@ -111,7 +117,7 @@ bool City2::update(Vec3 at,Vec3 v,bool night,float dt){
   { int whole=jump?999:1; for(size_t i=0;i<lots_.size();i++){ const Lot& l=lots_[i]; Piece& p=built_[i]; const float q=std::min(gap(at,l.at.x-36.f,l.at.x+36.f,l.at.z-36.f,l.at.z+36.f),gap(ahead,l.at.x-36.f,l.at.x+36.f,l.at.z-36.f,l.at.z+36.f)); const int lv=q<(p.level==2?tall+12.f:tall)?2:q<(p.level==1?1680.f:1620.f)?1:0;   // beyond that the far plane would cut it in two
       if(lv==p.level||(p.level&&--whole<0)) continue; clear(p); p.level=(uint8_t)lv; if(lv) put(p,kit_[(lv==2?"EN":"EF")+std::to_string(l.kind)],l.at,kPi*.5f*(float)l.turn,1.f,lv==1); } }
   { int some=jump?999:2; for(size_t i=0;i<units_.size();i++){ const Unit& u=units_[i]; Piece& p=up_[i]; const float q=std::min(gap(at,u.at.x-50.f,u.at.x+50.f,u.at.z-50.f,u.at.z+50.f),gap(ahead,u.at.x-50.f,u.at.x+50.f,u.at.z-50.f,u.at.z+50.f)); const int lv=q<(p.level==2?72.f:60.f)?2:q<(p.level==1?1680.f:1620.f)?1:0;
-      if(lv==p.level||(p.level&&--some<0)) continue; clear(p); p.level=(uint8_t)lv; if(!lv) continue; const float yaw=kPi*.5f*(float)u.turn; put(p,kit_[u.kind+(lv==2?"N":"F")],u.at,yaw,1.f,lv==1); const bool bend=u.kind.size()>1&&u.kind[1]=='C'; put(p,kit_[std::string(u.kind[0]=='H'?"L":"M")+(bend?"C":"")+std::to_string(u.col)],u.at,yaw,1.f,true); } }
+      if(lv==p.level||(p.level&&--some<0)) continue; clear(p); p.level=(uint8_t)lv; if(!lv) continue; const float yaw=kPi*.5f*(float)u.turn; put(p,kit_[u.kind+(lv==2?"N":"F")],u.at,yaw,1.f,lv==1); if(u.kind[0]!='H'&&u.kind[0]!='T') continue; const bool bend=u.kind.size()>1&&u.kind[1]=='C'; put(p,kit_[std::string(u.kind[0]=='H'?"L":"M")+(bend?"C":"")+std::to_string(u.col)],u.at,yaw,1.f,true); } }
   { const float d=at.x-(x0_-800.f); const int lv=d>=far?2:d>(first_.level?260.f:300.f)?1:0; if(lv!=first_.level){ clear(first_); first_.level=(uint8_t)lv; if(lv==1) put(first_,kit_["C1"],{},0,1,true); } }      // 2: too far to be seen at all
   premises(dt); traffic(dt); if(dead_) r_->removeDeadDrawables(*s_); if(dirty_) s_->updateTransforms();
   if(night!=night_||std::hypot(at.x-pool_.x,at.z-pool_.z)>6.f||std::fabs(at.y-pool_.y)>4.f) pools(night);

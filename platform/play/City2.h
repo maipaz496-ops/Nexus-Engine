@@ -22,6 +22,9 @@ public:
   bool inside()const{ return ok_&&at_.x>x0_-800.f+2.f; }
   bool away()const{ return first_.level!=0; }             // the first city is drawn as one mesh
   int cornerAt(float x,float z,float& u,float& v)const;    // which kind of corner lies there and where in it (metres from its north-west); -1: none
+  Entity spawn(const std::string& kit); void move(Entity e,Vec3 at,float yaw); void drop(Entity e);        // loose pieces of the kit (chips); an invalid entity until the kit is loaded
+  int counterAt(Vec3 p)const; const std::string& shopName(int kind)const{ return rooms_[(size_t)kind].name; }   // kind of shop whose counter p stands at, -1 none
+  const std::string& district()const{ return here_; }     // the one the player is in ("" outside the second city); it changes 15 m past the limit
   std::string report()const;                              // "2 D7": the corner the player is at (row letter, column number), or "puente"
   const std::vector<Vec3>& posts()const{ return posts_; } // trunks and lamp posts next to the player: x, radius, z
   const std::vector<CarSim::Box>& walls()const{ return walls_; }   // buildings next to the player
@@ -45,6 +48,6 @@ private:
   void cell(int c,int level); void stretch(int k,int level); static float gap(Vec3 p,float x0,float x1,float z0,float z1);
   World* w_=nullptr; Renderer* r_=nullptr; Scene* s_=nullptr; bool ok_=false, ready_=false, night_=false; float x0_=0,z0_=0,size_=100; int ni_=0,nj_=0; Vec3 at_{}, pool_{0,-999.f,0};
   std::vector<int> kind_; std::vector<Corner> corner_; std::vector<Lamp> bridgeLamps_; std::map<std::string,Kit> kit_; std::vector<Piece> cells_, blocks_, spans_, built_; std::vector<Kind> kinds_; std::vector<Lot> lots_; std::vector<CarSim::Box> walls_; Piece deck_, towers_, first_;
-  std::vector<LightHandle> lights_; std::vector<Vec3> posts_; std::vector<ObjectId> solids_; ObjectId kitId_=0, treesId_=0; bool dirty_=false, dead_=false;
+  std::vector<LightHandle> lights_; std::vector<Vec3> posts_; std::vector<ObjectId> solids_; ObjectId kitId_=0, treesId_=0; bool dirty_=false, dead_=false; std::vector<std::string> names_; std::string here_; static int district(float x,float z);
 };
 }

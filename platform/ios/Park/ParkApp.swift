@@ -13,7 +13,8 @@ final class ParkAppDelegate: UIResponder, UIApplicationDelegate {
 final class ParkSurface: UIView { override class var layerClass: AnyClass { CAMetalLayer.self } }
 
 final class ParkViewController: UIViewController {
-  private let surface = ParkSurface(), controls = ParkControls(), message = UILabel()
+  private let surface = ParkSurface(), controls = ParkControls(), message = UILabel(), place = UILabel()
+  private var district = ""
   private lazy var panel = ParkSettings(controls: controls)
   private var started = false, ready = false, active = true
   private var timer: Timer?
@@ -32,10 +33,14 @@ final class ParkViewController: UIViewController {
     NSLayoutConstraint.activate([panel.centerXAnchor.constraint(equalTo: view.centerXAnchor), panel.bottomAnchor.constraint(equalTo: view.bottomAnchor), panel.widthAnchor.constraint(lessThanOrEqualToConstant: 560), wide, panel.heightAnchor.constraint(lessThanOrEqualTo: view.heightAnchor, multiplier: 0.72)])
     message.text = "Nexus Park\n\nCargando el parque…"; message.textColor = .white; message.font = .systemFont(ofSize: 17); message.numberOfLines = 0; message.textAlignment = .center
     message.frame = view.bounds.insetBy(dx: 24, dy: 24); message.autoresizingMask = [.flexibleWidth, .flexibleHeight]; view.addSubview(message)
+    place.textColor = .white; place.font = .systemFont(ofSize: 30, weight: .heavy); place.textAlignment = .center; place.alpha = 0; place.isUserInteractionEnabled = false   // name of the district on the way in
+    place.layer.shadowColor = UIColor.black.cgColor; place.layer.shadowOpacity = 0.9; place.layer.shadowRadius = 6; place.layer.shadowOffset = .zero
+    place.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(place)
+    NSLayoutConstraint.activate([place.centerXAnchor.constraint(equalTo: view.centerXAnchor), place.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 84)])
     let nc = NotificationCenter.default
     nc.addObserver(self, selector: #selector(leave), name: UIApplication.willResignActiveNotification, object: nil)
     nc.addObserver(self, selector: #selector(enter), name: UIApplication.didBecomeActiveNotification, object: nil)
-    timer = Timer.scheduledTimer(withTimeInterval: 0.4, repeats: true) { [weak self] _ in self?.poll() }
+    timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in self?.poll() }
   }
 
   override func viewDidLayoutSubviews() {
@@ -58,8 +63,18 @@ final class ParkViewController: UIViewController {
       message.text = "No se pudo abrir el juego\n\n\(s.dropFirst(6).trimmingCharacters(in: .whitespacesAndNewlines))\n\n\(UIDevice.current.model) · iOS \(UIDevice.current.systemVersion)\nMandame una captura de esta pantalla."
     } else if s.hasPrefix("ok") {
       if !ready { ready = true; message.isHidden = true; controls.isHidden = false; controls.start(); setNeedsUpdateOfHomeIndicatorAutoHidden() }
-      controls.info = s.dropFirst(2).trimmingCharacters(in: .whitespacesAndNewlines)
+      let parts = s.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
+      let f = parts[0].dropFirst(3).split(separator: "|", omittingEmptySubsequences: false).map(String.init), name = f.first ?? ""
+      if f.count > 2 { controls.setMoney(f[1], f[2]) }
+      if name != district { district = name; if !name.isEmpty { show(name) } }
+      controls.info = parts.count > 1 ? parts[1].trimmingCharacters(in: .whitespacesAndNewlines) : ""
     }
+  }
+  private func show(_ name: String) {
+    place.layer.removeAllAnimations(); place.text = name.uppercased(); place.alpha = 0
+    UIView.animate(withDuration: 0.5, animations: { self.place.alpha = 1 }, completion: { done in
+      if done { UIView.animate(withDuration: 0.9, delay: 2.6, options: [], animations: { self.place.alpha = 0 }, completion: nil) }
+    })
   }
   @objc private func leave() { controls.reset(); NXPark.setPaused(true) }
   @objc private func enter() { NXPark.setPaused(false) }

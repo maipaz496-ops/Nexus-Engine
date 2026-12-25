@@ -236,7 +236,7 @@ c2['C1_NOLOD'] = me; print('first city from afar', me.tris(), {a: len(q['i']) //
 S2 = []; lx = lambda i: cx(i); hw = lambda i, s: 10 if i in s else 5
 def xr(i): return (X0 if i < 0 else lx(i) + hw(i, AVI), X0 + 2000 if i >= NI - 1 else lx(i + 1) - hw(i + 1, AVI))
 def zr(j): return (Z0 if j < 0 else cz(j) + hw(j, AVJ), Z0 + 1500 if j >= NJ - 1 else cz(j + 1) - hw(j + 1, AVJ))
-exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'park_cyber.py')).read()); exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'park_elevados.py')).read()); LOTS = lots(); KM.update(CM2); OWN2 = {'cesped', 'losa', *CM2}
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'park_cyber.py')).read()); exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'park_elevados.py')).read()); LOTS = lots(); KM.update(CM2); OWN2 = {'cesped', 'losa', 'distrito', *CM2}
 used2 = {k for m in c2.values() for k in m.m}; glb(f'{O}/ciudad2.glb', {k: ({a: b for a, b in m.items() if a not in ('tex', 'normal', 'emisTex')} if k not in OWN2 else m) for k, m in KM.items() if k in used2}, c2, [(n.replace('_NOLOD', ''), n, (0, 0, 0), 0, 1) for n in c2])
 # ---------------------------------------------------------------- solid parts: raised blocks, merged where no street separates them
 rx, rz = cx(RI), cz(RJ)
@@ -254,6 +254,15 @@ S2.append((xr(PARK[0])[0], xr(PARK[1] - 1)[1], zr(PARK[2])[0], zr(PARK[3] - 1)[1
 xw, xe, zn, zs_ = lx(0) - 10, lx(NI - 1) + 10, cz(0) - 10, cz(NJ - 1) + 10; S2 += [(X0, xw, Z0, 190.), (X0, xw, 210., Z0 + 1500), (xe, X0 + 2000, Z0, Z0 + 1500), (xw, xe, Z0, zn), (xw, xe, zs_, Z0 + 1500)]
 ed = np.linspace(-15, 15, 9); S2 += [(rx + a, rx + b, rz - w_, rz + w_) for a, b in zip(ed, ed[1:]) for w_ in (math.sqrt(max(.1, 225 - ((a + b) / 2) ** 2)),)]
 bs = [[round(float(v), 2) for v in (x, byl(x), byl(x + 20))] for x in st_[:-1]]
+r_ = np.random.default_rng(77); CHIPS = []                                                    # cyberbits lying about: x, y, z, worth. One on most street corners, some on the bridge and in the first city
+worth = lambda: int(r_.choice([100, 200, 500], p=[.62, .27, .11]))
+for j in range(NJ):
+    for i in range(NI):
+        hv, hh, arms, Q, ring = signature(i, j); L_ = [k for k in range(4) if Q[k] == 'L']
+        if ring or not all(arms) or not L_ or r_.random() < .15: continue
+        k = int(r_.choice(L_)); sx, sz = ((-1, -1), (1, -1), (-1, 1), (1, 1))[k]; CHIPS.append([round(cx(i) + sx * (hv + 3.5), 2), YB, round(cz(j) + sz * (hh + 3.5), 2), worth()])
+for x in np.arange(470., 1150., 110.): CHIPS.append([float(x), round(byl(x) + YB, 2), 212.3 if int(x) // 110 % 2 else 187.7, worth()])
+for a, b in ((186.2, 60.), (186.2, 128.), (213.8, 92.), (213.8, 168.), (186.2, 262.), (213.8, 330.), (60., 186.2), (128., 213.8), (262., 186.2), (330., 213.8)): CHIPS.append([a, .12, b, worth()])
 rd = lambda q: [round(float(v), 3) for v in q]; SPN = ['Platano', 'Fresno', 'Jacaranda']
-with open(f'{O}/ciudad2.json', 'w') as f: json.dump(dict(x0=X0, z0=Z0, cell=C_, ni=NI, nj=NJ, cells=CELL, corners=[dict(trees=[[SPN.index(sp), *rd(p)] for p, sp in m['trees']], lamps=[rd(l) for l in m['lamps']]) for m in made], solids=[rd(b) for b in S2], top=YB, kinds=[dict(solids=[rd(q) for q in e['solids']], occ=[rd(q) for q in e['occ']], luz=[rd(q) for q in e['luz']], muros=[rd(q) for q in e['muros']], loc=[rd(q) for q in e['loc']], top=e['top']) for e in EK], locales=LOCALES, lots=LOTS, elev=dict(units=ELEV, feet=[rd(q) for q in PIL], motorway=dict(loop=HLOOP, y=HY, bend=BEND), railway=dict(loop=TLOOP, y=TY, bend=BEND), stops=[list(q) for q in sorted(EST)]), bridge=dict(x0=BX0, x1=BX1, step=20, spans=bs, lamps=[rd(l) for l in BL], towers=TOW)), f)
+with open(f'{O}/ciudad2.json', 'w') as f: json.dump(dict(x0=X0, z0=Z0, cell=C_, ni=NI, nj=NJ, cells=CELL, corners=[dict(trees=[[SPN.index(sp), *rd(p)] for p, sp in m['trees']], lamps=[rd(l) for l in m['lamps']]) for m in made], solids=[rd(b) for b in S2], top=YB, kinds=[dict(solids=[rd(q) for q in e['solids']], occ=[rd(q) for q in e['occ']], luz=[rd(q) for q in e['luz']], muros=[rd(q) for q in e['muros']], loc=[rd(q) for q in e['loc']], top=e['top']) for e in EK], districts=DIS, chips=CHIPS, locales=LOCALES, lots=LOTS, elev=dict(units=ELEV, feet=[rd(q) for q in PIL], motorway=dict(loop=HLOOP, y=HY, bend=BEND), railway=dict(loop=TLOOP, y=TY, bend=BEND), stops=[list(q) for q in sorted(EST)]), bridge=dict(x0=BX0, x1=BX1, step=20, spans=bs, lamps=[rd(l) for l in BL], towers=TOW)), f)
 print('lots', len(LOTS), 'mega', sum(q[0] < NM for q in LOTS), 'tall', sum(NM <= q[0] < NM + NT for q in LOTS)); print('ciudad2:', len(sigs), 'corners', sum(len(made[c]['trees']) for c in CELL), 'trees', sum(len(made[c]['lamps']) for c in CELL), 'lamps', len(S2), 'solids', 'far tris', sum(m['far'].tris() for m in made) // len(made), 'near', sum(q.tris() for m in made for q in m['near']) // len(made), 'horizon', sum(c2[f'S{k}_NOLOD'].tris() for k in range(12)))
