@@ -1,0 +1,44 @@
+name: Royale
+on:
+  workflow_dispatch:
+  push:
+    branches: ["royale-*"]
+permissions:
+  contents: write   # only to publish the libraries / the unsigned APK on the branch `royale-build`
+jobs:
+  rules:
+    if: github.ref_name != 'royale-build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - name: C# 14 to native Android libraries
+        run: |
+          NDK=$ANDROID_NDK_LATEST_HOME; echo "NDK $NDK"; export PATH=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin:$PATH
+          for a in arm64:aarch64 x64:x86_64; do
+            r=${a%%:*}; t=${a##*:}
+            dotnet publish royale/rules/Rules.csproj -c Release -r linux-bionic-$r -p:CppCompilerAndLinker=$t-linux-android26-clang -p:SysRoot=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot -o out/$r
+            $t-linux-android26-clang++ -std=c++20 -O2 -static-libstdc++ royale/tests/rules_test.cpp royale/src/rules.cpp -ldl -o out/$r/rules_test
+            ls -la out/$r; $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf -d -l out/$r/rules.so | grep -E "NEEDED|LOAD|SONAME"
+          done
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Run the rules on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          script: |
+            adb push out/x64/rules.so out/x64/rules_test /data/local/tmp/
+            adb shell "cd /data/local/tmp && chmod 755 rules_test && mkdir -p empty && ./rules_test ./rules.so empty"
+      - uses: actions/upload-artifact@v4
+        with: { name: rules-android, path: out }
+      - name: Publish the libraries on the orphan branch royale-build
+        run: |
+          mkdir pub && cp out/arm64/rules.so pub/librules-arm64.so && cd pub && echo "Built from $GITHUB_SHA" > README.md
+          git init -q -b royale-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "rules for Android from $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" royale-build
