@@ -82,7 +82,7 @@ def draw(t,n):
         if bye>0:im=cv2.add(im,SA.draw(1-bye*.92,t,1.4,(1-bye)**1.2,.3))
         k=so*(1-ss(3.7,3.9,u))
         if k>0:
-            f=AT if not 1.7<u<2.4 else sweep_(AT,AM,(u-1.7)/.7,480,800);im=cv2.add(im,dim(glow(f,30,.35),k));l=L();q=out(1.2,2.1,u);l.text('AETHER',W/2,460,66,S6,WH,q*k,2+16*(1-q));l.text('INTERACTIVE',W/2,524,38,S6,GA,ss(1.5,2.1,u)*k,1);l.text('Presenta',W/2,578,26,S3,GA,ss(2.,2.6,u)*k,.6);a,_=l.img();im=cv2.add(im,glow(a,18,.35))
+            f=AT if not 1.7<u<2.4 else sweep_(AT,AM,(u-1.7)/.7,480,800);o_=cv2.subtract(glow(f,34,.40),f);o_[AM>127]=0;im=cv2.add(im,dim(cv2.add(f,o_),k));l=L();q=out(1.2,2.1,u);l.text('AETHER',W/2,460,66,S6,WH,q*k,2+16*(1-q));l.text('INTERACTIVE',W/2,524,38,S6,GA,ss(1.5,2.1,u)*k,1);l.text('Presenta',W/2,578,26,S3,GA,ss(2.,2.6,u)*k,.6);a,_=l.img();im=cv2.add(im,glow(a,18,.35))
         g=.7*math.exp(-abs(u-1.2)*8)+.4*ss(3.5,3.72,u)*(1-ss(3.75,4.1,u))
     elif t<T3_:
         u=t-T2;e=ss(.0,1.25,u);so=ss(1.0,1.45,u);k=so*(1-ss(3.45,3.85,u));im=cv2.add(im,SN.draw(e,t,1.05,(1-so)*.95,.3)) if so<1 else im
