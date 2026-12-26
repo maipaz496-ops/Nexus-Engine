@@ -86,19 +86,28 @@ void main() {
   mediump vec4 base = TEX(tBase, UV(kSlotBase)) * materials[mi].baseColor;
 #endif
 #ifdef NX_MASKED
+#ifdef NX_HAIR
+  base.a *= 1.0 + 0.06 * max(0.0, textureQueryLod(sampler2D(tBase, smp), uv0).x);   // measured: the strands keep their share in the small mips
+#else
   base.a *= 1.0 + 0.30 * max(0.0, textureQueryLod(sampler2D(tBase, smp), uv0).x);   // the averaged alpha of the small mips would eat distant leaves
+#endif
 #ifdef NX_LEAVES
   { vec3 gn = cross(dFdx(vWorldPos), dFdy(vWorldPos)); float e = dot(gn, f.cameraPos.xyz - vWorldPos); base.a *= smoothstep(0.004, 0.06, e * e / max(dot(gn, gn) * dot(f.cameraPos.xyz - vWorldPos, f.cameraPos.xyz - vWorldPos), 1e-20)); }   // cards seen edge-on would show as streaks
 #endif
-  float cover = saturate((base.a - materials[mi].aoClip.y) / max(fwidth(base.a), 1e-4) + 0.5); if (cover < 0.02) discard;      // with several samples a pixel the edge of a leaf covers part of it
+#ifdef NX_HAIR
+  float cover = saturate((base.a - materials[mi].aoClip.y) / max(fwidth(base.a), 0.30) + 0.5);      // seen from close by a strand keeps a soft edge instead of breaking up
+#else
+  float cover = saturate((base.a - materials[mi].aoClip.y) / max(fwidth(base.a), 1e-4) + 0.5);
+#endif
+  if (cover < 0.02) discard;      // with several samples a pixel the edge of a leaf covers part of it
 #endif
   mediump vec4 mr = materials[mi].mrsn; mediump float metallic = mr.x, rough = mr.y;
 #ifdef NX_GROUND
   metallic = 0.0; rough = 0.95; mediump vec3 emissive = vec3(0.0); vec4 em = vec4(0.0);
 #else
 #ifdef NX_SKIN
-  mediump float thin = 0.0;       // red channel of the skin's metal-rough picture: 1 = thick, less = light comes through (ears, wings of the nose)
-  if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec3 rgb = TEX(tMetal, UV(kSlotMetal)).rgb; rough *= rgb.g; metallic *= rgb.b; thin = (1.0 - rgb.r) * uintBitsToFloat(flagsZW.x); }
+  mediump float thin = 0.0, shut = 0.0;       // the metal-rough picture of skin: R 1 = thick, less = light comes through (ears, wings of the nose); B = how shut in (under the chin, behind the jaw, under the hair)
+  if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec3 rgb = TEX(tMetal, UV(kSlotMetal)).rgb; rough *= rgb.g; shut = rgb.b * materials[mi].aoClip.x; metallic = 0.0; thin = (1.0 - rgb.r) * uintBitsToFloat(flagsZW.x); }
 #elif !defined(NX_EYE)
   if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec2 gb = TEX(tMetal, UV(kSlotMetal)).gb; rough *= gb.x; metallic *= gb.y; }
 #endif
@@ -202,10 +211,10 @@ void main() {
       mediump vec3 rad = lights[i].color.rgb * sh; lit += rad * ((wrap + back * back * (0.25 + 0.75 * fr)) * (1.0 / kPI)); spec += rad * wrap * (a * 0.05 + b * 0.11 * base.rgb); continue; }
 #endif
 #ifdef NX_SKIN   // light bleeds past the terminator and into the shadow edge, red furthest
-    { const mediump vec3 w = vec3(0.34, 0.13, 0.08);
+    { const mediump vec3 w = vec3(0.24, 0.10, 0.06);
       if (thin > 0.02 && dot(Ng, L) < 0.1) { mediump float through = saturate(0.35 - dot(V, L)) * thin * sunShadow(i, L * 7.0); lit += lights[i].color.rgb * vec3(0.95, 0.16, 0.06) * (through * 0.55); }   // measured from the lit side of the ear
-      if (NoL <= -0.34) continue; mediump float sh = sunShadow(i, Ng);
-      lit += lights[i].color.rgb * saturate((NoL + w) / (1.0 + w)) * vec3(sqrt(sh), sh, sh) * (1.0 / kPI); if (NoL <= 0.0) continue;
+      if (NoL <= -0.34) continue; mediump float sh = sunShadow(i, Ng) * smoothstep(-0.12, 0.30, dot(Ng, L));      // the edge of the light is drawn by the shape, not by the grid of the shadow map
+      lit += lights[i].color.rgb * saturate((NoL + w) / (1.0 + w)) * vec3(mix(sh, sqrt(sh), 0.5), sh, sh) * (1.0 - 0.45 * shut) * (1.0 / kPI); if (NoL <= 0.0) continue;
       mediump vec3 rad = lights[i].color.rgb * (NoL * sh); spec += rad * (fr * saturate(-dot(V, L)) * 0.35);
       vec3 H = normalize(V + L); float NoH = saturate(dot(N, H)), VoH = saturate(dot(V, H)), a = max(rough * rough, 0.012), d = (NoH * a * a - NoH) * NoH + 1.0, q = 1.0 - VoH, q2 = q * q;
       spec += (f0 + (1.0 - f0) * (q2 * q2 * q)) * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad;
@@ -256,7 +265,14 @@ void main() {
   if (!gl_FrontFacing) amb = mix(amb, f.skyHorizon.rgb * (1.8 * f.skyZenith.w), saturate(-1.4 * N.y - 0.1));
 #endif
 #ifdef NX_CHAR   // never a black cut-out: a soft light from the camera where no other light falls, and a rim from the sky behind
-  mediump vec3 rim = (amb * 0.35 + f.aoParams.w * 1.5) * (fr * (0.6 + 0.4 * N.y)); amb += f.aoParams.w * (0.35 + 0.65 * NoV) * saturate(1.0 - 2.0 * lit.g);
+#ifdef NX_SKIN   // shut-in places keep a warm rest of the light that bounces between skin and skin; the down of the skin shows as a breath of light on the outline
+  { mediump vec3 open_ = vec3(1.0) - shut * vec3(0.66, 0.77, 0.81); amb *= open_; float fz = 1.0 - NoV; amb += amb * (fz * fz * 0.22 * step(0.001, kSheen)); }
+#endif
+  mediump vec3 rim = (amb * 0.35 + f.aoParams.w * 1.5) * (fr * (0.6 + 0.4 * N.y)); amb += f.aoParams.w * (0.35 + 0.65 * NoV) * saturate(1.0 - 2.0 * lit.g)
+#ifdef NX_SKIN
+    * (1.0 - 0.6 * shut)
+#endif
+    ;
 #endif
 #ifdef NX_CITY
   lit += bounce;
@@ -265,7 +281,8 @@ void main() {
   spec *= 1.0 + 2.2 * materials[mi].aoClip.w;
 #endif
 #ifdef NX_SKIN
-  { mediump vec3 R = reflect(-V, N); spec += skyAt(R) * (oil * grain * (0.035 + 0.35 * fr)); }
+  spec *= 1.0 - 0.9 * shut * shut;
+  { mediump vec3 R = reflect(-V, N); spec += (1.0 - shut) * skyAt(R) * (oil * grain * (0.035 + 0.35 * fr)); }
 #endif
 #ifdef NX_CLOTH
   spec += amb * (edge * (0.12 + 0.75 * base.rgb)); if (kAniso > 0.0) { mediump float t = dot(across, V), s = saturate(1.0 - t * t); s *= s; spec += amb * (kAniso * s * s * 0.22) * (0.10 + base.rgb); }

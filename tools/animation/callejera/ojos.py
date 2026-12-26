@@ -14,7 +14,7 @@ def paint(n=512,seed=4):
     k1=np.clip((t+wave)/.42,0,1)[...,None];k2=np.clip((t+wave-.45)/.5,0,1)[...,None];col=inner*(1-k1)+mid*k1;col=col*(1-k2)+outer*k2
     col=col*(.50+.85*f[...,None])*(1-.45*(dark*np.clip(t*3,0,1))[...,None]);co=np.exp(-((t-.23-wave)/.055)**2)*(.4+.6*f);col=col*(1+.55*co[...,None])          # collarette: the raised, lighter ring
     q=np.clip((R-.86)/.14,0,1)**1.5;col=col*(1-.86*q[...,None])+ring*(.86*q)[...,None];p=np.clip((PUPIL+.02-R)/.035,0,1)[...,None];col=col*(1-p)+.0025*p
-    sc=np.ones((S,S,3))*c(.47,.405,.39);edge=np.clip((np.abs(X)-.24)/.20,0,1);sc=sc*(1-edge[...,None]*c(.12,.36,.36))
+    sc=np.ones((S,S,3))*c(.57,.505,.49);edge=np.clip((np.abs(X)-.24)/.20,0,1);inn=np.clip((-X-.17)/.20,0,1);sc=sc*(1-.55*edge[...,None]*c(.10,.30,.30))*(1-inn[...,None]*c(.03,.24,.22))
     lo=cv2.resize(r.random((24,24)).astype(np.float32),(S,S),interpolation=cv2.INTER_CUBIC);sc*=(1-.07*lo)[...,None]*c(1,1,1)
     v=np.zeros((S,S),np.float32)
     for w,cnt,al in((3,16,.55),(2,46,.35)):
@@ -34,7 +34,7 @@ def main(src,dst):
     P,U,J,W=[m.acc(j,b,a[k]) for k in('POSITION','TEXCOORD_0','JOINTS_0','WEIGHTS_0')];F=m.acc(j,b,p['indices']).astype(int).reshape(-1,3);s=j['skins'][0];jn=[j['nodes'][k]['name'] for k in s['joints']]
     V,Nn,T,Jn,I=[],[],[],[],[];gone=np.zeros(len(F),bool)
     for e in('face_eye_L','face_eye_R'):
-        bone=jn.index(e);on=(W*(J==bone)).sum(1)>.5;f=on[F].all(1);gone|=f;T3=F[f];ids=np.unique(T3);re={v:i for i,v in enumerate(ids)};pos=[P[i] for i in ids];uv=[(U[i]-[.1293,.7234])/.25+.5 for i in ids];tri=[[re[v] for v in t] for t in T3]
+        bone=jn.index(e);on=(W*(J==bone)).sum(1)>.5;f=on[F].all(1);gone|=f;T3=F[f];ids=np.unique(T3);re={v:i for i,v in enumerate(ids)};pos=[P[i] for i in ids];uv=[(U[i]-[.1293,.7234])/.25+.5 for i in ids];uv=[np.array([1-q[0],q[1]]) for q in uv] if e.endswith('R') else uv;tri=[[re[v] for v in t] for t in T3]
         x=np.c_[2*P[ids],np.ones(len(ids))];C=np.linalg.lstsq(x,(P[ids]**2).sum(1),rcond=None)[0][:3];mid={}
         def half(a_,b_):          # by position: both sides of a seam get the same point
             k=(min(a_,b_),max(a_,b_))

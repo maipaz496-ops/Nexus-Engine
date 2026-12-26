@@ -8,7 +8,9 @@
   mediump float iris = smoothstep(1.06, 0.94, r2), bulge = 1.15 * smoothstep(1.35, 0.75, r2); vec3 Nc = normalize(N + (T * q.x + B * q.y) * bulge), R = reflect(-V, Nc); float NoV = saturate(dot(Nc, V)), rough2 = mix(0.045, 0.012, kWet);
   mediump float lid = 1.0 - kLid * (1.15 * smoothstep(0.10, -0.17, q.y)), corner = 1.0 - 0.45 * kLid * smoothstep(0.24, 0.42, abs(q.x)); mediump vec3 lit = vec3(0.0), spec = vec3(0.0); mediump vec2 slope = q * (1.5 / IR);
   for (uint i = 0u; i < min(f.counts.x, 2u); i++) {
-    mediump vec3 L = -lights[i].directionType.xyz, c = lights[i].color.rgb; mediump float NoL = dot(N, L), sh = NoL > -0.3 ? sunShadow(i, Ng) : 0.0; seen += dot(c, vec3(0.1, 0.16, 0.06)) * (0.35 + 0.65 * sh);
+    mediump vec3 L = -lights[i].directionType.xyz, c = lights[i].color.rgb; mediump float NoL = dot(N, L), sh = 0.0;
+    if (NoL > -0.3) { sh = 0.4 * sunShadow(i, Ng) + 0.3 * (sunShadow(i, Ng + T * 3.0) + sunShadow(i, Ng - T * 3.0)); sh = mix(sh, 0.18 + 0.64 * sh, iris); }      // the cornea spreads the light: no hard edge of a shadow across the iris
+    seen += dot(c, vec3(0.1, 0.16, 0.06)) * (0.35 + 0.65 * sh);
     mediump float side = saturate(0.75 * NoL + 0.25 - 0.55 * dot(slope, vec2(dot(L, T), dot(L, B)))); lit += c * (mix(saturate((NoL + 0.3) / 1.3), side, iris) * (1.0 / kPI)) * vec3(sqrt(sh), sh, sh);
     vec3 H = normalize(V + L); float NoH = saturate(dot(Nc, H)), d = (NoH * rough2 * rough2 - NoH) * NoH + 1.0; spec += c * (saturate(dot(Nc, L) * 4.0) * sh * (0.02 + 0.03 * kWet) * min(rough2 * rough2 / (kPI * d * d) * 0.25, 90.0)); }
   uint n = inst[vInstance].meta.z & 255u;
