@@ -8,7 +8,7 @@ const std::vector<MaterialKind>& materialKinds(){
   static const std::vector<MaterialKind> k={
     {"skin","Piel",kSwitchSkin,Grain::Pores,{{"baseColor","Color",true},{"sheen","Brillo",true},{"roughness","Aspereza",true},{"detail","Poros",true},{"aniso","Luz a través",false},{"soft","Tamaño de los poros",false}}},
     {"eye","Ojos",kSwitchEye,Grain::None,{{"baseColor","Color",true},{"sheen","Humedad",true},{"aniso","Pupila",true},{"detail","Profundidad",true},{"soft","Sombra del párpado",false}}},
-    {"hair","Pelo",kSwitchHair,Grain::None,{{"baseColor","Color",true},{"sheen","Brillo",true},{"normalStrength","Relieve",false}}},
+    {"hair","Pelo",kSwitchHair,Grain::None,{{"emissiveColor","Color raíz",true},{"baseColor","Color puntas",true},{"sheen","Brillo",true},{"roughness","Aspereza",true},{"detail","Variación",true},{"aniso","Luz en las puntas",true},{"soft","Profundidad",false},{"normalStrength","Relieve",false}}},
     {"cotton","Algodón",kSwitchCloth,Grain::Weave,cloth}, {"silk","Seda",kSwitchCloth,Grain::Weave,cloth}, {"velvet","Terciopelo",kSwitchCloth,Grain::Knit,cloth}, {"wool","Lana",kSwitchCloth,Grain::Knit,cloth},
     {"leather","Cuero",kSwitchCloth,Grain::Leather,{{"baseColor","Color",true},{"roughness","Aspereza",true},{"detail","Grano",true},{"specular","Brillo",true},{"soft","Tamaño del grano",false}}},
     {"metal","Metal",0,Grain::None,{{"baseColor","Color",true},{"roughness","Aspereza",true},{"metallic","Metal",true},{"normalStrength","Relieve",false}}}};
@@ -24,9 +24,9 @@ const std::vector<MaterialPreset>& materialPresets(){
     {"ojos_llorosos","Llorosos","eye",                  .1f,  0,   .5f,  .80f, 1.f,  .58f, .60f,  false,{1,.96f,.95f},    Grain::None,    {.35f,.62f,.84f}},
     {"ojos_noche","De noche","eye",                     .1f,  0,   .5f,  .85f, .85f, .85f, .75f,  false,{1,1,1},          Grain::None,    {.22f,.45f,.72f}},
     {"ojos_mate","Mate","eye",                          .1f,  0,   .5f,  .50f, .15f, .5f,  .80f,  false,{1,1,1},          Grain::None,    {.36f,.56f,.74f}},
-    {"pelo_natural","Natural","hair",                   1.f,  0,   .5f,  0,    0,    0,    0,     false,{1,1,1},          Grain::None,    {.80f,.42f,.52f}},
-    {"pelo_brillo","Con brillo","hair",                 1.f,  0,   .5f,  0,    .6f,  0,    0,     false,{1,1,1},          Grain::None,    {.85f,.45f,.56f}},
-    {"pelo_mojado","Mojado","hair",                     1.f,  0,   .5f,  0,    1.f,  0,    0,     false,{.62f,.62f,.64f}, Grain::None,    {.50f,.24f,.31f}},
+    {"pelo_natural","Natural","hair",                   1.f,  0,   .5f,  .55f, .35f, .60f, .70f,  false,{1,1,1},          Grain::None,    {.80f,.42f,.52f}},
+    {"pelo_brillo","Con brillo","hair",                 .75f, 0,   .5f,  .50f, .80f, .70f, .70f,  false,{1,1,1},          Grain::None,    {.85f,.45f,.56f}},
+    {"pelo_mojado","Mojado","hair",                     .38f, 0,   .5f,  .35f, 1.f,  .25f, .95f,  false,{.62f,.62f,.64f}, Grain::None,    {.50f,.24f,.31f}},
     {"algodon","Algodón suave","cotton",                1.f,  0,   .30f, .45f, .22f, 0,    .46f,  false,{1,1,1},          Grain::Weave,   {.90f,.89f,.86f}},
     {"jean","Jean","cotton",                            1.f,  0,   .25f, .90f, .12f, 0,    .30f,  true, {.20f,.29f,.42f}, Grain::Twill,   {.23f,.33f,.48f}},
     {"seda","Seda","silk",                              .58f, 0,   .6f,  .12f, .35f, .80f, .70f,  false,{1,1,1},          Grain::Weave,   {.86f,.74f,.70f}},
@@ -75,14 +75,15 @@ bool applyMaterialPreset(MaterialLibrary& L,MaterialHandle h,std::string_view id
   const MaterialPreset* p=findMaterialPreset(id); if(!p||!L.alive(h)) return false; const MaterialKind* k=findMaterialKind(p->kind);
   L.setSwitches(h,(L.switches(h)&~kPersonSwitches)|k->switches); L.setScalar(h,"Roughness",p->roughness); L.setScalar(h,"Metallic",p->metallic); L.setScalar(h,"Specular",p->specular);
   L.setScalar(h,"Detail",p->detail); L.setScalar(h,"Sheen",p->sheen); L.setScalar(h,"Aniso",p->aniso); L.setScalar(h,"Soft",p->soft); if(p->tint) L.setColorSRGB(h,"BaseColor",p->color[0],p->color[1],p->color[2]);
-  if(k->switches) L.setScalar(h,"EmissiveIntensity",0.f); bindGrain(L,h,p->grain); return true; }
+  if(k->switches) L.setScalar(h,"EmissiveIntensity",0.f); if(k->switches==kSwitchHair) L.setColorSRGB(h,"EmissiveColor",.52f,.43f,.52f);      // hair keeps the tint of its roots there; nothing shines
+  bindGrain(L,h,p->grain); return true; }
 bool applyCharacterMaterial(MaterialLibrary& L,MaterialHandle h,std::string_view n){
   const auto starts=[&](const char* s){ return n.rfind(s,0)==0; };
   if(n=="calle_ojos") return applyMaterialPreset(L,h,"ojos_naturales");
   if(n=="calle_cabeza") return applyMaterialPreset(L,h,"piel_natural");
   if(starts("calle_piel")){ applyMaterialPreset(L,h,"piel_natural"); L.setScalar(h,"Soft",.53f); L.setScalar(h,"Detail",.2f); return true; }      // the body has 1.5 m to the UV unit, the head 0.55
   if(n=="calle_vestido") return applyMaterialPreset(L,h,"algodon");
-  if(starts("pelo")){ const uint32_t sw=(L.switches(h)&~kPersonSwitches)|kSwitchHair; return L.setSwitches(h,sw); }
+  if(starts("pelo")) return applyMaterialPreset(L,h,"pelo_natural");
   L.setSwitches(h,(L.switches(h)&~kPersonSwitches)|kSwitchCharacter); return false; }
 
 // ------------------------------------------------------------------------------------------------ pictures for menus: the same ideas as the shaders, on a ball, in plain C++

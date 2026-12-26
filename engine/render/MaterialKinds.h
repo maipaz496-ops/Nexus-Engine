@@ -2,10 +2,10 @@
 // Kinds of material a person can choose by name (skin, eyes, hair, cotton, silk, velvet, wool, leather, metal), their presets and the few knobs each one shows.
 // A kind picks the shading switches (the lite shader that draws it) and a small tiling grain picture made by the engine; a preset fills in the numbers. The editor, the phone panel and the games all read this table.
 //   knob      Material parameter   skin                 eye                hair     cloth and leather
-//   detail    "Detail"             pores                depth of the iris  -        depth of the weave / grain
+//   detail    "Detail"             pores                depth of the iris  strand by strand  depth of the weave / grain
 //   sheen     "Sheen"              oil                  moisture           shine    light on the edges (over 0.6 the front darkens: velvet)
-//   aniso     "Aniso"              light through ears   pupil (0.5 = own)  -        drawn-out highlight of silk
-//   soft      "Soft"               repeats / 256        shade of the lid   -        repeats of the weave / 256
+//   aniso     "Aniso"              light through ears   pupil (0.5 = own)  sun through the tips    drawn-out highlight of silk
+//   soft      "Soft"               repeats / 256        shade of the lid   shade between strands    repeats of the weave / 256
 #include "Material.h"
 namespace nx {
 enum class Grain:uint8_t { None, Pores, Weave, Twill, Knit, Leather };
