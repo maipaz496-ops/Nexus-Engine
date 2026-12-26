@@ -60,7 +60,6 @@ public sealed class Game
         if (match is not null) Play(i, ref o);
         if (body.Alive)
         {
-            body.Move(i);
             if (i.Landed > 0 && air == Air.Ground && body.Land(i.Landed) is > 0 and var d) Say(body.Alive ? $"Caída: -{d:0}" : "Caíste de muy alto");
             if (body.Alive && match is null && InYard(i) && course.Move(i)) Reached();
             if (body.Alive && air == Air.Ground && stage != Stage.Won) Fight(i, ref o);
@@ -70,7 +69,7 @@ public sealed class Game
         if (!body.Alive && stage == Stage.Playing) { stage = Stage.Lost; ending = 0; }
         var m = Moves.Of(i.Stance); var sprint = body.CanSprint(i.Stance);
         o.CanSprint = sprint ? 1 : 0; o.MaxSpeed = !body.Alive ? 0 : (sprint && i.WantsSprint != 0 && i.Aim == 0 && i.Fire == 0 && me.Busy != Busy.Heal ? m.Sprint : m.Run) * me.Hand.W.Pace * (me.Busy == Busy.Heal ? .35f : i.Aim != 0 ? .55f : 1) * (1 - .5f * Math.Clamp(i.Wet / .9f, 0, 1)); o.JumpSpeed = body.Alive ? m.Jump : 0;
-        o.Health = body.Health; o.Stamina = body.Stamina; o.Alive = body.Alive ? 1 : 0; o.Checkpoint = course.Next;
+        o.Health = body.Health; o.Stamina = 1; o.Alive = body.Alive ? 1 : 0; o.Checkpoint = course.Next;
         if (match is null && !course.Done && InYard(i)) { var k = Training.Marks[course.Next]; (o.MarkX, o.MarkY, o.MarkZ, o.HasMark) = (k.X, k.Y, k.Z, 1); }
         o.Weapon = me.Hand.W.Item; o.Mag = me.Hand.Mag; o.Reserve = me.Hand.W.Melee ? 0 : me.Count(me.Hand.W.Ammo); o.Slot = me.Slot; o.Busy = (int)me.Busy; o.BusyT = me.BusyT; o.Heard = (int)me.Heard; o.VestLevel = me.VestLevel; o.HelmetLevel = me.HelmetLevel; o.PackLevel = me.PackLevel;
         o.Grenades = me.Count(Items.Grenade); o.Heals = me.Count(Items.Bandage) + me.Count(Items.Kit); o.ThingsRevision = Range.Revision; o.Fov = me.Hand.W.Fov; o.Reach = me.Hand.W.Reach; o.Spread = me.Spread(i.Aim != 0, i.Speed, i.Grounded != 0, i.Stance) * MathF.PI / 180;
@@ -166,8 +165,9 @@ public sealed class Game
         }
         if (match is null && body.Alive) lines.Append("play|JUGAR\n");
         if (!body.Alive) return Goal(i) + "\nbig|Eliminada"; lines.Append(Goal(i)); if (noteLeft > 0) lines.Append("\nnote|").Append(note);
-        for (var s = 0; s < Fighter.Slots; s++) if (me.Hands[s] is { } h && !(h.W.Melee && me.Hands.Count(q => q is not null) == 1)) lines.Append("\nslot|").Append(s).Append('|').Append(Items.All[h.W.Item].Name).Append('|').Append(h.W.Melee ? "" : $"{h.Mag}/{me.Count(h.W.Ammo)}").Append('|').Append(s != me.Slot ? 0 : !h.W.Melee && h.Mag * 5 <= h.W.Mag ? 2 : 1).Append('|').Append(h.W.Item).Append('|').Append(h.W.Mag).Append('|').Append(h.W.Melee ? "" : h.W.Auto ? "AUTO" : "UNO");
+        for (var s = 0; s < Fighter.Slots; s++) if (me.Hands[s] is { } h) lines.Append("\nslot|").Append(s).Append('|').Append(Items.All[h.W.Item].Name).Append('|').Append(h.W.Melee ? "" : $"{h.Mag}/{me.Count(h.W.Ammo)}").Append('|').Append(s != me.Slot ? 0 : !h.W.Melee && h.Mag * 5 <= h.W.Mag ? 2 : 1).Append('|').Append(h.W.Item).Append('|').Append(h.W.Mag).Append('|').Append(h.W.Melee ? "" : h.W.Auto ? "AUTO" : "UNO");
         var shown = 0; foreach (var g in Range.Near(i.X, i.Y, i.Z)) { if (shown++ == 4) break; var t = Items.All[g.Item]; lines.Append("\nnear|").Append(g.Uid).Append('|').Append(t.Name).Append('|').Append(t.Kind is Kind.Weapon or Kind.Vest or Kind.Helmet or Kind.Pack ? "" : "x" + g.Count); }
+        if (match is not null) lines.Append("\nkills|").Append(Range.Felled);
         lines.Append($"\nbag|{me.Load:0}/{me.Room:0}"); foreach (var (item, n) in me.Bag) lines.Append("\nrow|").Append(item).Append('|').Append(Items.All[item].Name).Append("|x").Append(n).Append('|').Append(Items.All[item].Kind == Kind.Heal ? "Usar" : "");
         return lines.ToString();
     }

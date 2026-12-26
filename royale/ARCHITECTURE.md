@@ -30,6 +30,8 @@ C++20 moves bodies and draws; C# 14 decides. The bridge is two plain structs per
 | Weapon (seen and heard) | `src/arms.*` (arms by inverse kinematics, no clip per weapon), `src/combat.*` (rays, holes, sparks, grenades), `src/sound.*` (mixer). Models and sounds are made by `tools/arms.py` |
 | Match (rules) | `rules/Match.cs`: course of the plane, doors, the six rings (`Rings`: wait, close, radius, hurt). Test: `tests/match.txt` in the preview |
 | Plane, parachute, ring (seen and heard) | `src/sky.*`, `src/fly.*` (the body in the air), `Player::glide` (how it flies). Models and sounds: `tools/aire.py` |
+| Aim | `Game::help`: assisted (default) goes to the chest while firing, the finger on the fire button lifts it to the head; precise does nothing. Kept in `mira.txt` |
+| Pictures of things | `tools/fotos.py` renders `cosas.png` from `armas.bin` (run it after `tools/arms.py`); side views of the arms go in the letters atlas (`tools/assets.py ui`) |
 | AI (5), Vehicles (6) | not started: no empty files stand in for them |
 
 ## Phases

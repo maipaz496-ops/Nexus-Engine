@@ -111,11 +111,12 @@ run 10
 press bag
 run 2
 shot bag
+press pick12
+run 1
 press drop12
 run 2
 expect says Cartuchos
 press bag
-press slot1
 run 25
 film 150 2.8 1.6 1.2
 run 1

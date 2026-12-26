@@ -10,7 +10,7 @@ public sealed class Held(Weapon w, int mag) { public Weapon W { get; } = w; publ
 public sealed class Fighter(Body body)
 {
     public const int Slots = 4, KnifeSlot = 3;
-    const float DrawTime = .45f;
+    const float DrawTime = .55f;
     readonly Held?[] hands = [null, null, null, new(Items.Weapons[Items.Knife], 0)];
     readonly SortedDictionary<int, int> bag = [];
     float cool, heat, busyLeft, busyFull; bool triggerWas; int healing;

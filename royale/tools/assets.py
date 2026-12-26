@@ -106,7 +106,8 @@ def chart(c): c.move_to(10, 24); c.line_to(35, 14); c.line_to(61, 24); c.line_to
 def chute(c): c.move_to(8, 46); c.curve_to(12, 8, 84, 8, 88, 46); c.curve_to(76, 38, 68, 38, 61, 46); c.curve_to(54, 38, 42, 38, 35, 46); c.curve_to(28, 38, 20, 38, 8, 46); c.fill(); [limb(c, 3.5, (x, 46), (48, 74)) for x in (10, 35, 61, 86)]; head(c, 48, 76, 7); limb(c, 8, (48, 84), (48, 90))
 def people(c): head(c, 48, 26, 12); c.move_to(24, 78); c.curve_to(24, 50, 34, 44, 48, 44); c.curve_to(62, 44, 72, 50, 72, 78); c.close_path(); c.fill()
 def clock(c): c.set_line_width(8); c.arc(48, 48, 32, 0, 2 * math.pi); c.stroke(); limb(c, 7, (48, 28), (48, 50), (62, 58))
-ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=again, heart=heart, bolt=bolt, mark=mark, shot=shot, aim=aim, reload=reload, nade=nade, heal=heal, bag=bag, take=take, knife=knife, plane=arrow, map=chart, chute=chute, people=people, clock=clock)
+def skull(c): c.arc(48, 40, 27, 0, 2 * math.pi); c.fill(); c.rectangle(33, 58, 30, 22); c.fill(); c.set_operator(ca.OPERATOR_CLEAR); c.arc(37, 43, 7.5, 0, 2 * math.pi); c.fill(); c.arc(59, 43, 7.5, 0, 2 * math.pi); c.fill(); limb(c, 4, (43, 70), (43, 82)); limb(c, 4, (53, 70), (53, 82)); c.move_to(48, 51); c.line_to(43, 59); c.line_to(53, 59); c.close_path(); c.fill()
+ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=again, heart=heart, bolt=bolt, mark=mark, shot=shot, aim=aim, reload=reload, nade=nade, heal=heal, bag=bag, take=take, knife=knife, plane=arrow, map=chart, chute=chute, people=people, clock=clock, skull=skull)
 AW, AH = 336, 112
 def arms():      # side views of our own arms (armas.bin): white, with the joints of the pieces drawn in
     import struct

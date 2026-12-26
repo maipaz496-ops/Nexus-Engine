@@ -21,6 +21,6 @@ void main() {
     vec2 q = abs(vAt) - vHalf + vShape.y; float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - vShape.y;
     a = clamp(0.5 - d, 0.0, 1.0); if (vShape.z > 0.0) a *= clamp(d + vShape.z + 0.5, 0.0, 1.0);
   }
-  vec3 c = vColor.rgb; if (vShape.x > 2.5) c *= texture(sampler2D(tPicture, smp), vUV).rgb;
+  vec3 c = vColor.rgb; if (vShape.x > 2.5) { vec4 p = texture(sampler2D(tPicture, smp), vUV); c *= p.rgb; a *= p.a; }
   a *= vColor.a; outColor = vec4(c * a, a);
 }

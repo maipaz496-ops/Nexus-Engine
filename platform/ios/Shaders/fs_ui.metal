@@ -87,7 +87,9 @@ fragment fs_ui_out fs_ui(fs_ui_in in [[stage_in]], texture2d<float> tAtlas [[tex
     float3 c = in.vColor.xyz;
     if (in.vShape.x > 2.5)
     {
-        c *= tPicture.sample(smp, in.vUV).xyz;
+        float4 p = tPicture.sample(smp, in.vUV);
+        c *= p.xyz;
+        a *= p.w;
     }
     a *= in.vColor.w;
     out.outColor = float4(c * a, a);

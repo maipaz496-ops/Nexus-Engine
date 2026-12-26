@@ -110,9 +110,56 @@ def helmet(mat):
                 c = (a[k] + a[k + 1] + b[k] + b[k + 1]) / 4 - P(0, .04, 0); s_ = [a[k], a[k + 1], b[k + 1], b[k]]; m.poly(mat, s_, c); m.n[-1] = np.array([(lambda w: w / np.linalg.norm(w))((v - P(0, .05, 0)) * P(1 / .118, 1 / .125, 1 / .142) + P(0, 1e-4, 0)) for v in s_]); m.poly('rubber', [v * P(.95, 1, .95) - P(0, .004, 0) for v in s_][::-1], -c)
         m.box('dark', -.022, .022, .075, .110, .128, .146, .003); [m.box('dark', x, x + .010, .045, .085, -.040, .050, .003) for x in (-.124, .114)]; return m, dict(hold='item')
     return f
-def pack(mat, s):
-    def f(): m = Mesh(); m.cut(mat, [(-.15 * s, 0), (.15 * s, 0), (.155 * s, .30 * s), (.11 * s, .40 * s), (-.11 * s, .40 * s), (-.155 * s, .30 * s)], -.09 * s, .06 * s, .022 * s); m.cut(mat, [(-.10 * s, .03), (.10 * s, .03), (.10 * s, .17 * s), (-.10 * s, .17 * s)], .05 * s, .115 * s, .014 * s); m.cut('dark', [(-.115 * s, .27 * s), (.115 * s, .27 * s), (.115 * s, .29 * s), (-.115 * s, .29 * s)], .058 * s, .064 * s, .001); [m.cut('polymer', [(z, .05), (z + .045 * s, .05), (z + .045 * s, .36 * s), (z, .36 * s)], -.115 * s, -.085 * s, .008) for z in (-.105 * s, .06 * s)]; return m, dict(hold='item')
-    return f
+# ---- packs: soft bodies sewn from panels. x away from her back, y up, z from side to side; the straps go round her shoulders
+class Soft(Mesh):
+    def sheet(s, mat, G, out=None):
+        """rows x columns x 3 with smooth normals"""
+        G = np.asarray(G, float); du = np.gradient(G, axis=1); dv = np.gradient(G, axis=0)
+        if np.allclose(G[:, 0], G[:, -1]): du[:, 0] = du[:, -1] = (G[:, 1] - G[:, -2]) / 2
+        n = np.cross(du, dv); n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-9)
+        if ((G - (G.mean((0, 1)) if out is None else out)) * n).sum(2).mean() < 0: n = -n
+        for j in range(G.shape[0] - 1):
+            for k in range(G.shape[1] - 1):
+                q = [(j, k), (j, k + 1), (j + 1, k + 1), (j + 1, k)]; m = n[[a[0] for a in q], [a[1] for a in q]].mean(0)
+                if np.linalg.norm(m) < 1e-6: continue
+                s.poly(mat, [G[a] for a in q], m); s.n[-1] = np.array([n[a] if np.linalg.norm(n[a]) > .5 else m / np.linalg.norm(m) for a in q])
+    def pillow(s, mat, c, h, e=.42, bulge=.0, lumps=.006, nu=22, nv=12, taper=0., seed=0):
+        """a stuffed bag: centre, half sizes; e: 1 round, small square; taper: narrower at the top"""
+        sg = lambda v, k: np.sign(v) * np.abs(v) ** k; G = []
+        for v in np.linspace(-pi / 2, pi / 2, nv + 1):
+            row = []
+            for u in np.linspace(0, 2 * pi, nu + 1):
+                x, z, y = sg(math.cos(v), e) * sg(math.cos(u), e), sg(math.cos(v), e) * sg(math.sin(u), e), sg(math.sin(v), e); w = 1 - taper * max(0, y); f = lumps * (math.sin(5.1 * z + 7 * y + seed) * math.cos(6.3 * y - 2 * x + seed * 2) + .6 * math.sin(11 * y + 4 * z * x + seed))
+                row.append(P(c[0] + h[0] * x * w * (1 + bulge * (1 - y * y) * (1 - z * z)) + f * x, c[1] + h[1] * y, c[2] + h[2] * z * w + f * z * .7))
+            G.append(row)
+        s.sheet(mat, G, P(*c))
+    def tube(s, mat, pts, r, n=6, flat=1., side=None):
+        """a cord or a strap along points; flat < 1: a band, thin across `side` x direction"""
+        side = side or ((0, 0, 1) if flat < 1 else (1, 0, 0)); q = np.asarray(pts, float); d = np.gradient(q, axis=0); d /= np.linalg.norm(d, axis=1, keepdims=True); G = []
+        for a, t in zip(q, d): b = np.asarray(side, float); b = b - t * (b @ t); b /= np.linalg.norm(b); c = np.cross(t, b); G.append([a + r * (b * math.cos(k) + c * flat * math.sin(k)) for k in np.linspace(0, 2 * pi, n + 1)])
+        G = np.array(G); du = G - q[:, None]; nrm = du / np.linalg.norm(du, axis=2, keepdims=True)
+        for j in range(len(G) - 1):
+            for k in range(n): a = [(j, k), (j, k + 1), (j + 1, k + 1), (j + 1, k)]; m = sum(nrm[t] for t in a); s.poly(mat, [G[t] for t in a], m); s.n[-1] = np.array([nrm[t] for t in a])
+def curve(pts, n=5):      # smooth through the points (Catmull-Rom)
+    p = np.asarray(pts, float); p = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]]); return [.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3) for a, b, c, d in zip(p, p[1:], p[2:], p[3:]) for t in np.linspace(0, 1, n, endpoint=False)] + [p[-2]]
+def straps(m, mat, trim, y, w=.026):
+    for z in (-1, 1): m.tube(mat, curve([(-.055, y - .02, .060 * z), (-.095, y + .055, .075 * z), (-.170, y + .068, .092 * z), (-.252, y + .005, .098 * z), (-.274, y - .10, .112 * z), (-.232, y - .21, .142 * z), (-.120, y - .285, .138 * z), (-.050, y - .30, .100 * z)], 4), w, 8, .24); m.box(trim, -.290, -.270, y - .125, y - .095, .112 * z - .024, .112 * z + .024, .003)
+def zipper(m, pts, trim): m.tube('dark', curve(pts, 4), .0042, 5); a = P(*pts[-1]); m.box(trim, a[0] - .002, a[0] + .008, a[1] - .040, a[1], a[2] - .005, a[2] + .005, .0015)
+def loop(m, mat, y): m.tube(mat, curve([(-.045, y, -.035), (-.040, y + .035, -.022), (-.040, y + .035, .022), (-.045, y, .035)], 4), .008, 6, .5, (1, 0, 0))
+def pack1():      # day pack: sand canvas, one round pocket, orange zips
+    m = Soft(); m.pillow('sand', (0, .19, 0), (.085, .185, .135), .50, .10, .004, taper=.20); m.pillow('canvas', (.082, .115, 0), (.040, .085, .100), .50, .15, .003, 18, 9, seed=2); m.pillow('canvas', (.050, .035, 0), (.075, .040, .137), .45, 0, .002, 20, 6, seed=4)
+    zipper(m, [(.035, .14, -.137), (.050, .27, -.125), (.050, .352, -.060), (.050, .362, .02), (.050, .335, .085), (.050, .25, .126)], 'orange'); zipper(m, [(.105, .165, -.088), (.115, .188, -.04), (.117, .192, .02), (.108, .175, .082)], 'orange'); m.box('orange', .084, .090, .235, .262, -.026, .026, .002); straps(m, 'canvas', 'orange', .335); loop(m, 'orange', .36); return m, dict(hold='item')
+def pack2():      # field pack: olive, lid with buckles, side pockets, rolled mat underneath
+    m = Soft(); m.pillow('olive', (0, .205, 0), (.100, .200, .150), .42, .10, .005, taper=.10); m.pillow('canvas', (.010, .385, 0), (.118, .048, .160), .45, 0, .003, 22, 7, seed=1); m.pillow('olive', (.105, .130, 0), (.045, .100, .112), .42, .12, .004, 18, 9, seed=3)
+    for z in (-1, 1): m.pillow('canvas', (.040, .125, .146 * z), (.055, .088, .032), .45, .1, .003, 14, 8, seed=5); m.tube('dark', curve([(.118, .37, .070 * z), (.128, .30, .070 * z), (.142, .235, .070 * z), (.152, .16, .070 * z), (.148, .075, .070 * z), (.115, .03, .070 * z)], 3), .012, 6, .3); m.box('polymer', .140, .154, .222, .252, .070 * z - .018, .070 * z + .018, .003); m.box('steel', .152, .156, .230, .244, .070 * z - .010, .070 * z + .010, .001)
+    a = np.linspace(0, 2 * pi, 15); m.sheet('polymer', [[(.045 + r * math.cos(t), -.030 + r * math.sin(t), z) for t in a] for z, r in ((-.190, .002), (-.190, .034), (-.182, .045), (-.02, .046), (.02, .046), (.182, .045), (.190, .034), (.190, .002))], P(.045, -.03, 0)); [m.tube('sand', [(.045 + .049 * math.cos(t), -.030 + .049 * math.sin(t), z) for t in a], .008, 5, .4) for z in (-.10, .10)]
+    zipper(m, [(.135, .205, -.095), (.150, .222, -.03), (.150, .222, .03), (.138, .205, .092)], 'sand'); m.box('sand', .148, .152, .115, .150, -.030, .030, .002); straps(m, 'olive', 'polymer', .355, .030); loop(m, 'dark', .425); return m, dict(hold='item')
+def pack3():      # Aether pack: violet body under hard dark plates, light line, two canisters
+    m = Soft(); m.pillow('violet', (0, .215, 0), (.108, .215, .155), .36, .08, .003, taper=.12); m.cut('polymer', [(-.110, .055), (.110, .055), (.125, .10), (.125, .30), (.085, .385), (-.085, .385), (-.125, .30), (-.125, .10)], .085, .132, .016); m.cut('dark', [(-.078, .085), (.078, .085), (.090, .115), (.090, .235), (.060, .275), (-.060, .275), (-.090, .235), (-.090, .115)], .125, .150, .010)
+    m.tube('cyan', curve([(.136, .345, -.066), (.136, .300, -.104), (.136, .200, -.108), (.136, .105, -.104)], 3), .0055, 6); m.tube('cyan', curve([(.136, .345, .066), (.136, .300, .104), (.136, .200, .108), (.136, .105, .104)], 3), .0055, 6); m.box('cyan', .149, .153, .165, .195, -.040, .040, .002); [m.box('steel', .149, .152, y, y + .006, -.045, .045, .001) for y in (.215, .230, .245)]
+    for z in (-1, 1):
+        t = np.linspace(0, 2 * pi, 13); m.sheet('dark', [[(.062 + r * math.cos(k), y, .158 * z + r * math.sin(k)) for k in t] for y, r in ((.045, .002), (.045, .027), (.055, .033), (.225, .033), (.240, .027), (.240, .016), (.262, .016), (.262, .002))], P(.062, .14, .158 * z)); m.sheet('cyan', [[(.062 + .0342 * math.cos(k), y, .158 * z + .0342 * math.sin(k)) for k in t] for y in (.170, .182)], P(.062, .176, .158 * z)); m.box('polymer', .020, .100, .095, .125, .135 * z - .020, .135 * z + .020, .004)
+    m.pillow('polymer', (.005, .420, 0), (.085, .032, .130), .40, 0, .001, 18, 6, seed=7); straps(m, 'polymer', 'cyan', .370, .031); loop(m, 'polymer', .445); return m, dict(hold='item')
 def dummy():       # practice target: a stuffed torso on a post, no face
     m = Mesh(); m.cut('polymer', [(-.26, 0), (.26, 0), (.26, .05), (-.26, .05)], -.26, .26, .01)
     def turned(mat, prof, sx=1., n=18):
@@ -122,7 +169,7 @@ def dummy():       # practice target: a stuffed torso on a post, no face
     turned('steel', [(.05, .035), (.82, .035)]); turned('skin', [(.80, .10), (.84, .145), (1.02, .135), (1.22, .158), (1.36, .150), (1.44, .085), (1.47, .055), (1.52, .052)], 1.28); turned('skin', [(1.50, .060), (1.545, .088), (1.62, .102), (1.70, .096), (1.76, .068), (1.785, .02)], .92); [turned('red', [(y, r), (y + .02, r)], 1.28) for y, r in ((1.19, .1605),)]
     return m, dict(hold='item')
 def shield_plate(): m = Mesh(); m.box('steel', -.3, .3, 0, .5, -.01, .01); return m, dict(hold='item')
-ITEMS = [('chispa', pistol), ('avispa', smg), ('quebracho', rifle), ('tero', carbine), ('lechuza', sniper), ('tranquera', shotgun), ('zonda', lmg), ('facon', knife), ('granizo', grenade), ('ligera', ammo('cyan')), ('media', ammo('orange')), ('pesada', ammo('olive')), ('cartuchos', ammo('red')), ('venda', bandage), ('botiquin', kit), ('chaleco1', vest('canvas')), ('chaleco2', vest('olive')), ('chaleco3', vest('violet')), ('casco1', helmet('canvas')), ('casco2', helmet('olive')), ('casco3', helmet('violet')), ('mochila1', pack('canvas', .85)), ('mochila2', pack('olive', 1.)), ('mochila3', pack('violet', 1.15)), ('blanco', dummy)]
+ITEMS = [('chispa', pistol), ('avispa', smg), ('quebracho', rifle), ('tero', carbine), ('lechuza', sniper), ('tranquera', shotgun), ('zonda', lmg), ('facon', knife), ('granizo', grenade), ('ligera', ammo('cyan')), ('media', ammo('orange')), ('pesada', ammo('olive')), ('cartuchos', ammo('red')), ('venda', bandage), ('botiquin', kit), ('chaleco1', vest('canvas')), ('chaleco2', vest('olive')), ('chaleco3', vest('violet')), ('casco1', helmet('canvas')), ('casco2', helmet('olive')), ('casco3', helmet('violet')), ('mochila1', pack1), ('mochila2', pack2), ('mochila3', pack3), ('blanco', dummy)]
 def models():
     inc = ['// made by royale/tools/arms.py: same order as rules/Items.cs\nstruct ArmInfo { const char* name; int hold; float muzzle[3], left[3], mag[3]; };        // hold: 0 thing, 1 long, 2 pistol, 3 knife, 4 to throw\ninline constexpr ArmInfo kArms[]={']; tot = 0
     with open(O + '/models/armas.bin', 'wb') as f:

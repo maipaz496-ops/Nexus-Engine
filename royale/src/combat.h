@@ -16,6 +16,8 @@ public:
   ~Combat(); bool create(Renderer& r,Scene& s,phys::PhysicsWorld& w,Sounds& a,const Land& land,const std::string& assets,std::string& err);
   void shoot(const Camera& c,float cameraDistance,Vec3 muzzle,const RulesOut& o,Rules& rules,phys::BodyHandle self); void throwIt(const Camera& c,Vec3 hand);
   void update(float dt,const Camera& c,Rules& rules,const RulesOut& o,Vec3 player,bool alive);           // after the physics
+  // Who is nearest to the middle of the sight: chest and head, seen from the camera; false when nobody is inside `cone` (radians) or something solid is in between
+  struct Prey { int id=-1; Vec3 chest, head; }; bool prey(const Camera& c,float reach,float cone,int keep,Prey& out)const;
   GpuMesh mesh(int item)const{ return arms_[(size_t)item]; } MaterialHandle material()const{ return mat_; } const std::vector<Mark>& marks()const{ return marks_; } float hitAge()const{ return hitAge_; } bool hitHead()const{ return hitHead_; } bool hitFell()const{ return hitFell_; } int uidOf(int item,float* x,float* y,float* z)const{ for(const auto& t:things_) if(t.item==item){ const Vec3 p=std::as_const(*s_).get(t.e).position; *x=p.x; *y=p.y; *z=p.z; return t.uid; } return -1; } size_t flying()const{ return flying_.size(); }
 private:
   struct Bit { Vec3 at, v; float size=0, life=1, age=0, long_=0, fall=0; float c[4]={1,1,1,1}; bool add=false; }; struct Shown { int uid=0; Entity e; int item=0; }; struct Dummy { Entity base, vest, helmet; phys::BodyHandle body, head; float tilt=0; bool up=true; }; struct Nade { phys::BodyHandle b; Entity e; float fuse=0; };

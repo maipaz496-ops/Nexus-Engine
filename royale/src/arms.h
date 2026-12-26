@@ -8,7 +8,7 @@
 namespace royale {
 using namespace nx;
 #include "arms.inc"
-struct ArmsIn { int item=-1; bool ready=false; Vec3 aim{0,0,1}; float turn=0;   /* aim: skeleton space; turn: how far the chest must turn when not ready (legs that run sideways) */ float reload=0, kick=0, swing=0; float dt=0, lean=0;   /* lean: of the trunk while running, radians */ };
+struct ArmsIn { int item=-1; bool ready=false; Vec3 aim{0,0,1}; float turn=0;   /* aim: skeleton space; turn: how far the chest must turn when not ready (legs that run sideways) */ float reload=0, kick=0, swing=0, draw=0;   /* draw: changing arms, 0..1: half to put one away, half to take the other */ float dt=0, lean=0;   /* lean: of the trunk while running, radians */ };
 class Arms {
 public:
   void setup(const anim::Skeleton& sk); void pose(anim::Pose& p,const ArmsIn& in); const anim::BoneXform& gun()const{ return gun_; } bool holds()const{ return item_>=0&&ok_; } const anim::BoneXform& back()const{ return back_; }      // skeleton space; back: between the shoulder blades
