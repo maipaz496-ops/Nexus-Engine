@@ -21,8 +21,8 @@ public static class Items
 
     public static readonly Item[] All =
     [
-        new("chispa", "M9", Kind.Weapon), new("avispa", "MP5", Kind.Weapon), new("quebracho", "AK47", Kind.Weapon), new("tero", "SCAR", Kind.Weapon),
-        new("lechuza", "M24", Kind.Weapon), new("tranquera", "M870", Kind.Weapon), new("zonda", "M249", Kind.Weapon), new("manos", "Manos libres", Kind.Weapon),
+        new("chispa", "USP45", Kind.Weapon), new("avispa", "UMP9", Kind.Weapon), new("quebracho", "AK47", Kind.Weapon), new("tero", "SCAR-H", Kind.Weapon),
+        new("lechuza", "AWM", Kind.Weapon), new("tranquera", "M870", Kind.Weapon), new("zonda", "M249", Kind.Weapon), new("manos", "Manos libres", Kind.Weapon),
         new("granizo", "Granada Granizo", Kind.Grenade, 12),
         new("ligera", "Munición ligera", Kind.Ammo, .4f, 60), new("media", "Munición media", Kind.Ammo, .5f, 60), new("pesada", "Munición pesada", Kind.Ammo, 1.5f, 10), new("cartuchos", "Cartuchos", Kind.Ammo, 1.2f, 12),
         new("venda", "Venda", Kind.Heal, 3, 3), new("botiquin", "Botiquín", Kind.Heal, 14),

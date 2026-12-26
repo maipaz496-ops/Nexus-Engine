@@ -12,7 +12,7 @@ public sealed class Loot(int seed)
     static readonly float[] Filled = [.62f, .82f, 1f];                    // how often a place has something
     // weapon, ammunition, healing, vest or helmet, pack, grenades
     static readonly float[][] Kinds = [[.34f, .22f, .22f, .11f, .06f, .05f], [.36f, .18f, .18f, .15f, .06f, .07f], [.42f, .10f, .15f, .19f, .07f, .07f]];
-    // M9, MP5, AK47, SCAR, M24, M870, M249
+    // USP45, UMP9, AK47, SCAR-H, AWM, M870, M249
     static readonly float[][] Arms = [[.34f, .24f, .13f, .05f, .01f, .22f, .01f], [.14f, .23f, .26f, .13f, .04f, .16f, .04f], [.02f, .12f, .32f, .20f, .14f, .08f, .12f]];
     static readonly float[][] Levels = [[.80f, .19f, .01f], [.42f, .46f, .12f], [.10f, .45f, .45f]];
 

@@ -16,6 +16,6 @@ public:
         // skeleton space; back: between the shoulder blades
 private:
   struct Side { int shoulder=-1, arm=-1, fore=-1, hand=-1; Quat handBind; Vec3 fingers, palm, thumb; std::vector<std::pair<int,Quat>> closed; }; void reach(anim::Pose& p,const Side& s,Vec3 wrist,const Quat& hand,Vec3 pole,float w);
-  const anim::Skeleton* sk_=nullptr; bool ok_=false; Side r_, l_; int spine_[3]={-1,-1,-1}, neck_=-1, head_=-1; Quat headBind_, chestBind_; anim::GlobalPose g_; anim::BoneXform gun_, back_, mag_; int magAt_=0; Vec3 left0_{}; float env_=0, lastQ_=0, jolt_=0; bool chain_=false, wasLoading_=false; int thigh_=-1, foot_[2]={-1,-1}; float run_=0, swing_=0; Quat thighBind_; int item_=-1; float ready_=0, held_=0, kick_=0;
+  const anim::Skeleton* sk_=nullptr; bool ok_=false; Side r_, l_; int spine_[3]={-1,-1,-1}, neck_=-1, head_=-1; Quat headBind_, chestBind_; anim::GlobalPose g_; anim::BoneXform gun_, back_, mag_; int magAt_=0; Vec3 left0_{}; float env_=0, lastQ_=0, jolt_=0; bool chain_=false, wasLoading_=false; int thigh_=-1, foot_[2]={-1,-1}; float run_=0, swing_=0, course_=0; Vec3 at_{}, atV_{}, nose_{0,0,1}, noseV_{}; bool sprung_=false; void loose(anim::Pose& p,const Side& s,float curl); Quat thighBind_; int item_=-1; float ready_=0, held_=0, kick_=0;
 };
 }
