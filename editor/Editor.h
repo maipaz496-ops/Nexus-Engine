@@ -119,7 +119,14 @@ public:
   bool assignMaterial(ObjectId id,const std::string& matPath,int modelMaterialIndex=-1);   // MeshRenderer slot, or Model override
   bool setMaterialAsset(const std::string& matPath,const MaterialAsset& a);          // live + undoable
   bool setMaterialParam(const std::string& matPath,const std::string& key,const Json& v,std::string* err=nullptr);
-  bool saveMaterial(const std::string& matPath,std::string* err=nullptr){ bool ok=w_.saveMaterialAsset(matPath,err); return ok; }
+  bool phoneLook=false;   // draw with the shaders of the phone games (RenderSettings::lite: skin, eyes, hair, cloth) whenever the scene has no terrain, vegetation or water, which those do not draw
+  // Kinds and presets (render/MaterialKinds.h). A finger on a slider calls previewMaterialParam many times and setMaterialParam once at the end: one step to undo.
+  bool applyMaterialPreset(const std::string& matPath,const std::string& preset,std::string* err=nullptr);
+  bool previewMaterialParam(const std::string& matPath,const std::string& key,const Json& v,std::string* err=nullptr);
+  void endMaterialPreview();                                                         // puts back what a preview changed
+  bool compareMaterial(const std::string& matPath,bool before);                      // before = true shows the material as it was when its editing began; false brings the present one back. Never undoable, never saved
+  std::string editMaterialOf(ObjectId id,int modelMaterialIndex,std::string* err=nullptr);   // the .nxmat to edit for an object or for a part of its model (made from the imported one if needed) and remembers its present state for compareMaterial
+  bool saveMaterial(const std::string& matPath,std::string* err=nullptr){ endMaterialPreview(); bool ok=w_.saveMaterialAsset(matPath,err); return ok; }
   std::string materialFromImported(ObjectId id,int materialIndex);                   // new .nxmat seeded from an imported material, assigned as override
 
   // ---------------------------------------------------------------- undo / redo
@@ -314,6 +321,7 @@ private:
   void push(Cmd c);
   void touch(ObjectId id);
   void touchMaterial(const std::string& path);
+  std::map<std::string,MaterialAsset> matPreview_, matStart_, matHeld_;   // state before a preview, when the editing began, held back while the old one is shown
   template<class F> bool modify(ObjectId id,const std::string& label,bool allowLocked,F&& fn);
   void pushCreate(const std::string& label,ObjectId root);
   ObjectId finishCreate(ObjectId id,const std::string& label);

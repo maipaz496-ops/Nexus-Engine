@@ -1,3 +1,4 @@
+#include "../render/MaterialKinds.h"
 #include "World.h"
 #include "../core/Log.h"
 #include <utility>
@@ -558,10 +559,20 @@ void World::applyAssetToMaterial(const MaterialAsset& a,MaterialHandle h,const s
   L.setScalar(h,"NormalStrength",a.normalStrength); L.setScalar(h,"AOStrength",a.aoStrength); L.setScalar(h,"OpacityMaskClip",a.alphaCutoff);
   L.setVector(h,"UVTiling",a.uvTiling,2); L.setVector(h,"UVOffset",a.uvOffset,2);
   L.setBlendMode(h,a.blend); L.setTwoSided(h,a.twoSided);
+  L.setScalar(h,"Detail",a.detail); L.setScalar(h,"Sheen",a.sheen); L.setScalar(h,"Aniso",a.aniso); L.setScalar(h,"Soft",a.soft);
+  const MaterialKind* kind=a.kind.empty()?nullptr:findMaterialKind(a.kind); const MaterialPreset* preset=findMaterialPreset(a.preset); if(kind&&kind->switches) L.setScalar(h,"EmissiveIntensity",0.f);      // those shaders keep other things in the emissive values
+  MaterialHandle src; if(const size_t cut=a.inherit.rfind('#');cut!=std::string::npos){ const ModelHandle mh=assets_.find(AssetManager::canonicalPath(resolve(a.inherit.substr(0,cut)))); const ModelAsset* ma=mh.valid()?assets_.get(mh):nullptr; const size_t i=(size_t)std::strtoul(a.inherit.c_str()+cut+1,nullptr,10); if(ma&&i<ma->materials.size()) src=ma->materials[i]; }
+  L.setSwitches(h,(kind?kind->switches:0u)|(src.valid()&&a.textures[(int)TextureSlot::Metallic].empty()?L.switches(src)&(kSwitchPackedORM|kSwitchMetalRoughGB):0u)|(src.valid()&&a.textures[(int)TextureSlot::Normal].empty()?L.switches(src)&kSwitchNormalGreenDown:0u));
   const std::vector<std::string> prevMissing=e.missingTextures; e.missingTextures.clear();
   for(uint32_t i=0;i<kTextureSlotCount;i++){
     const std::string& path=a.textures[i];
-    if(path.empty()){ if(!e.everApplied||!e.applied.textures[i].empty()) L.clearTexture(h,(TextureSlot)i); continue; }
+    if(path.empty()){
+      const Grain g=kind&&i==(uint32_t)TextureSlot::Emissive?(preset&&a.kind==preset->kind?preset->grain:kind->grain):Grain::None;
+      if(g!=Grain::None) bindGrain(L,h,g);
+      else if(src.valid()&&!(kind&&kind->switches&&i==(uint32_t)TextureSlot::Emissive)) L.setTexture(h,(TextureSlot)i,L.texture(src,(TextureSlot)i),L.textureUVSet(src,(TextureSlot)i));
+      else L.clearTexture(h,(TextureSlot)i);
+      continue; }
+    if(i==(uint32_t)TextureSlot::Emissive&&kind&&(kind->switches&(kSwitchSkin|kSwitchCloth))) L.setScalar(h,"Detail",0.f);      // the slot holds a picture of its own: no grain
     const bool unchanged=e.everApplied&&e.applied.textures[i]==path&&std::find(prevMissing.begin(),prevMissing.end(),path)==prevMissing.end();
     if(unchanged) continue;
     std::string err; if(!L.loadTexture(h,(TextureSlot)i,resolve(path),&err)){ e.missingTextures.push_back(path); logWarn("world","material '"+rel+"': texture '"+path+"' not loaded ("+err+")"); }

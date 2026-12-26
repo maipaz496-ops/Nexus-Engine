@@ -14,6 +14,9 @@ struct MaterialAsset {
   float normalStrength=1.f, aoStrength=1.f, alphaCutoff=.5f;
   float uvTiling[2]={1,1}, uvOffset[2]={0,0};
   BlendMode blend=BlendMode::Opaque; bool twoSided=false;
+  std::string kind, preset;                  // render/MaterialKinds.h: "skin", "eye", "hair", "cotton"...; empty = standard. preset = the last one chosen, to mark it in the menu
+  float detail=0.f, sheen=0.f, aniso=0.f, soft=0.f;           // the knobs of the kind (their meaning is in MaterialKinds.h)
+  std::string inherit;                       // "<model path>#<material index>": empty texture slots show the pictures inside that model
   std::string textures[kTextureSlotCount];   // project-relative paths, empty = none (slot order = TextureSlot)
 
   Json toJson()const;                                        // {"format":"nexus-material","version":1,...}
