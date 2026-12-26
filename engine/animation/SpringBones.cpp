@@ -18,8 +18,8 @@ SoftParams SpringBones::softDefaults(const std::string& n){
   return p; }
 HairParams SpringBones::hairDefaults(const std::string& n){
   HairParams p;                                                                                                              // short strands (back, sides)
-  if(starts(n,"spring_hairlong")){ p.rootHz=2.4f; p.tipHz=.45f; p.damping=4.f; p.limitRoot=24.f; p.limitTip=28.f; p.thickness=.012f; p.couple=4.f; }
-  else if(starts(n,"spring_hair_front")){ p.rootHz=2.8f; p.tipHz=.6f; p.damping=5.f; p.inertiaLoss=2.5f; p.limitRoot=24.f; p.limitTip=27.f; p.thickness=.010f; p.drag=.2f; }
+  if(starts(n,"spring_hairlong")){ p.rootHz=2.4f; p.tipHz=.45f; p.damping=4.f; p.limitRoot=24.f; p.limitTip=28.f; p.thickness=.012f; p.couple=4.f; const char e=n.size()>16?n[16]:' '; p.spread=e=='A'||e=='F'?.040f:.015f; }
+  else if(starts(n,"spring_hair_front")){ p.rootHz=2.8f; p.tipHz=.6f; p.damping=5.f; p.inertiaLoss=2.5f; p.limitRoot=24.f; p.limitTip=27.f; p.thickness=.010f; p.drag=.2f; p.spread=.028f; }
   else if(starts(n,"spring_hair_fringe")){ p.rootHz=8.f; p.tipHz=5.f; p.damping=9.f; p.limitRoot=14.f; p.limitTip=22.f; p.drag=.12f; p.thickness=.004f; p.shield=.3f; }
   return p; }
 void SpringBones::setParams(const std::string& prefix,const SpringParams& p){ for(Joint& j:j_) if(starts(sk_.bone(j.bone).name,prefix.c_str())) j.p=p; }
@@ -78,19 +78,19 @@ void SpringBones::buildVolumes(){
   add(s1,{0,-.012f,.052f},s2,{0,-.016f,.028f},.076f,.096f,.020f,.020f,X,true); add(s2,{0,-.016f,.028f},s2,{0,.054f,.008f},.096f,.103f,.020f,.030f,X,true);
   add(s2,{0,.054f,.008f},s2,{0,.129f,-.012f},.103f,.078f,.030f,.075f,X,true);
   for(int k=0;k<2;k++){ const float s=k?-1.f:1.f; const std::string L=k?"Right":"Left", e=k?"_R":"_L"; const int ar=H((L+"Arm").c_str()), fo=H((L+"ForeArm").c_str()), ha=H((L+"Hand").c_str());
-    add(s2,{.047f*s,.135f,-.019f},ar,{},.058f,.053f); add(ar,{},fo,{},.050f,.041f); add(fo,{},ha,{},.041f,.030f);
+    add(s2,{.047f*s,.135f,-.019f},ar,{},.058f,.053f); add(ar,{},fo,{},.050f,.041f); if(ar>=0&&fo>=0) vol_.back().arm=true; add(fo,{},ha,{},.041f,.030f); if(fo>=0&&ha>=0) vol_.back().arm=true;
     add(hips,{.074f*s,-.031f,-.036f},hips,{.074f*s,-.031f,-.036f},.083f,.083f,0,0,X,false,sk_.find("spring_soft_glute"+e)); add(s2,{.062f*s,.016f,.069f},s2,{.062f*s,.016f,.069f},.058f,.058f,0,0,X,false,sk_.find("spring_soft_breast"+e),true); }
   vs_.resize(vol_.size()); for(size_t k=0;k<vol_.size();k++) if(vol_[k].torso) topTorso_=(int)k;
   for(Chain& c:chain_) margins(c); }
 // How far from the surface of each volume a particle / segment middle rests: the half thickness of the strand; the modelled distance when the hair is modelled deeper, or lying on the trunk
 // (the curtain keeps its modelled layer over back and chest). Weight that the trunk carries in the modelled shape is not supported from the head: leaning forward lets the strand fall away from the body.
 void SpringBones::margins(Chain& c){
-  Pose bind; bind.setBind(sk_); g_.compute(sk_,bind); const size_t nv=vol_.size(), n=seg_.size(); bindD_.resize(n*nv,0.f); bindM_.resize(n*nv,0.f); auto P=[&](int b){ return g_.p[(size_t)b]; }; const float pad=c.p.thickness*unit_, layer=.028f*unit_;
+  Pose bind; bind.setBind(sk_); g_.compute(sk_,bind); const size_t nv=vol_.size(), n=seg_.size(); bindD_.resize(n*nv,0.f); bindM_.resize(n*nv,0.f); auto P=[&](int b){ return g_.p[(size_t)b]; }; const float layer=.028f*unit_;
   auto D=[&](Vec3 x,const Vol& v,Vec3& nrm){ const Vec3 a=P(v.a)+g_.q[(size_t)v.a].rotate(v.oa*g_.s[(size_t)v.a]), b=P(v.b)+g_.q[(size_t)v.b].rotate(v.ob*g_.s[(size_t)v.b]), e=g_.q[(size_t)v.a].rotate(v.la); const float l=nx::dot(b-a,b-a), t=l>1e-10f?clamp01(nx::dot(x-a,b-a)/l):0.f;
     const Vec3 q=lerp(a,b,t); const float w=lerp(v.wa,v.wb,t), s=std::max(-w,std::min(w,nx::dot(x-q,e))); const Vec3 y=x-q-e*s; nrm=unit(y,{0,0,1}); if(v.torso) c.sideN=nx::dot(y,cross(e,b-a))<0?-1.f:1.f; return length(y)-lerp(v.ra,v.rb,t); };
   Vec3 x=g_.p[(size_t)seg_[(size_t)c.first+1].bone]; const Quat pq=g_.q[(size_t)c.parent];
   for(int i=1;i<=c.n;i++){ const size_t p=(size_t)(c.first+i); Seg& s=seg_[p]; const Vec3 y=g_.p[(size_t)s.bone]+g_.q[(size_t)s.bone].rotate(s.axis*(s.bindLen*g_.s[(size_t)s.bone])), m=(x+y)*.5f; float near=1e9f; Vec3 nn{}; s.support=s.support0;
-    for(size_t k=0;k<nv;k++){ const Vol& v=vol_[k]; const bool trunk=v.torso||v.breast; Vec3 nr; const float dm=D(m,v,nr), d=D(y,v,nr), eps=.0005f*unit_; if(v.torso&&d<near) side_[p]=c.sideN; if((v.torso||v.breast)&&d<near){ near=d; nn=nr; }
+    for(size_t k=0;k<nv;k++){ const Vol& v=vol_[k]; const bool trunk=v.torso||v.breast; const float pad=(c.p.thickness+(v.arm?c.p.spread:0.f))*unit_; Vec3 nr; const float dm=D(m,v,nr), d=D(y,v,nr), eps=.0005f*unit_; if(v.torso&&d<near) side_[p]=c.sideN; if((v.torso||v.breast)&&d<near){ near=d; nn=nr; }
       auto M=[&](float q){ return q<=pad||(trunk&&q<=layer)?q-eps:pad; }; bindD_[p*nv+k]=M(d); bindM_[p*nv+k]=M(dm); }
     if(topTorso_>=0){ const Vol& v=vol_[(size_t)topTorso_]; const Vec3 a=P(v.a)+g_.q[(size_t)v.a].rotate(v.oa*g_.s[(size_t)v.a]), b=P(v.b)+g_.q[(size_t)v.b].rotate(v.ob*g_.s[(size_t)v.b]); const float f=nx::dot(y-a,normalize(cross(g_.q[(size_t)v.a].rotate(v.la),b-a))); s.front=f+.03f*unit_; if(i==1) c.behind=true; else if(f>-.03f*unit_) c.behind=false; }
     if(near<=layer){ const Vec3 w=pq.rotate(s.support); const float o=nx::dot(w,nn); if(o>0) s.support=pq.conjugate().rotate(w-nn*o); }
@@ -228,7 +228,7 @@ void SpringBones::hairStep(Pose& pose,const BoneXform& root,float dt,bool fresh)
       for(Vol& v:vol_){ v.A0=lerp(v.A0,v.A1,l); v.B0=lerp(v.B0,v.B1,l); v.E0=lerp(v.E0,v.E1,l); } dt=.1f; }
     if(dt<1e-5f) n=0; dt0_=dt;
     for(Chain& c:chain_){ if(n) c.rv=(c.r1-c.r0)*(1.f/dt);
-      const Vec3 grow=Vec3{1,1,1}*((.045f+c.p.thickness)*unit_*S_); Vec3 lo=vmin(c.r0,c.r1), hi=vmax(c.r0,c.r1);                                                                     // volumes within reach of each segment during this frame
+      const Vec3 grow=Vec3{1,1,1}*((.045f+c.p.thickness+c.p.spread)*unit_*S_); Vec3 lo=vmin(c.r0,c.r1), hi=vmax(c.r0,c.r1);                                                                     // volumes within reach of each segment during this frame
       for(int i=1;i<=c.n;i++){ Seg& s=seg_[(size_t)(c.first+i)]; const Vec3 p=x_[(size_t)(c.first+i)], q=p+v_[(size_t)(c.first+i)]*dt, l=vmin(p,q), u=vmax(p,q), a=vmin(lo,l)-grow, b=vmax(hi,u)+grow; lo=l; hi=u; s.mask=0;
         for(size_t k=0;k<vol_.size();k++){ const Vol& v=vol_[k]; if(v.lo.x<b.x&&v.hi.x>a.x&&v.lo.y<b.y&&v.hi.y>a.y&&v.lo.z<b.z&&v.hi.z>a.z) s.mask|=1u<<k; } } }
     const float h=n?dt/(float)n:0.f; for(int k=1;k<=n;k++) hairSub(h,(float)k/(float)n,false);
@@ -238,6 +238,7 @@ float SpringBones::penetration()const{
   float worst=-1.f; const size_t nv=vs_.size();
   for(const Chain& c:chain_) for(int i=1;i<=c.n;i++) for(int h=0;h<2;h++){ const size_t p=(size_t)(c.first+i); const Vec3 x=h?(x_[p]+x_[p-1])*.5f:x_[p]; const float* m=h?&bindM_[p*nv]:&bindD_[p*nv];
     for(size_t k=0;k<nv;k++){ const VolS& V=vs_[k]; const Vec3 d=x-V.a; const float t=clamp01(nx::dot(d,V.ab)*V.inv), w=V.wa+V.dw*t; Vec3 y=d-V.ab*t; const float s=w>0?nx::dot(y,V.e):0.f; if(w>0) y=y-V.e*std::max(-w,std::min(w,s));
-      const float r=std::max(0.f,V.ra+V.dr*t+m[k]*S_); float in=r-length(y); if(c.behind&&V.torso&&t>0&&t<1&&std::fabs(s)<w&&nx::dot(y,V.n)>0) in=r+length(y); worst=std::max(worst,in); } }   // on the wrong side of the back counts as inside
+      const float own=vol_[k].arm?std::min(m[k],c.p.thickness*unit_):m[k];   // the room kept for the edge of the lock is not the arm yet
+      const float r=std::max(0.f,V.ra+V.dr*t+own*S_); float in=r-length(y); if(c.behind&&V.torso&&t>0&&t<1&&std::fabs(s)<w&&nx::dot(y,V.n)>0) in=r+length(y); worst=std::max(worst,in); } }   // on the wrong side of the back counts as inside
   return worst; }
 }

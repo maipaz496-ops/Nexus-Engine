@@ -17,7 +17,8 @@ struct SoftParams {                                              // axes: x = la
 struct HairParams {
   float rootHz=5.f, tipHz=2.5f, damping=3.f, inertiaLoss=1.5f;      // bending eigenfrequency of the first / last joint, internal damping 1/s, damping of the swing relative to the head 1/s
   float gravity=9.8f, drag=.24f, dragLin=.35f, shield=.15f, wind=1.f;    // drag 1/m (quadratic) + 1/s (linear), share of the travel speed at which the air moves along, mean gust speed m/s
-  float limitRoot=32.f, limitTip=32.f, couple=2.f, friction=.6f, thickness=.008f; };   // largest bend per joint (degrees), curtain coupling Hz, contact friction, half thickness of the strand (m)
+  float limitRoot=32.f, limitTip=32.f, couple=2.f, friction=.6f, thickness=.008f; // largest bend per joint (degrees), curtain coupling Hz, contact friction, half thickness of the strand (m)
+  float spread=0.f; };   // how much wider than its bone the lock is, towards the arms (m): keeps the edge of the hair, not only its middle, out of them
 class SpringBones {
 public:
   explicit SpringBones(const Skeleton& sk);
@@ -42,7 +43,7 @@ private:
   struct Soft { int bone, parent; SoftParams p; Quat toBody; Vec3 dir, bindUp; float side, tune; Vec3 o{}, v{}, a0{}, vf{}; };
   struct Seg { int bone=-1; Vec3 axis{0,1,0}; float bindLen=0, len=0, w2=0, cosLim=-1, sinLim=0, front=0; uint32_t mask=0; Vec3 support{}, support0{}; Quat q{}, rest{}; };   // segment that ends in this particle (first particle of a chain: none)
   struct Chain { int first, n, parent; HairParams p; std::string name; int next=-1; float seed=0; Vec3 r0{}, r1{}; Quat q0{}, q1{}; Vec3 rv{}, lat{1,0,0}; float sideN=1; bool behind=false; };
-  struct Vol { int a, b; Vec3 oa, ob, la, lb; float ra, rb, wa, wb; bool torso, breast, shoulder; Vec3 A0{}, B0{}, E0{}, A1{}, B1{}, E1{}, lo{}, hi{}; };  // rounded trapezoid: axis a-b, half widths wa/wb along la/lb, radius ra/rb
+  struct Vol { int a, b; Vec3 oa, ob, la, lb; float ra, rb, wa, wb; bool torso, breast, shoulder, arm=false; Vec3 A0{}, B0{}, E0{}, A1{}, B1{}, E1{}, lo{}, hi{}; };  // rounded trapezoid: axis a-b, half widths wa/wb along la/lb, radius ra/rb
   struct VolS { Vec3 a, ab, e, de, da, dab, n; float inv, ra, dr, wa, dw; bool torso, top, nape; };
   struct Touch { Vec3 n{}, surf{}; bool on=false; };
   void buildVolumes(); void applyHair(Chain& c); void margins(Chain& c);
