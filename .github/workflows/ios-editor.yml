@@ -1,0 +1,49 @@
+name: iOS Nexus Editor
+# Unsigned IPA of the editor for iPhone (platform/ios/Editor) and pictures of it on a simulated iPhone: Vestidor and materials.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["ios-metal-editor*"]
+permissions:
+  contents: write   # only for the test pictures on the branch `ios-metal-fotos-editor`
+jobs:
+  editor:
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/ios/stage_editor_assets.sh
+      - run: mkdir -p platform/android/app/build/nexus-assets/nexus      # XcodeGen checks the folders of every app of the project
+      - run: |
+          curl -fsSL --retry 4 -o /tmp/xg.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip && unzip -q /tmp/xg.zip -d /tmp/xg && sudo /tmp/xg/xcodegen/install.sh || true
+          tools/ios/install_xcodegen.sh
+      - run: xcodebuild -downloadComponent MetalToolchain 2>&1 | tail -3
+      - name: Build for the simulated iPhone
+        run: |
+          mkdir -p shots; (cd platform/ios && xcodegen generate)
+          xcodebuild -project platform/ios/NexusEngine.xcodeproj -scheme NexusEditor -configuration Release -sdk iphonesimulator -derivedDataPath $RUNNER_TEMP/sim ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO NEXUS_BUNDLE_ID=com.nexus.engine MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=1 CODE_SIGNING_ALLOWED=NO build -hideShellScriptEnvironment > sim.log 2>&1 || { grep -E "error:|error |Undefined|duplicate symbol" sim.log | sort -u | head -80 | tee shots/errores.txt; tail -20 sim.log; exit 1; }
+      - name: Build unsigned IPA
+        env: { NEXUS_SCHEME: NexusEditor, NEXUS_BUNDLE_ID: com.nexus.engine, MARKETING_VERSION: "1.0", BUILD_NUMBER: "${{ github.run_number }}" }
+        run: tools/ios/build_unsigned_ipa.sh "$RUNNER_TEMP/ipa" > build.log 2>&1 || { grep -E "error" build.log | sort -u | head -60; tail -30 build.log; exit 1; }
+      - run: tail -6 build.log; ls -la "$RUNNER_TEMP/ipa"/*.ipa; unzip -l "$RUNNER_TEMP/ipa/NexusEditor.ipa" | grep -iE "/(quinque|ixa|block_)" && exit 1 || true
+      - uses: actions/upload-artifact@v4
+        with: { name: NexusEditor-ipa, path: "${{ runner.temp }}/ipa/NexusEditor.ipa*", if-no-files-found: error }
+      - name: Pictures on a simulated iPhone
+        continue-on-error: true
+        timeout-minutes: 40
+        run: |
+          U=$(xcrun simctl list devices available | grep -E "iPhone .*Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -1
+          xcrun simctl install $U $(find $RUNNER_TEMP/sim/Build/Products -name "NexusEditor.app" -maxdepth 2)
+          xcrun simctl launch --terminate-running-process $U com.nexus.engine.editor; sleep 20; xcrun simctl io $U screenshot shots/proyectos.png
+          for w in vestidor material juego; do
+            xcrun simctl launch --console-pty --terminate-running-process $U com.nexus.engine.editor -prueba $w > shots/$w.txt 2>&1 & P=$!
+            sleep 40; xcrun simctl io $U screenshot shots/$w-1.png; sleep 45; xcrun simctl io $U screenshot shots/$w-2.png; kill $P || true
+          done
+          for f in ~/Library/Logs/DiagnosticReports/NexusEditor*; do [ -f "$f" ] && head -c 60000 "$f" > "shots/crash-$(basename "$f").txt"; done; true
+      - name: Test pictures
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p shots; rm -rf /tmp/out; mkdir /tmp/out; cp -R shots /tmp/out/ && cd /tmp/out && find . -size +8M -delete
+          git init -q -b ios-metal-fotos-editor && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Capturas del editor de $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" ios-metal-fotos-editor

@@ -45,6 +45,13 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     if ProjectStore.meta(projectURL)["template"] as? String == "madero" {   // first open of the Madero Express starter (UNVERIFIED on device)
       ProjectStore.updateMeta(projectURL, ["template": ""]); report(bridge.perform("template.madero", args: "{}")); return
     }
+    if ProjectStore.meta(projectURL)["template"] as? String == "personaje" {   // her character on the floor, dressed: the Vestidor and the materials are one tap away
+      ProjectStore.updateMeta(projectURL, ["template": ""])
+      let r = parseJSON(bridge.perform("anim.importBundled", args: toJSON(["name": "cuerpo.glb"])))
+      guard r.bool("ok"), let id = r["id"] else { report(toJSON(r)); return }
+      _ = bridge.perform("wardrobe.wear", args: toJSON(["id": id, "garment": "vestido_blanco"])); _ = bridge.perform("wardrobe.wear", args: toJSON(["id": id, "garment": "zapatillas_blancas"]))
+      _ = bridge.perform("edit.focus", args: "{}"); report(bridge.perform("scene.save", args: "{}")); return
+    }
     guard let rel = ProjectStore.sceneToResume(projectURL) else { return }
     report(bridge.perform("scene.load", args: toJSON(["path": rel])))
   }
@@ -293,6 +300,11 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
       NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo: pill.contentView.topAnchor, constant: 2), bar.bottomAnchor.constraint(equalTo: pill.contentView.bottomAnchor, constant: -2),
         bar.leadingAnchor.constraint(equalTo: pill.contentView.leadingAnchor, constant: 4), bar.trailingAnchor.constraint(equalTo: pill.contentView.trailingAnchor, constant: -4)])
     }
+  }
+  /// Picture test (launch argument -prueba vestidor | material | juego): opens the same sheets a finger would.
+  func demo(_ what: String) {
+    if what == "vestidor" { openWardrobe() } else if what == "material" { openMaterials() } else if what == "juego" { togglePlay() }
+    print("NEXUS demo", what, "sheet", wardrobeSheet != nil || materialSheet != nil, "status", bridge.panelJSON("status"))
   }
   // MARK: material sheet (MaterialSheet.swift): the dock leaves, the 3D view takes the room above the sheet
   private var materialSheet: MaterialSheet?; private var materialHeight: NSLayoutConstraint?

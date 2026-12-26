@@ -66,8 +66,8 @@ final class ProjectsViewController: UIViewController, UITableViewDataSource, UIT
   private func newProject() {
     let a = UIAlertController(title: "New project", message: nil, preferredStyle: .actionSheet)
     a.addAction(UIAlertAction(title: "Empty project", style: .default) { [weak self] _ in self?.newEmptyProject() })
-    a.addAction(UIAlertAction(title: "Ghoul Ward (starter: city + hero)", style: .default) { [weak self] _ in
-      do { let u = try ProjectStore.create("Ghoul Ward"); ProjectStore.updateMeta(u, ["template": "ghoulward"]); self?.reload(); self?.open(ProjectInfo(name: u.lastPathComponent, url: u, modified: Date(), scenes: 0)) } catch { self?.fail(error) }
+    a.addAction(UIAlertAction(title: "Mi personaje (Vestidor)", style: .default) { [weak self] _ in
+      do { let u = try ProjectStore.create("Mi personaje"); ProjectStore.updateMeta(u, ["template": "personaje"]); self?.reload(); self?.open(ProjectInfo(name: u.lastPathComponent, url: u, modified: Date(), scenes: 0)) } catch { self?.fail(error) }
     })
     a.addAction(UIAlertAction(title: "Madero Express (juego: Puerto Madero, Buenos Aires)", style: .default) { [weak self] _ in
       do { let u = try ProjectStore.create("Madero Express"); ProjectStore.updateMeta(u, ["template": "madero", "kind": "madero"]); self?.reload(); self?.open(ProjectInfo(name: u.lastPathComponent, url: u, modified: Date(), scenes: 0)) } catch { self?.fail(error) }

@@ -1,14 +1,29 @@
+run 15
+hour 15
+tp 1690 0.2 300
 run 20
-hour 11
-tp 1560 0.3 197
-run 30
-zoom 4
-look 560 0
-run 30
-shot cara
-look 250 0
+zoom 2.4
+look 0 -25
+run 5
+move 0 -.45
+run 8
+move 0 0
+run 45
+shot ella-dia
+move 0 -.45
+run 42
+shot ella-camina
+move 0 0
+hour 22
+run 60
+shot ella-noche
+hour 15
+car 1688 306 90
+tp 1686.5 .3 308
 run 20
-shot perfil
-hour 21.5
-run 30
-shot cara-noche
+action
+run 70
+camera
+look 0 200
+run 10
+shot auto

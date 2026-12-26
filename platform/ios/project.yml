@@ -62,7 +62,7 @@ targets:
       - { path: App/AppleAudioBackend.mm }
       - { path: App/AppleAudioBackend.h }
       - { path: Shaders }                          # generated from shaders/glsl: has the phone shaders (fs_lite_*) that App/*.metal lacks
-      - { path: ../../assets, type: folder }
+      - { path: build/editor/assets, type: folder }   # by tools/ios/stage_editor_assets.sh
     dependencies:
       - sdk: Metal.framework
       - sdk: MetalKit.framework

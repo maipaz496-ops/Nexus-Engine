@@ -4,7 +4,7 @@ name: iOS Nexus Park
 on:
   workflow_dispatch:
   push:
-    branches: ["ios-*"]
+    branches: ["ios-*", "!ios-metal-editor*", "!ios-metal-fotos*"]
 permissions:
   contents: write   # only for the test pictures on the branch `ipa-build`
 jobs:
@@ -14,6 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: tools/android/collect_assets.sh        # the same game files as inside the APK
+      - run: tools/ios/stage_editor_assets.sh       # XcodeGen checks the folders of every app of the project
       - run: |   # the ready-made program; Homebrew would compile it on this machine (many minutes)
           curl -fsSL --retry 4 -o /tmp/xg.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip && unzip -q /tmp/xg.zip -d /tmp/xg && sudo /tmp/xg/xcodegen/install.sh || true
           tools/ios/install_xcodegen.sh
@@ -31,8 +32,9 @@ jobs:
         run: |
           A=$PWD/platform/android/app/build/nexus-assets/nexus; mkdir -p shots; system_profiler SPDisplaysDataType > shots/gpu.txt 2>&1 || true
           tools/preview/metal_preview.sh build-metal > shots/build.log 2>&1 || { tail -60 shots/build.log; exit 1; }
+          export NX_SAMPLES=4     # as on the iPhone
           ./build-metal/play_metal build-metal/nexus.metallib $A $RUNNER_TEMP/prj shots/metal- 1128x504 low < tools/preview/tour.txt > shots/metal.log 2>&1 || true; tail -40 shots/metal.log
-          MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog MTL_DEBUG_LAYER_WARNING_MODE=nslog ./build-metal/play_metal build-metal/nexus.metallib $A $RUNNER_TEMP/prj2 shots/metal- 1128x504 low < tools/preview/tour_personaje.txt > shots/validacion.log 2>&1 || echo "exit $?" >> shots/validacion.log     # the character up close, with Apple's checker of the Metal calls
+          MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog MTL_DEBUG_LAYER_WARNING_MODE=nslog ./build-metal/play_metal build-metal/nexus.metallib $A $RUNNER_TEMP/prj2 shots/metal- 1128x504 low < tools/preview/tour_personaje.txt > shots/validacion.log 2>&1 || echo "exit $?" >> shots/validacion.log   # the character up close, with Apple's checker of the Metal calls
           grep -c . shots/validacion.log; sort shots/validacion.log | uniq -c | sort -rn | head -40
           sleep 5; for f in ~/Library/Logs/DiagnosticReports/play_metal*; do [ -f "$f" ] && head -c 60000 "$f" > "shots/crash-$(basename "$f").txt"; done; true
       - name: Open the app on a simulated iPhone
