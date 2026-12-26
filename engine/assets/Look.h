@@ -5,7 +5,7 @@
 //  - joints are matched by NAME; bones only the garment has (skirt_00, spring_...) are added under their parent of the same name.
 //  - body triangles that lie well under the cloth are left out (never seen, never poke through). A rim stays under every opening.
 //  - a garment (.glb) may have a description next to it, same name + .json:
-//      { "name":"Vestido blanco", "slot":"entero", "hides":["calle_ropa"], "keepBody":false, "icon":"vestido.jpg" }
+//      { "name":"Vestido blanco", "slot":"entero", "hides":["calle_ropa"], "keepBody":false, "icon":"vestido.jpg" }      "basic":true = plain clothes the editor puts on where nothing else is worn
 //    slot: entero (whole body) | arriba | abajo | calzado | cabeza | accesorio;  hides: materials of the body that go away while it is worn.
 #include "Model.h"
 #include <string>
@@ -13,7 +13,7 @@
 namespace nx {
 enum class WearSlot:uint8_t { Whole, Top, Bottom, Shoes, Head, Accessory };
 const char* toString(WearSlot); bool parseWearSlot(const std::string& s,WearSlot& out);
-struct Garment { std::string id, name, file /* .glb */, icon; WearSlot slot=WearSlot::Accessory; std::vector<std::string> hides; bool keepBody=false; };
+struct Garment { std::string id, name, file /* .glb */, icon; WearSlot slot=WearSlot::Accessory; std::vector<std::string> hides; bool keepBody=false, basic=false; };
 struct Look { std::string body; std::vector<std::string> wear;           // files
   bool operator==(const Look& o)const{ return body==o.body&&wear==o.wear; } };
 bool readGarment(const std::string& glb,Garment& out,std::string* err=nullptr);     // description, or sensible values when there is none

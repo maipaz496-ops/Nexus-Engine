@@ -16,7 +16,7 @@ bool Project::open(const std::string& root,std::string* err){
 std::string Project::abs(const std::string& rel)const{ return (fs::path(root_)/rel).lexically_normal().generic_string(); }
 AssetKind Project::classify(const std::string& path){
   std::string e=lower(fs::path(path).extension().string());
-  if(e==".glb"||e==".gltf"||e==".obj") return AssetKind::Model;
+  if(e==".glb"||e==".gltf"||e==".obj"||e==".nxlook") return AssetKind::Model;
   if(e==".png"||e==".jpg"||e==".jpeg"||e==".tga"||e==".bmp") return AssetKind::Texture;
   if(e==kMaterialExt) return AssetKind::Material;
   if(e==kSceneExt) return AssetKind::Scene;
@@ -41,7 +41,7 @@ std::string Project::importModelFiles(const std::string& src,std::string* err)co
   if(!isOpen()){ if(err)*err="no project open"; return ""; }
   std::error_code ec; fs::path sp(src);
   if(!fs::is_regular_file(sp,ec)){ if(err)*err="file not found: "+src; return ""; }
-  if(classify(src)!=AssetKind::Model){ if(err)*err="not a supported model file (.glb, .gltf, .obj): "+src; return ""; }
+  if(classify(src)!=AssetKind::Model||lower(sp.extension().string())==".nxlook"){ if(err)*err="not a supported model file (.glb, .gltf, .obj): "+src; return ""; }
   std::string stem=sp.stem().string(); for(char& c:stem) if(c=='/'||c=='\\') c='_';
   std::string relDir; for(int i=0;i<100000;i++){ relDir="Assets/Models/"+stem+(i?" "+std::to_string(i):""); if(!fs::exists(abs(relDir),ec)) break; }
   fs::path dst=fs::path(abs(relDir)); fs::create_directories(dst,ec); if(ec){ if(err)*err="cannot create "+dst.string(); return ""; }

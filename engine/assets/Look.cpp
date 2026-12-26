@@ -19,7 +19,7 @@ bool readGarment(const std::string& glb,Garment& g,std::string* err){
   Json j; std::string e; if(!Json::parse(t,j,&e)||!j.isObject()){ if(err)*err=side+": "+(e.empty()?"not an object":e); return false; }
   g.name=j["name"].asString(g.name); if(j["slot"].isString()&&!parseWearSlot(j["slot"].asString(),g.slot)){ if(err)*err=side+": unknown slot '"+j["slot"].asString()+"'"; return false; }
   for(const Json& h:j["hides"].items()) if(h.isString()) g.hides.push_back(h.asString());
-  g.keepBody=j["keepBody"].asBool(false); if(j["icon"].isString()) g.icon=(fs::path(glb).parent_path()/j["icon"].asString()).string(); return true; }
+  g.keepBody=j["keepBody"].asBool(false); g.basic=j["basic"].asBool(false); if(j["icon"].isString()) g.icon=(fs::path(glb).parent_path()/j["icon"].asString()).string(); return true; }
 std::vector<Garment> wardrobeOf(const std::string& folder){
   std::vector<Garment> v; std::error_code ec; for(fs::recursive_directory_iterator it(folder,fs::directory_options::skip_permission_denied,ec),end;!ec&&it!=end;it.increment(ec)){
     if(!it->is_regular_file(ec)||it->path().extension()!=".glb") continue; Garment g; if(readGarment(it->path().string(),g)) v.push_back(std::move(g)); }

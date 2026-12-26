@@ -1,10 +1,12 @@
 #include "figure.h"
 #include "animation/Skinning.h"
 #include "render/MaterialKinds.h"
+#include <fstream>
 namespace royale {
 using namespace nx::anim;
 bool FigureKind::load(AssetManager& a,Renderer& r,const std::string& dir,std::string& err){
-  model=a.loadModel(dir+"/models/callejera.glb",&err); const ModelAsset* m=a.get(model); if(!m) return false; if(!buildModelRig(m->data,rig,&err)) return false; const std::string clips=dir+"/animations/"; if(addClipPack(rig,clips+"NX_Callejera.glb")<13||addClipPack(rig,clips+"NX_Royale.glb")<4||addClipPack(rig,clips+"NX_Pack1.glb")<1){ err="missing animation clips"; return false; }
+  const std::string look=dir+"/models/callejera.nxlook"; const bool dressed=std::ifstream(look).good(); model=a.loadModel(dressed?look:dir+"/models/callejera.glb",&err);
+   const ModelAsset* m=a.get(model); if(!m) return false; if(!buildModelRig(m->data,rig,&err)) return false; const std::string clips=dir+"/animations/"; if(addClipPack(rig,clips+"NX_Callejera.glb")<13||addClipPack(rig,clips+"NX_Royale.glb")<4||addClipPack(rig,clips+"NX_Pack1.glb")<1){ err="missing animation clips"; return false; }
   controller=std::make_shared<AnimationController>(); AnimationController& c=*controller; if(!makePackController(clips+"NX_Callejera.glb",c,&err)) return false; c.addParam("Low",anim::ParamType::Float,0); c.addParam("LowRate",anim::ParamType::Float,1);
   const auto low=[&](const char* state,const char* still,const char* walk,float v){ BlendTree t; t.name=state; t.paramX="Low"; t.children.push_back({{still,-1},0,{},1.f,""}); t.children.push_back({{walk,-1},v,{},1.f,""}); State s; s.name=state; s.motion.blendTree=c.addTree(t); s.loop=StateLoop::Loop; s.speedParam="LowRate"; c.layers[0].addState(s); }; low("Crouch","RY_Crouch","RY_CrouchWalk",1.9f); low("Prone","RY_Prone","RY_Crawl",.75f); { State s; s.name="Down"; s.motion.clip="NX_Death_Back"; s.loop=StateLoop::Once; c.layers[0].addState(s); } if(!c.validate(&err)) return false;
   std::vector<Mat4> bind; rig.skeleton->bindGlobals(bind); float lowest=1e9f; for(const SkinBinding& sb:rig.skins){ std::vector<Mat4> jg; for(int b:sb.jointBone) jg.push_back(bind[(size_t)b]); float pad=.05f; for(const auto& me:m->data.meshes) for(const auto& pr:me.primitives) if(!pr.mesh.vertices.empty()) pad=std::max(pad,computeSkinPadding(pr.mesh,jg)); padding.push_back(std::max(pad*1.1f,.18f)); } for(const auto& me:m->data.meshes) for(const auto& pr:me.primitives) lowest=std::min(lowest,pr.mesh.bounds.min.y); lift=lowest<1e8f&&std::fabs(lowest)<.3f?-lowest:0;

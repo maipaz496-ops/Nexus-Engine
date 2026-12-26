@@ -7,6 +7,7 @@
 //   ActionRegistry    named user actions (menus, toolbar, shortcuts) -> extensible without touching the UI
 //   PanelRegistry     named panels (hierarchy, inspector, assets, console, materials, scene settings, toolbar) -> JSON
 // The editor depends on the engine; the engine never depends on the editor (docs/EDITOR.md, "Architecture").
+#include "../engine/assets/Look.h"
 #include "EditorCamera.h"
 #include "core/Profiler.h"
 #include "Gizmo.h"
@@ -268,6 +269,9 @@ public:
   anim::AnimationSystem& animationSystem();
   std::string bundledAssetsRoot;                                 // the app bundle's read-only assets/ folder (models/, animations/); empty on hosts without one
   std::string exportFBX(ObjectId id,std::string* err=nullptr);   // writes <project>/Exports/<name>.fbx (model + skeleton + skin + every clip incl. the shared library); returns the file path or empty
+  // Vestidor (EditorWardrobe.cpp)
+  std::vector<Garment> wardrobe()const; ObjectId wardrobeTarget()const; Json wardrobeJson()const;      // target: the selected character, else the player
+  bool wearGarment(ObjectId id,const std::string& garment,bool off=false,std::string* err=nullptr);   // one undo step
   ObjectId importBundledCharacter(const std::string& name,std::string* err=nullptr);   // import assets/models/<name> from the bundle
   bool bundledCharacter(const std::string& name)const; bool heroUsesPack(ObjectId id)const;   // the bundle ships this model / this character moves with its own clip pack
   std::string bundledAnimationLibrary;                           // extra read-only library folder (the app bundle's assets/animations); the project's Assets/Animations is always used
