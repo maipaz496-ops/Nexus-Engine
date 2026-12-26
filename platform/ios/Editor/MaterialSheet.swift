@@ -29,11 +29,12 @@ final class MaterialSheet: UIView, UIColorPickerViewControllerDelegate {
     guard let p = panel?() else { return false }
     object = p["objectId"] as? NSNumber ?? 0; if object == 0 { return false }
     kinds = p.arr("kinds")
-    parts = p.arr("importedMaterials").map { Part(index: Int($0.num("index")), name: MaterialSheet.friendly($0.str("name"))) }
+    var hair = false      // the core changes all the hair of a head together: one part is enough
+    parts = p.arr("importedMaterials").compactMap { m in let n = m.str("name"); if n.hasPrefix("pelo") { if hair { return nil }; hair = true; return Part(index: Int(m.num("index")), name: "Pelo") }; return Part(index: Int(m.num("index")), name: MaterialSheet.friendly(n)) }
     if parts.isEmpty { parts = [Part(index: -1, name: "Objeto")] }
     part = 0; return show(part)
   }
-  private static let names = ["calle_cabeza": "Cara", "calle_ojos": "Ojos", "calle_piel": "Piel", "calle_piel_piernas": "Piernas", "calle_ropa": "Ropa", "calle_vestido": "Vestido", "pelo": "Pelo", "pelo_alfa": "Mechones", "pelo_flequillo": "Flequillo", "pelo_lejos": "Pelo de lejos"]
+  private static let names = ["calle_cabeza": "Cara", "calle_ojos": "Ojos", "calle_piel": "Piel", "calle_piel_piernas": "Piernas", "calle_ropa": "Ropa", "calle_vestido": "Vestido"]
   private static func friendly(_ n: String) -> String { if let s = names[n] { return s }; let t = n.replacingOccurrences(of: "_", with: " "); return t.isEmpty ? "Parte" : t.prefix(1).uppercased() + t.dropFirst() }
   @discardableResult private func show(_ i: Int) -> Bool {
     part = (i + parts.count) % parts.count

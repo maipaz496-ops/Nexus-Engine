@@ -395,7 +395,7 @@ fragment fs_lite_eye_out fs_lite_eye(fs_lite_eye_in in [[stage_in]], constant Nx
     float2 at = fast::clamp(q + (float2(dot(H_1 - Nc, T_1), dot(H_1 - Nc, B)) * 0.319999992847442626953125), float2(-0.085000000894069671630859375, -0.104999996721744537353515625), float2(0.085000000894069671630859375, -0.064999997615814208984375));
     float window = smoothstep(0.03599999845027923583984375, 0.0240000002086162567138671875, length((q - at) * float2(1.0, 0.819999992847442626953125)));
     float3 param_17 = R;
-    col += ((((skyAt(param_17, v_108) * (F * 1.60000002384185791015625)) + ((amb + float3(v_108.f.aoParams.w)) * ((window * 2.2000000476837158203125) * kWet))) * mix(1.0, lid, 0.4000000059604644775390625)) + (spec * mix(1.0, lid, 0.5)));
+    col += ((((skyAt(param_17, v_108) * (F * 1.60000002384185791015625)) + ((fast::max(amb, float3(0.100000001490116119384765625)) + float3(v_108.f.aoParams.w)) * ((window * 2.2000000476837158203125) * kWet))) * mix(1.0, lid, 0.4000000059604644775390625)) + (spec * mix(1.0, lid, 0.5)));
     float tear = ((q.y - 0.18600000441074371337890625) + ((0.550000011920928955078125 * q.x) * q.x)) * 70.0;
     col += (((amb * 0.550000011920928955078125) + (lit * 0.5)) * ((kWet * 0.5) * exp((-tear) * tear)));
     float dens = v_108.f.fogColor.w;
@@ -406,16 +406,16 @@ fragment fs_lite_eye_out fs_lite_eye(fs_lite_eye_in in [[stage_in]], constant Nx
         float h0 = v_108.f.cameraPos.y - v_108.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_108.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1443;
+        float _1445;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1443 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1445 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1443 = e0;
+            _1445 = e0;
         }
-        float fh = _1443;
+        float fh = _1445;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_108.f.fogParams.w);
         float param_18 = -dot(V, v_108.f.sunDir.xyz);
         float s = saturate0(param_18);

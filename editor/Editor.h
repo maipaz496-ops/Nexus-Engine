@@ -127,7 +127,7 @@ public:
   void endMaterialPreview();                                                         // puts back what a preview changed
   bool compareMaterial(const std::string& matPath,bool before);                      // before = true shows the material as it was when its editing began; false brings the present one back. Never undoable, never saved
   std::string editMaterialOf(ObjectId id,int modelMaterialIndex,std::string* err=nullptr);   // the .nxmat to edit for an object or for a part of its model (made from the imported one if needed) and remembers its present state for compareMaterial
-  bool saveMaterial(const std::string& matPath,std::string* err=nullptr){ endMaterialPreview(); bool ok=w_.saveMaterialAsset(matPath,err); return ok; }
+  bool saveMaterial(const std::string& matPath,std::string* err=nullptr){ endMaterialPreview(); bool ok=true; for(const auto& p:together(matPath)) ok=w_.saveMaterialAsset(p,err)&&ok; return ok; }
   std::string materialFromImported(ObjectId id,int materialIndex);                   // new .nxmat seeded from an imported material, assigned as override
 
   // ---------------------------------------------------------------- undo / redo
@@ -325,6 +325,8 @@ private:
   void push(Cmd c);
   void touch(ObjectId id);
   void touchMaterial(const std::string& path);
+  RenderSettings fullLook_{}; std::map<std::string,std::vector<std::string>> matLinks_;   // materials that change together: all the hair of a head
+  bool setOneMaterialParam(const std::string& path,const std::string& key,const Json& v,std::string* err); bool applyOnePreset(const std::string& path,const std::string& id,std::string* err); std::vector<std::string> together(const std::string& path)const;
   std::map<std::string,MaterialAsset> matPreview_, matStart_, matHeld_;   // state before a preview, when the editing began, held back while the old one is shown
   template<class F> bool modify(ObjectId id,const std::string& label,bool allowLocked,F&& fn);
   void pushCreate(const std::string& label,ObjectId root);
