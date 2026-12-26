@@ -40,7 +40,7 @@ void run(){
     { const auto c=host->car(); const auto p=host->place(); const float cv[9]={(float)c.near,(float)c.driving,c.kmh,c.gear=='D'?2.f:c.gear=='R'?1.f:0.f,(float)c.lights,(float)c.inside,(float)c.braking,(float)c.number,(float)c.manual}, pv[6]={(float)p.prompt,(float)p.cabin,(float)p.moving,(float)p.floors,(float)p.level,(float)p.target};
       std::string dl=host->dialog(), cp=host->captions(); float wh[8]; host->where(wh,dots);
       std::lock_guard<std::mutex> l(g.mu); std::copy(cv,cv+9,g.car); std::copy(pv,pv+6,g.place); g.dialog.swap(dl); g.captions.swap(cp); std::copy(wh,wh+8,g.where); g.dots.swap(dots); }
-    if(frames++%20==0){ std::string s="ok|"+host->district()+"|"+host->moneyText()+"|"+host->moneyEvent()+"\n"+gpu+" · Metal\n"+host->stats(); const auto di=nx::rhi::metalDiagnostics(*dev).messages; if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; const float t=host->timeOfDay(); std::lock_guard<std::mutex> l(g.mu); g.status=s; g.clock=t; }
+    if(frames++%20==0){ std::string s="ok|"+host->district()+"|"+host->moneyText()+"|"+host->moneyEvent()+"\n"+gpu+" · Metal · v"+std::string([([[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"]?:@"?") UTF8String])+"\n"+host->stats(); const auto di=nx::rhi::metalDiagnostics(*dev).messages; if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; const float t=host->timeOfDay(); std::lock_guard<std::mutex> l(g.mu); g.status=s; g.clock=t; }
   } }
 void* entry(void*){ pthread_setname_np("nexus.engine"); pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE,0); run(); return nullptr; }
 template<class F> void put(F f){ std::lock_guard<std::mutex> l(g.mu); f(); }

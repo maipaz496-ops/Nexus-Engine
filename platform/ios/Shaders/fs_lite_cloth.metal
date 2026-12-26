@@ -293,6 +293,12 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
+    float3 nx = dfdx(N);
+    float3 ny = dfdy(N);
+    float turn = fast::min(0.300000011920928955078125 * (dot(nx, nx) + dot(ny, ny)), 0.300000011920928955078125);
+    float r4 = rough * rough;
+    r4 = (r4 * r4) + turn;
+    rough = sqrt(sqrt(fast::min(r4, 1.0)));
     float kDetail = ((device float*)&_513.materials[mi].aoClip)[2u];
     float kSheen = ((device float*)&_513.materials[mi].aoClip)[3u];
     float kAniso = as_type<float>(flagsZW.x);
@@ -302,10 +308,10 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
     {
         float3 nd = (tEmissive.sample(smp, (in.vUV * (as_type<float>(flagsZW.y) * 256.0))).xyz * 2.0) - float3(1.0);
         float param = 1.60000002384185791015625 - (dist * 0.4000000059604644775390625);
-        float3 _814 = nd;
-        float2 _816 = _814.xy * (kDetail * saturate0(param));
-        nd.x = _816.x;
-        nd.y = _816.y;
+        float3 _843 = nd;
+        float2 _845 = _843.xy * (kDetail * saturate0(param));
+        nd.x = _845.x;
+        nd.y = _845.y;
         float param_1 = dot(nd.xy, nd.xy);
         grain = 1.0 - (saturate0(param_1) * 0.5);
         N = fast::normalize((N + (Tg * nd.x)) - (cross(N, Tg) * (in.vTangent.w * nd.y)));
@@ -427,18 +433,18 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
     else
     {
         float3 R = reflect(-V, N);
-        float3 _1549;
+        float3 _1578;
         if (false)
         {
             float3 param_24 = R;
-            _1549 = glassSky(param_24, v_111);
+            _1578 = glassSky(param_24, v_111);
         }
         else
         {
             float3 param_25 = R;
-            _1549 = skyAt(param_25, v_111);
+            _1578 = skyAt(param_25, v_111);
         }
-        col += (_1549 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
+        col += (_1578 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
     }
     float dens = v_111.f.fogColor.w;
     float fd = dist - v_111.f.fogParams.z;
@@ -448,16 +454,16 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
         float h0 = v_111.f.cameraPos.y - v_111.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_111.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1620;
+        float _1649;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1620 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1649 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1620 = e0;
+            _1649 = e0;
         }
-        float fh = _1620;
+        float fh = _1649;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_111.f.fogParams.w);
         float param_26 = -dot(V, v_111.f.sunDir.xyz);
         float s_2 = saturate0(param_26);

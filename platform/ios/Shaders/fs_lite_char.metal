@@ -292,6 +292,12 @@ fragment fs_lite_char_out fs_lite_char(fs_lite_char_in in [[stage_in]], constant
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
+    float3 nx = dfdx(N);
+    float3 ny = dfdy(N);
+    float turn = fast::min(0.300000011920928955078125 * (dot(nx, nx) + dot(ny, ny)), 0.300000011920928955078125);
+    float r4 = rough * rough;
+    r4 = (r4 * r4) + turn;
+    rough = sqrt(sqrt(fast::min(r4, 1.0)));
     float alpha = 1.0;
     rough = fast::clamp(rough, 0.07999999821186065673828125, 1.0);
     float param = metallic;
@@ -372,18 +378,18 @@ fragment fs_lite_char_out fs_lite_char(fs_lite_char_in in [[stage_in]], constant
     else
     {
         float3 R = reflect(-V, N);
-        float3 _1161;
+        float3 _1190;
         if (false)
         {
             float3 param_12 = R;
-            _1161 = glassSky(param_12, v_111);
+            _1190 = glassSky(param_12, v_111);
         }
         else
         {
             float3 param_13 = R;
-            _1161 = skyAt(param_13, v_111);
+            _1190 = skyAt(param_13, v_111);
         }
-        col += (_1161 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
+        col += (_1190 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
     }
     float dens = v_111.f.fogColor.w;
     float fd = dist - v_111.f.fogParams.z;
@@ -393,16 +399,16 @@ fragment fs_lite_char_out fs_lite_char(fs_lite_char_in in [[stage_in]], constant
         float h0 = v_111.f.cameraPos.y - v_111.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_111.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1232;
+        float _1261;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1232 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1261 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1232 = e0;
+            _1261 = e0;
         }
-        float fh = _1232;
+        float fh = _1261;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_111.f.fogParams.w);
         float param_14 = -dot(V, v_111.f.sunDir.xyz);
         float s = saturate0(param_14);

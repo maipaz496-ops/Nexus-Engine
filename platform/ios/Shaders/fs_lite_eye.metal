@@ -272,6 +272,12 @@ fragment fs_lite_eye_out fs_lite_eye(fs_lite_eye_in in [[stage_in]], constant Nx
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
+    float3 nx = dfdx(N);
+    float3 ny = dfdy(N);
+    float turn = fast::min(0.300000011920928955078125 * (dot(nx, nx) + dot(ny, ny)), 0.300000011920928955078125);
+    float r4 = rough * rough;
+    r4 = (r4 * r4) + turn;
+    rough = sqrt(sqrt(fast::min(r4, 1.0)));
     float alpha = 1.0;
     float kDepth = ((device float*)&_413.materials[mi].aoClip)[2u];
     float kWet = ((device float*)&_413.materials[mi].aoClip)[3u];
@@ -370,16 +376,16 @@ fragment fs_lite_eye_out fs_lite_eye(fs_lite_eye_in in [[stage_in]], constant Nx
     float open_ = mix(0.60000002384185791015625, 0.3400000035762786865234375, seen / (seen + 0.550000011920928955078125)) * (0.4000000059604644775390625 + (1.2000000476837158203125 * kPupil));
     if (pr < 1.0)
     {
-        float _1202;
+        float _1231;
         if (pr < open_)
         {
-            _1202 = (pr / open_) * 0.37999999523162841796875;
+            _1231 = (pr / open_) * 0.37999999523162841796875;
         }
         else
         {
-            _1202 = 0.37999999523162841796875 + (((pr - open_) / (1.0 - open_)) * 0.62000000476837158203125);
+            _1231 = 0.37999999523162841796875 + (((pr - open_) / (1.0 - open_)) * 0.62000000476837158203125);
         }
-        float t = _1202;
+        float t = _1231;
         p *= (t / fast::max(pr, 0.001000000047497451305389404296875));
     }
     float3 eye = tBase.sample(smp, (p + float2(0.5))).xyz * _413.materials[mi].baseColor.xyz;
@@ -406,16 +412,16 @@ fragment fs_lite_eye_out fs_lite_eye(fs_lite_eye_in in [[stage_in]], constant Nx
         float h0 = v_108.f.cameraPos.y - v_108.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_108.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1445;
+        float _1474;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1445 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1474 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1445 = e0;
+            _1474 = e0;
         }
-        float fh = _1445;
+        float fh = _1474;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_108.f.fogParams.w);
         float param_18 = -dot(V, v_108.f.sunDir.xyz);
         float s = saturate0(param_18);

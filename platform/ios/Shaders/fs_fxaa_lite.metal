@@ -170,12 +170,11 @@ fragment fs_fxaa_lite_out fs_fxaa_lite(fs_fxaa_lite_in in [[stage_in]], constant
         float3 mn = fast::min(M.xyz, fast::min(fast::min(N.xyz, S.xyz), fast::min(E.xyz, W.xyz)));
         float3 mx = fast::max(M.xyz, fast::max(fast::max(N.xyz, S.xyz), fast::max(E.xyz, W.xyz)));
         float3 param_5 = fast::min(mn, float3(1.0) - mx) / fast::max(mx, float3(0.0040000001899898052215576171875));
-        float3 k = sqrt(saturate0(param_5)) * ((-0.20000000298023223876953125) * p.sharp);
-        float3 param_6 = (c + ((((N.xyz + S.xyz) + E.xyz) + W.xyz) * k)) / (float3(1.0) + (k * 4.0));
-        c = saturate0(param_6);
+        float3 k = sqrt(saturate0(param_5)) * ((-0.1599999964237213134765625) * p.sharp);
+        c = fast::clamp((c + ((((N.xyz + S.xyz) + E.xyz) + W.xyz) * k)) / (float3(1.0) + (k * 4.0)), mn, mx);
     }
-    float3 param_7 = c;
-    out.outColor = float4(toLinear(param_7), 1.0);
+    float3 param_6 = c;
+    out.outColor = float4(toLinear(param_6), 1.0);
     return out;
 }
 

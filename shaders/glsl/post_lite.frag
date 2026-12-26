@@ -41,7 +41,8 @@ void main() {
       mediump vec4 near = (a + b) * 0.5, wide = near * 0.5 + (e + h) * 0.25; c = (wide.a < lo || wide.a > hi) ? near.rgb : wide.rgb; }
   } else {                                                 // contrast adaptive sharpening
     mediump vec3 mn = min(M.rgb, min(min(N.rgb, S.rgb), min(E.rgb, W.rgb))), mx = max(M.rgb, max(max(N.rgb, S.rgb), max(E.rgb, W.rgb)));
-    mediump vec3 k = sqrt(saturate(min(mn, 1.0 - mx) / max(mx, vec3(0.004)))) * (-0.2 * p.sharp); c = saturate((c + (N.rgb + S.rgb + E.rgb + W.rgb) * k) / (1.0 + 4.0 * k)); }
+    mediump vec3 k = sqrt(saturate(min(mn, 1.0 - mx) / max(mx, vec3(0.004)))) * (-0.16 * p.sharp);
+    c = clamp((c + (N.rgb + S.rgb + E.rgb + W.rgb) * k) / (1.0 + 4.0 * k), mn, mx); }      // never past its neighbours: no white rims round things, no dots in hair and leaves, no lines on a face
   outColor = vec4(toLinear(c), 1.0);
 }
 #endif

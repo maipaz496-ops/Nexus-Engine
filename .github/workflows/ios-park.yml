@@ -20,11 +20,12 @@ jobs:
           tools/ios/install_xcodegen.sh
       - run: xcodebuild -downloadComponent MetalToolchain 2>&1 | tail -3; xcrun metal --version     # Xcode 26 ships without the shader compiler
       - name: Build unsigned IPA
-        env: { NEXUS_SCHEME: NexusPark, NEXUS_BUNDLE_ID: com.nexus.park, MARKETING_VERSION: "2.3", BUILD_NUMBER: "${{ github.run_number }}" }
+        env: { NEXUS_SCHEME: NexusPark, NEXUS_BUNDLE_ID: com.nexus.park, MARKETING_VERSION: "2.4", BUILD_NUMBER: "${{ github.run_number }}" }
         run: tools/ios/build_unsigned_ipa.sh "$RUNNER_TEMP/ipa" > build.log 2>&1 || { grep -E "error|Undefined|symbol" build.log | sort -u | head -60; tail -30 build.log; exit 1; }
+      - run: cp "$RUNNER_TEMP/ipa/NexusPark.ipa" "$RUNNER_TEMP/ipa/BLOODLINE-2.4.ipa"
       - run: tail -8 build.log; unzip -l "$RUNNER_TEMP/ipa/NexusPark.ipa" | grep -E "Payload/NexusPark.app/(Info.plist|NexusPark|nexus/models/park/ciudad2.glb|nexus/shaders/manifest.json)$"
       - uses: actions/upload-artifact@v4
-        with: { name: NexusPark-ipa, path: "${{ runner.temp }}/ipa/NexusPark.ipa*", if-no-files-found: error }
+        with: { name: BLOODLINE-2.4, path: "${{ runner.temp }}/ipa/BLOODLINE-*.ipa", if-no-files-found: error }
       - name: Draw the game on this Mac with the Metal code of the iPhone
         if: always()
         continue-on-error: true

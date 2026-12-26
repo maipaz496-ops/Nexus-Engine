@@ -113,6 +113,11 @@ static void testSky(){
   ss.dynamic=false; ss.sunDirectionOverride={0,-1,0}; CHECK(sky::evaluate(ss).sunDirection.y>.999f);
 }
 
+static void testResolutionByShownFrames(){      // a phone whose GPU slows down when it has time: 15 ms at every size, but 60 frames a second are shown
+  DynamicResolutionSettings s; s.enabled=true; s.targetFrameMs=13.f; s.minScale=.7f; s.step=.05f; s.settleFrames=10; s.displayMs=16.7f; DynamicResolution d; for(int i=0;i<3000;i++){ s.frameMs=16.7f; d.update(15.5f,s); } CHECK(d.scale()==1.f);
+  for(int i=0;i<4000;i++){ const float need=19.f*d.scale()*d.scale(); s.frameMs=std::max(16.7f,need*1.05f); d.update(std::max(15.f,need),s); } CHECK(d.scale()<.95f&&d.scale()>.75f); const uint32_t c=d.changes(); CHECK(c<24);      // finds the size that fits and stays there
+  for(int i=0;i<2000;i++){ s.frameMs=25.f; d.update(6.f,s); } CHECK(d.scale()>.75f);      // late because of the processor: a smaller picture would not help
+  for(int i=0;i<60000;i++){ s.frameMs=16.7f; d.update(12.f,s); } CHECK(d.scale()==1.f); }
 static void testDynamicResolution(){
   DynamicResolutionSettings s; s.enabled=true; s.targetFrameMs=16.6f; s.minScale=.6f; s.step=.05f; s.settleFrames=10;
   DynamicResolution d; float sc=1;
@@ -148,6 +153,6 @@ static void testRenderTargets(){
 }
 
 int main(){
-  testFalloff(); testCubeFaces(); testCascades(); testAtlas(); testSky(); testDynamicResolution(); testPostHelpers(); testRenderTargets();
+  testFalloff(); testCubeFaces(); testCascades(); testAtlas(); testSky(); testDynamicResolution(); testResolutionByShownFrames(); testPostHelpers(); testRenderTargets();
   std::printf(fails?"%d FAILED\n":"LIGHTING TESTS PASSED\n",fails); return fails?1:0;
 }

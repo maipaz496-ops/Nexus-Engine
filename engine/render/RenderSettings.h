@@ -64,7 +64,8 @@ struct SkySettings {
 };
 struct WeatherLook { float wet=0.f, rain=0.f, lens=0.f; };   // 0..1: soaked ground, drops falling on it (scene shaders, kSwitchStreet materials), drops on the lens (lite post chain)
 struct WindSettings { float directionDeg=0.f /*0 = +X*/, strength=0.f, speed=1.f; };   // Stage 9.4: global wind for Drawable::wind meshes (driven by the vegetation system / environment)
-struct DynamicResolutionSettings { bool enabled=false; float targetFrameMs=16.6f, minScale=.6f, maxScale=1.f, step=.05f; uint32_t settleFrames=30; };
+struct DynamicResolutionSettings { bool enabled=false; float targetFrameMs=16.6f, minScale=.6f, maxScale=1.f, step=.05f; uint32_t settleFrames=30;
+  float displayMs=0.f, frameMs=0.f; };   // displayMs > 0: the screen's interval, and how long the last frames really took. Then the picture only gets smaller when frames arrive LATE because of the GPU: a phone slows its GPU down while there is time to spare, so its milliseconds alone look full when they are not
 // Stage 10.2 visibility. BVH: hierarchical frustum culling used when the scene has at least bvhMinDrawables drawables (below that the linear loop is cheaper).
 // Occlusion: conservative CPU depth buffer built from Drawable::occluder meshes (off by default; needs box-like occluders). smallObjectPixels: cull objects whose
 // projected bounding-sphere radius is below this many pixels (0 = off); shadow casters are unaffected.

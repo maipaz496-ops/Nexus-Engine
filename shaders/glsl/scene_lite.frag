@@ -85,6 +85,9 @@ void main() {
   base.a = 1.0;
 #else
   mediump vec4 base = TEX(tBase, UV(kSlotBase)) * materials[mi].baseColor;
+#ifdef NX_LEAVES      // once a leaf is about a pixel the crown is painted from a smaller picture: it stops sparkling
+  { float ql = textureQueryLod(sampler2D(tBase, smp), uv0).x; if (ql > -0.5) base.rgb = mix(base.rgb, textureLod(sampler2D(tBase, smp), uv0, max(ql, 0.0) + 2.0).rgb * materials[mi].baseColor.rgb, 0.65 * saturate(ql + 0.5)); }
+#endif
 #endif
 #ifdef NX_MASKED
 #ifdef NX_HAIR
@@ -96,9 +99,15 @@ void main() {
   { vec3 gn = cross(dFdx(vWorldPos), dFdy(vWorldPos)); float e = dot(gn, f.cameraPos.xyz - vWorldPos); base.a *= smoothstep(0.004, 0.06, e * e / max(dot(gn, gn) * dot(f.cameraPos.xyz - vWorldPos, f.cameraPos.xyz - vWorldPos), 1e-20)); }   // cards seen edge-on would show as streaks
 #endif
 #ifdef NX_HAIR
-  float cover = saturate((base.a - materials[mi].aoClip.y) / max(fwidth(base.a), 0.30) + 0.5);      // seen from close by a strand keeps a soft edge instead of breaking up
+  float cover = saturate((base.a - materials[mi].aoClip.y) / max(fwidth(base.a), 0.30 + 0.55 * saturate(textureQueryLod(sampler2D(tBase, smp), uv0).x * 0.5)) + 0.5);      // seen from close by a strand keeps a soft edge instead of breaking up; from afar the tips are an even veil, not loose dots
 #else
-  float cover = saturate((base.a - materials[mi].aoClip.y) / max(fwidth(base.a), 1e-4) + 0.5);
+  float cover = saturate((base.a - materials[mi].aoClip.y) / max(fwidth(base.a),
+#ifdef NX_CHAR
+    0.70 * saturate(textureQueryLod(sampler2D(tBase, smp), uv0).x * 0.5 + 0.15)      // lashes
+#else
+    1e-4
+#endif
+    ) + 0.5);
 #endif
   if (cover < 0.02) discard;      // with several samples a pixel the edge of a leaf covers part of it
 #endif
@@ -123,7 +132,14 @@ void main() {
   vec3 toEye = f.cameraPos.xyz - vWorldPos; float dist = length(toEye); mediump vec3 V = toEye / dist;
   if ((flags & kHasNormalMap) != 0u) {
     mediump vec3 nt = TEX(tNormal, UV(kSlotNormal)).xyz * 2.0 - 1.0; if ((flags & kNormalGreenDown) == 0u) nt.y = -nt.y; nt.xy *= mr.w;
+#ifdef NX_SKIN
+    nt.xy *= 1.0 - 0.75 * saturate(textureQueryLod(sampler2D(tNormal, smp), UV(kSlotNormal)).x * 0.4 - 0.2);      // pores and lip lines belong to the close view
+#endif
+
     mediump vec3 T = normalize(vTangent.xyz - N * dot(N, vTangent.xyz)); N = normalize(T * nt.x + cross(N, T) * (vTangent.w * nt.y) + N * nt.z); }
+#ifdef NX_CHAR   // where the shape turns a lot inside one pixel (lips, nose, folds from afar) the gloss gets softer instead of sparkling
+  mediump float turn; { vec3 nx = dFdx(N), ny = dFdy(N); turn = min(0.30 * (dot(nx, nx) + dot(ny, ny)), 0.30); mediump float r4 = rough * rough; r4 = r4 * r4 + turn; rough = sqrt(sqrt(min(r4, 1.0))); }
+#endif
 #if defined(NX_SKIN) || defined(NX_CLOTH)   // grain seen from close by: pores, threads, leather. A small tiling normal map in the emissive slot, read only where it can be seen
   mediump float kDetail = materials[mi].aoClip.z, kSheen = materials[mi].aoClip.w, kAniso = uintBitsToFloat(flagsZW.x); mediump float grain = 1.0;
   mediump vec3 Tg = normalize(vTangent.xyz - N * dot(N, vTangent.xyz));
@@ -177,7 +193,7 @@ void main() {
   { vec4 foot = dist < 160.0 - 90.0 * f.aoParams.y && vWorldPos.y < 9.0 && vWorldPos.y > -1.0 ? cityFoot(vWorldPos, cnight) : vec4(0.0, 0.0, 0.0, 1.0); bool flat_ = vNormal.y > 0.7;
     if (flat_) { bounce = foot.rgb * 0.62; base.rgb *= mix(1.0, foot.a, 0.75);
       if (dist < 200.0) { vec2 q = vWorldPos.xz; float n = cnoise(q * 0.13) + 0.45 * cnoise(q * 0.47 + 9.0) + (dist < 45.0 - 40.0 * f.aoParams.y ? 0.16 * cnoise(q * 1.9) : 0.08); wet = smoothstep(mix(0.80, 0.50, soaked), mix(0.98, 0.86, soaked), n) * max(mix(0.55, 1.0, cnight), soaked) * (1.0 - smoothstep(120.0, 200.0, dist));   // puddles, on a film of water at night
-        N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.94 * wet)); base.rgb *= (1.0 - 0.45 * wet - 0.12 * cnight) * (1.0 - 0.30 * soaked);
+        N = normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.94 * wet)); base.rgb *= (1.0 - 0.45 * wet - 0.12 * cnight) * (1.0 - 0.42 * soaked);
         float far = 24.0 - 15.0 * f.aoParams.y; if (rain > 0.0 && dist < far) { rings = cityDrops(q, f.cameraParams.y, 0.25 + 0.55 * rain) * ((0.35 + 0.65 * wet) * (1.0 - dist / far)); N = normalize(N + vec3(rings.x, 0.0, rings.y) * 0.45); } } }
     else bounce = cityNeon(ch1(floor(vWorldPos.xz * 0.02) + 3.0)) * (cnight * 0.20 * exp(-abs(vWorldPos.y - 5.0) * 0.22)); }
 #endif
@@ -197,7 +213,7 @@ void main() {
 #endif
   mediump vec3 lit = vec3(0.0), spec = vec3(0.0);
 #ifdef NX_SKIN
-  mediump float oil = kSheen * saturate(1.45 - 1.75 * rough);
+  mediump float oil = kSheen * saturate(1.45 - 1.75 * rough) * (1.0 - 0.6 * smoothstep(1.5, 4.5, dist)) * saturate(1.0 - 3.0 * turn);
 #endif
 #ifdef NX_CLOTH
   mediump vec3 across = vec3(N.z, 0.0, -N.x) * inversesqrt(max(N.x * N.x + N.z * N.z, 0.01));   // threads run round the body: no seams between the pieces of the pattern
@@ -214,7 +230,7 @@ void main() {
       mediump vec3 rad = lights[i].color.rgb * (NoL * sh); spec += rad * (fr * saturate(-dot(V, L)) * 0.35);
       vec3 H = normalize(V + L); float NoH = saturate(dot(N, H)), VoH = saturate(dot(V, H)), a = max(rough * rough, 0.012), d = (NoH * a * a - NoH) * NoH + 1.0, q = 1.0 - VoH, q2 = q * q;
       spec += (f0 + (1.0 - f0) * (q2 * q2 * q)) * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad;
-      if (oil > 0.0) { a = 0.055 + 0.16 * rough * rough; d = (NoH * a * a - NoH) * NoH + 1.0; spec += rad * (oil * 0.035 * grain * min(a * a / (kPI * d * d), 12.0)); } continue; }   // a thin film of oil over the softer skin
+      if (oil > 0.0) { a = 0.055 + 0.16 * rough * rough + turn; d = (NoH * a * a - NoH) * NoH + 1.0; spec += rad * (oil * 0.035 * grain * min(a * a / (kPI * d * d), 12.0)); } continue; }   // a thin film of oil over the softer skin
 #endif
 #ifdef NX_CLOTH   // light wraps round the fuzz, edges catch it, and threads draw a highlight out across themselves
     { if (NoL <= -0.25) continue; mediump float wrap = saturate((NoL + 0.25) * 0.8), sh = sunShadow(i, Ng); mediump vec3 rad = lights[i].color.rgb * sh; lit += rad * (mix(saturate(NoL), wrap, 0.3 + 0.5 * kSheen) * grain * (1.0 / kPI)); if (NoL <= 0.0) continue; rad *= NoL;
