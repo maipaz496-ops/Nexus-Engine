@@ -1,4 +1,4 @@
-"""ligero.py in.glb out.glb : far version of the loose hair as a part of its own (material pelo_lejos: five of the 16 rings of each card, two corners across, no single hairs) and JPEG for the pictures without alpha.
+"""ligero.py in.glb out.glb : far version of the loose hair as a part of its own (material pelo_lejos: six of the 16 rings of each card, two corners across, no single hairs) and JPEG for the pictures without alpha.
 The engine shows X_alfa from close by and X_lejos beyond (AssetManager::instantiate)."""
 import sys,os,json,struct,numpy as np,cv2
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','hair'));import measure as m
@@ -8,12 +8,12 @@ C=connected_components(coo_matrix((np.ones(len(F)*2),(np.r_[F[:,0],F[:,1]],np.r_
 for c in range(C.max()+1):
     v=np.where(C==c)[0]
     if len(v)==24:continue
-    w=len(v)//16;v=v.reshape(16,w);r=v[[0,3,6,10,15]][:,[0,w-1]];f=F[C[F[:,0]]==c][0];nn=X['NORMAL'][r].mean((0,1));o=len(keep)*1;keep+=list(r.ravel())
-    for i in range(4):
+    w=len(v)//16;v=v.reshape(16,w);r=v[[0,3,6,9,12,15]][:,[0,w-1]];f=F[C[F[:,0]]==c][0];nn=X['NORMAL'][r].mean((0,1));o=len(keep)*1;keep+=list(r.ravel())
+    for i in range(5):
         q=[o+2*i,o+2*i+1,o+2*i+3,o+2*i+2];g=X['POSITION'][[keep[z] for z in q]]
         if np.cross(g[1]-g[0],g[3]-g[0])@X['NORMAL'][keep[q[0]]]<0:q=q[::-1]
         T+=[[q[0],q[1],q[2]],[q[0],q[2],q[3]]]
-keep=np.array(keep);P=X['POSITION'][keep].reshape(-1,2,3);mid=P.mean(1,keepdims=True);X2={k:X[k][keep] for k in X};X2['POSITION']=(mid+(P-mid)*1.12).reshape(-1,3)+X2['NORMAL']*np.tile(np.repeat([.004,.006,.005,.002,0],2),len(P)//5)[:,None]          # long straight pieces must not dip into the head
+keep=np.array(keep);P=X['POSITION'][keep].reshape(-1,2,3);mid=P.mean(1,keepdims=True);X2={k:X[k][keep] for k in X};X2['POSITION']=(mid+(P-mid)*1.06).reshape(-1,3)+X2['NORMAL']*np.tile(np.repeat([.004,.006,.005,.001,0,0],2),len(P)//6)[:,None]          # long straight pieces must not dip into the head
 f_=next(x for x in M if nm(x)=='pelo_flequillo')['attributes'];y=m.acc(j,b,f_['TEXCOORD_1']);loc=(m.acc(j,b,f_['TEXCOORD_0'])[:,1]%.5)*2;y[:,0]=np.interp(loc,[0,.25,.5,1],[.17,.33,.58,.64]);D[j['accessors'][f_['TEXCOORD_1']]['bufferView']]=y.astype('<f4').tobytes()          # the fringe is short: it gets the colours of a whole lock
 def acc(x,ty,ct,tg,**k):D.append(x.astype({5126:'<f4',5121:'u1',5123:'<u2'}[ct]).tobytes());j['bufferViews'].append({'buffer':0,'target':tg});j['accessors'].append(dict(bufferView=len(D)-1,componentType=ct,count=len(x),type=ty,**k));return len(j['accessors'])-1
 at={k:acc(X2[k],{2:'VEC2',3:'VEC3',4:'VEC4'}[X2[k].shape[1]],j['accessors'][a[k]]['componentType'] if k=='JOINTS_0' else 5126,34962,**({'min':X2[k].min(0).astype('f4').tolist(),'max':X2[k].max(0).astype('f4').tolist()} if k=='POSITION' else {})) for k in X2}
