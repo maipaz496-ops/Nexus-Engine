@@ -10,7 +10,7 @@ public sealed class Held(Weapon w, int mag) { public Weapon W { get; } = w; publ
 public sealed class Fighter(Body body)
 {
     public const int Slots = 4, KnifeSlot = 3;
-    const float DrawTime = .55f;
+    const float LongDraw = .78f, ShortDraw = .56f;      // a long gun over the shoulder; pistol and bare hands
     readonly Held?[] hands = [null, null, null, new(Items.Weapons[Items.Knife], 0)];
     readonly SortedDictionary<int, int> bag = [];
     float cool, heat, busyLeft, busyFull; bool triggerWas; int healing;
@@ -47,7 +47,7 @@ public sealed class Fighter(Body body)
         {
             case Kind.Weapon:
                 var w = Items.Weapons[item]; if (w.Melee) return null;
-                var to = w.Pistol ? 2 : hands[0] is null ? 0 : hands[1] is null ? 1 : Slot < 2 ? Slot : 0; var old = hands[to]; hands[to] = new(w, count); if (Slot == to || Slot == KnifeSlot || !w.Pistol && old is null && Slot == 2) { Slot = to; Start(Busy.Draw, DrawTime); }
+                var to = w.Pistol ? 2 : hands[0] is null ? 0 : hands[1] is null ? 1 : Slot < 2 ? Slot : 0; var old = hands[to]; hands[to] = new(w, count); if (Slot == to || Slot == KnifeSlot || !w.Pistol && old is null && Slot == 2) { Slot = to; Start(Busy.Draw, w.Pistol ? ShortDraw : LongDraw); }
                 return old is null ? (-1, 0) : (old.W.Item, old.Mag);
             case Kind.Vest: return Plate(i.Level, count, VestLevel, ref Vest, Items.Vest1 - 1, l => VestLevel = l);
             case Kind.Helmet: return Plate(i.Level, count, HelmetLevel, ref Helmet, Items.Helmet1 - 1, l => HelmetLevel = l);
@@ -61,18 +61,18 @@ public sealed class Fighter(Body body)
         var old = plate; plate = points; wear(level); return now == 0 || old < 1 ? (-1, 0) : (first + now, (int)old);
     }
     /// <summary>Empties a hand; the knife cannot be dropped.</summary>
-    public (int Item, int Count)? Let(int slot) { if (slot is < 0 or >= KnifeSlot || hands[slot] is not { } h) return null; hands[slot] = null; if (Slot == slot) { Slot = Best(); Start(Busy.Draw, DrawTime); } return (h.W.Item, h.Mag); }
+    public (int Item, int Count)? Let(int slot) { if (slot is < 0 or >= KnifeSlot || hands[slot] is not { } h) return null; hands[slot] = null; if (Slot == slot) { Slot = Best(); Start(Busy.Draw, Slot < 2 ? LongDraw : ShortDraw); } return (h.W.Item, h.Mag); }
     int Best() => hands[0] is not null ? 0 : hands[1] is not null ? 1 : hands[2] is not null ? 2 : KnifeSlot;
 
     // ---- hands
-    public void Select(int slot) { if (slot is < 0 or >= Slots || hands[slot] is null || slot == Slot) return; Slot = slot; Start(Busy.Draw, DrawTime); Heard |= Heard.Switch; heat = 0; }
+    public void Select(int slot) { if (slot is < 0 or >= Slots || hands[slot] is null || slot == Slot) return; var gun = Slot < 2 || slot < 2; Slot = slot; Start(Busy.Draw, gun ? LongDraw : ShortDraw); Heard |= Heard.Switch; heat = 0; }
     void Start(Busy b, float seconds) { Busy = b; busyFull = busyLeft = Math.Max(.01f, seconds); }
 
     public void Reload()
     {
         var h = Hand; if (Busy is Busy.Reload or Busy.Draw || h.W.Melee || h.Mag >= h.W.Mag) return;
         if (Count(h.W.Ammo) == 0) { Heard |= Heard.Empty; return; }
-        Start(Busy.Reload, h.W.Reload); if (!h.W.ByOne) Heard |= Heard.MagOut;
+        Start(Busy.Reload, h.W.Reload);
     }
     public bool Heal(int item)
     {
@@ -90,7 +90,11 @@ public sealed class Fighter(Body body)
         {
             if (Busy == Busy.Heal && (trigger || !still)) Busy = Busy.None;                                    // healing asks for calm
             else if (Busy == Busy.Reload && h.W.ByOne && pressed && h.Mag > 0) Busy = Busy.None;                // a shotgun fires what it has
-            else if ((busyLeft -= dt) <= 0) Finish(h);
+            else
+            {
+                var t = BusyT; busyLeft -= dt; if (Busy == Busy.Reload && !h.W.ByOne) { var now = BusyT; foreach (var (at, what) in Reloading) if (t < at && now >= at) Heard |= what; }
+                if (busyLeft <= 0) Finish(h);
+            }
             if (Busy != Busy.None) return 0;
         }
         if (!trigger || cool > 0 || !(pressed || h.W.Auto)) return 0;
@@ -98,13 +102,14 @@ public sealed class Fighter(Body body)
         if (h.Mag == 0) { if (pressed) { Heard |= Heard.Empty; Reload(); } return 0; }
         h.Mag--; cool = Math.Max(cool, -dt) + h.W.Every; heat = Math.Min(8, heat + 1); Heard |= Heard.Shot; if (h.Mag == 0 && Count(h.W.Ammo) > 0) cool = Math.Max(cool, .12f); return h.W.Pellets;
     }
+    static readonly (float, Heard)[] Reloading = [(.12f, Heard.MagOut), (.64f, Heard.MagIn), (.82f, Heard.Rack)];      // as the hands do it: src/arms.cpp
     void Finish(Held h)
     {
         var was = Busy; Busy = Busy.None;
         if (was == Busy.Heal) { if (Spend(healing, 1) > 0) { body.Mend(healing == Items.Bandage ? 15 : 60, healing == Items.Bandage ? 75 : 100); Heard |= Heard.Healed; } }
         else if (was == Busy.Reload)
         {
-            h.Mag += Spend(h.W.Ammo, h.W.ByOne ? 1 : h.W.Mag - h.Mag); Heard |= h.W.ByOne ? Heard.Shell : Heard.MagIn | Heard.Rack;
+            h.Mag += Spend(h.W.Ammo, h.W.ByOne ? 1 : h.W.Mag - h.Mag); Heard |= h.W.ByOne ? Heard.Shell : Heard.None;
             if (h.W.ByOne && h.Mag < h.W.Mag && Count(h.W.Ammo) > 0) Start(Busy.Reload, h.W.Reload);
         }
     }
