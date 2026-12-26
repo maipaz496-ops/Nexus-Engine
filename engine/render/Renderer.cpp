@@ -134,7 +134,7 @@ rhi::PipelineHandle Renderer::meshPipeline(PassKind k,BlendMode b,bool twoSided,
       pd.vertexFunction=skinned?"vs_main_skinned":"vs_main";
       pd.fragmentFunction= b==BlendMode::Opaque?(gb?"fs_opaque_gb":"fs_opaque"):(b==BlendMode::Masked?(gb?"fs_masked_gb":"fs_masked"):"fs_translucent");
       if(settings.lite&&!gb) pd.fragmentFunction=b==BlendMode::Translucent?"fs_lite_blend":(b==BlendMode::Masked||fade?"fs_lite_masked":"fs_lite");
-      if(settings.lite&&!gb&&person&&!fade&&b!=BlendMode::Translucent) pd.fragmentFunction=b==BlendMode::Masked?(person==3?"fs_lite_hair_masked":"fs_lite_masked"):person==6?"fs_lite_baked":person==5?"fs_lite_ground":person==4?"fs_lite_city":person==3?"fs_lite_hair":person==2?"fs_lite_skin":"fs_lite_char";
+      if(settings.lite&&!gb&&person&&!fade&&b!=BlendMode::Translucent) pd.fragmentFunction=b==BlendMode::Masked?(person==3?"fs_lite_hair_masked":"fs_lite_masked"):person==6?"fs_lite_baked":person==5?"fs_lite_ground":person==4?"fs_lite_city":person==3?"fs_lite_hair":person==2?"fs_lite_skin":person==7?"fs_lite_cloth":person==8?"fs_lite_eye":"fs_lite_char";
       pd.colorCount=gb?2:1; pd.colorFormats[0]=kHDR; pd.colorFormats[1]=gb?kLDR:rhi::PixelFormat::Invalid;
       if(b==BlendMode::Translucent){ pd.blend=rhi::BlendMode::PremultipliedAlpha; pd.depthWrite=false; pd.colorWrite[1]=false; }
       else if(pre){ pd.depthCompare=rhi::CompareFunction::LessEqual; pd.depthWrite=fade; }   // depth already laid down by the prepass; cross-fading LOD instances skip the prepass (dithered) and write their own depth
@@ -282,7 +282,7 @@ void Renderer::drawBatches(const FrameState& fs,const std::vector<Batch>& batche
     BlendMode bm=materials_.blendMode(m);
     const bool sk=gpuSkinned(d); const bool fd=d.fadeMode!=0&&!suppressFade_;
     if(fd&&kind==PassKind::Prepass) continue;                      // dithered instances are not part of the depth prepass
-    const uint32_t sw=fullMaterial&&settings.lite?materials_.switches(m):0u, person=sw&kSwitchHair?3u:sw&kSwitchSkin?2u:sw&kSwitchCharacter?1u:sw&(kSwitchFacade|kSwitchStreet)?4u:sw&kSwitchGround?5u:sw&kSwitchBaked?6u:0u;
+    const uint32_t sw=fullMaterial&&settings.lite?materials_.switches(m):0u, person=sw&kSwitchHair?3u:sw&kSwitchSkin?2u:sw&kSwitchEye?8u:sw&kSwitchCloth?7u:sw&kSwitchCharacter?1u:sw&(kSwitchFacade|kSwitchStreet)?4u:sw&kSwitchGround?5u:sw&kSwitchBaked?6u:0u;
     rhi::PipelineHandle p=meshPipeline(kind,bm,materials_.twoSided(m),mrt,prepass,sk,fd&&kind==PassKind::Main,person);
     if(!p.valid()){ stats_.skipped+=b.count; continue; }
     if(p!=curPipe_){ dev_.setPipeline(p); curPipe_=p; stats_.pipelineSwitches++; }

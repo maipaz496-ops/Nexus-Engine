@@ -504,6 +504,7 @@ fragment fs_lite_baked_out fs_lite_baked(fs_lite_baked_in in [[stage_in]], const
         base.z = 0.0;
         N = fast::normalize((W + (T_1 * tilt.x)) + float3(0.0, tilt.y, 0.0));
     }
+    float alpha = 1.0;
     rough = fast::clamp(rough, 0.07999999821186065673828125, 1.0);
     float param_19 = metallic;
     metallic = saturate0(param_19);
@@ -580,7 +581,6 @@ fragment fs_lite_baked_out fs_lite_baked(fs_lite_baked_in in [[stage_in]], const
     amb *= mix(float3(0.920000016689300537109375, 0.89999997615814208984375, 0.86000001430511474609375) * open_, float3(open_), float3(open_));
     lit += (float3(1.0, 0.800000011920928955078125, 0.550000011920928955078125) * (in.vUV1.y * 1.35000002384185791015625));
     float3 col_1 = ((diffuse * (lit + amb)) + spec) + emissive;
-    float alpha = 1.0;
     if (rough >= 0.60000002384185791015625)
     {
         col_1 += (amb * ((f0 * 0.800000011920928955078125) + ((float3(1.0) - f0) * ((fr_1 * (1.0 - rough)) * 0.5))));

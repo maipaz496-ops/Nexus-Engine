@@ -5,6 +5,7 @@ precision highp float; precision highp int;
 //   one or two directional lights (sun / moon) with a single 4-tap shadow lookup, Lambert street lamps, analytic sky ambient (no probes, DFG table, SSAO, planar copy),
 //   textures only when the material really has them, 16-bit maths (mediump) for colours, and no `discard` in the opaque variant so tile GPUs can reject hidden pixels.
 //   Characters (-DNX_CHAR, picked by MaterialSwitch, the city never pays for it): fs_lite_char (clothes) | fs_lite_skin (+NX_SKIN) | fs_lite_hair (+NX_HAIR) | fs_lite_hair_masked (+NX_HAIR NX_MASKED).
+//   fs_lite_cloth (+NX_CLOTH, fabrics and leather) | fs_lite_eye (+NX_EYE, eyeballs). Knobs (0 = off): aoClip.z Detail, aoClip.w Sheen, flags.z Aniso, flags.w Soft, see MaterialKinds.h
 //   They add a camera-side fill and a rim (f.aoParams.w, follows the time of day) and drop windows, rooms and unlit.
 //   fs_lite_city (-DNX_CITY): walls, glass and streets of the neon city (nx_city.glsl)
 //   fs_lite_baked (-DNX_BAKED): buildings with their light worked out beforehand in UV set 1
@@ -60,6 +61,9 @@ vec3 glassSky(vec3 R) {
   s += f.sunColor.rgb * (0.10 * g + 0.45 * pow(g, 24.0)); return mix(s * 0.22, s, smoothstep(h - 0.05, h + 0.05, R.y)); }
 void main() {
   uint mi = inst[vInstance].meta.x, flags = materials[mi].flags.x, uvSets = materials[mi].flags.y;
+#if defined(NX_SKIN) || defined(NX_CLOTH) || defined(NX_EYE) || defined(NX_HAIR)
+  uvec2 flagsZW = materials[mi].flags.zw;
+#endif
 #ifdef NX_LEAVES
   uint fw = inst[vInstance].meta.w;
   if ((fw & 4u) != 0u) { float t = float(fw >> 24) * (1.0 / 255.0), n = ign(gl_FragCoord.xy); if (((fw & 8u) != 0u) ? (n < t) : (n >= t)) discard; }
@@ -82,17 +86,31 @@ void main() {
   mediump vec4 base = TEX(tBase, UV(kSlotBase)) * materials[mi].baseColor;
 #endif
 #ifdef NX_MASKED
+#ifdef NX_HAIR
+  base.a *= 1.0 + 0.06 * max(0.0, textureQueryLod(sampler2D(tBase, smp), uv0).x);   // measured: the strands keep their share in the small mips
+#else
   base.a *= 1.0 + 0.30 * max(0.0, textureQueryLod(sampler2D(tBase, smp), uv0).x);   // the averaged alpha of the small mips would eat distant leaves
+#endif
 #ifdef NX_LEAVES
   { vec3 gn = cross(dFdx(vWorldPos), dFdy(vWorldPos)); float e = dot(gn, f.cameraPos.xyz - vWorldPos); base.a *= smoothstep(0.004, 0.06, e * e / max(dot(gn, gn) * dot(f.cameraPos.xyz - vWorldPos, f.cameraPos.xyz - vWorldPos), 1e-20)); }   // cards seen edge-on would show as streaks
 #endif
-  float cover = saturate((base.a - materials[mi].aoClip.y) / max(fwidth(base.a), 1e-4) + 0.5); if (cover < 0.02) discard;      // with several samples a pixel the edge of a leaf covers part of it
+#ifdef NX_HAIR
+  float cover = saturate((base.a - materials[mi].aoClip.y) / max(fwidth(base.a), 0.30) + 0.5);      // seen from close by a strand keeps a soft edge instead of breaking up
+#else
+  float cover = saturate((base.a - materials[mi].aoClip.y) / max(fwidth(base.a), 1e-4) + 0.5);
+#endif
+  if (cover < 0.02) discard;      // with several samples a pixel the edge of a leaf covers part of it
 #endif
   mediump vec4 mr = materials[mi].mrsn; mediump float metallic = mr.x, rough = mr.y;
 #ifdef NX_GROUND
   metallic = 0.0; rough = 0.95; mediump vec3 emissive = vec3(0.0); vec4 em = vec4(0.0);
 #else
+#ifdef NX_SKIN
+  mediump float thin = 0.0, shut = 0.0;       // the metal-rough picture of skin: R 1 = thick, less = light comes through (ears, wings of the nose); B = how shut in (under the chin, behind the jaw, under the hair)
+  if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec3 rgb = TEX(tMetal, UV(kSlotMetal)).rgb; rough *= rgb.g; shut = rgb.b * materials[mi].aoClip.x; metallic = 0.0; thin = (1.0 - rgb.r) * uintBitsToFloat(flagsZW.x); }
+#elif !defined(NX_EYE) && !defined(NX_HAIR)
   if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec2 gb = TEX(tMetal, UV(kSlotMetal)).gb; rough *= gb.x; metallic *= gb.y; }
+#endif
   mediump vec3 emissive = vec3(0.0); vec4 em = materials[mi].emissive; if (em.w * (em.x + em.y + em.z) > 0.0) emissive = TEX(tEmissive, UV(kSlotEmissive)).rgb * em.rgb * em.w;
 #endif
   mediump vec3 N = normalize(vNormal); if (!gl_FrontFacing) N = -N;
@@ -105,6 +123,11 @@ void main() {
   if ((flags & kHasNormalMap) != 0u) {
     mediump vec3 nt = TEX(tNormal, UV(kSlotNormal)).xyz * 2.0 - 1.0; if ((flags & kNormalGreenDown) == 0u) nt.y = -nt.y; nt.xy *= mr.w;
     mediump vec3 T = normalize(vTangent.xyz - N * dot(N, vTangent.xyz)); N = normalize(T * nt.x + cross(N, T) * (vTangent.w * nt.y) + N * nt.z); }
+#if defined(NX_SKIN) || defined(NX_CLOTH)   // grain seen from close by: pores, threads, leather. A small tiling normal map in the emissive slot, read only where it can be seen
+  mediump float kDetail = materials[mi].aoClip.z, kSheen = materials[mi].aoClip.w, kAniso = uintBitsToFloat(flagsZW.x); mediump float grain = 1.0;
+  mediump vec3 Tg = normalize(vTangent.xyz - N * dot(N, vTangent.xyz));
+  if (kDetail > 0.0 && dist < 4.0) { mediump vec3 nd = TEX(tEmissive, vUV * (uintBitsToFloat(flagsZW.y) * 256.0)).xyz * 2.0 - 1.0; nd.xy *= kDetail * saturate(1.6 - dist * 0.4); grain = 1.0 - saturate(dot(nd.xy, nd.xy)) * 0.5; N = normalize(N + Tg * nd.x - cross(N, Tg) * (vTangent.w * nd.y)); }
+#endif
 #ifdef NX_TRANSLUCENT
   bool water = (flags & kWater) != 0u; float nearF = 1.0;
   if (water) {
@@ -157,6 +180,12 @@ void main() {
         float far = 24.0 - 15.0 * f.aoParams.y; if (rain > 0.0 && dist < far) { rings = cityDrops(q, f.cameraParams.y, 0.25 + 0.55 * rain) * ((0.35 + 0.65 * wet) * (1.0 - dist / far)); N = normalize(N + vec3(rings.x, 0.0, rings.y) * 0.45); } } }
     else bounce = cityNeon(ch1(floor(vWorldPos.xz * 0.02) + 3.0)) * (cnight * 0.20 * exp(-abs(vWorldPos.y - 5.0) * 0.22)); }
 #endif
+  mediump vec3 col; mediump float alpha = 1.0;
+#ifdef NX_EYE
+#include "nx_eye.glsl"
+#elif defined(NX_HAIR)
+#include "nx_hair.glsl"
+#else
   rough = clamp(rough, 0.08, 1.0); metallic = saturate(metallic);
   mediump vec3 diffuse = base.rgb * (1.0 - metallic), f0 = mix(vec3(0.08 * mr.z), base.rgb, metallic);
   mediump float NoV = saturate(dot(N, V)), fr = 1.0 - NoV; fr *= fr; fr *= fr;
@@ -164,24 +193,31 @@ void main() {
   fr = 0.0;   // the soft normals of foliage are not real surfaces: no rim reflection
 #endif
   mediump vec3 lit = vec3(0.0), spec = vec3(0.0);
-#ifdef NX_HAIR   // Kajiya-Kay along the strand (v of the UV map, root to tip): white-ish lobe towards the root, broad tinted lobe towards the tip, both broken up by the painted strands
-  mediump vec3 S = normalize(cross(N, vTangent.xyz)) * vTangent.w; mediump float SoV = dot(S, V), jit = (base.g - 0.3) * 0.3;
+#ifdef NX_SKIN
+  mediump float oil = kSheen * saturate(1.45 - 1.75 * rough);
+#endif
+#ifdef NX_CLOTH
+  mediump vec3 across = vec3(N.z, 0.0, -N.x) * inversesqrt(max(N.x * N.x + N.z * N.z, 0.01));   // threads run round the body: no seams between the pieces of the pattern
+  mediump float edge = kSheen * (1.0 - NoV) * (1.0 - NoV); diffuse *= 1.0 - saturate(kSheen * 2.0 - 1.2) * 0.75 * NoV * NoV;   // velvet: the pile seen from the front swallows the light
 #endif
   uint dirs = min(f.counts.x, 2u);
   for (uint i = 0u; i < dirs; i++) {
     mediump vec3 L = -lights[i].directionType.xyz; mediump float NoL = dot(N, L);
-#ifdef NX_HAIR
-    { mediump float sh = sunShadow(i, Ng), VoL = dot(V, L), il = inversesqrt(max(2.0 + 2.0 * VoL, 0.02)), SoH = (dot(S, L) + SoV) * il, NoH = (NoL + dot(N, V)) * il;
-      mediump float a = SoH - NoH * (0.10 + jit), b = SoH + NoH * (0.14 - jit), back = saturate(-VoL), wrap = saturate(NoL * 0.65 + 0.35); a = saturate(1.0 - a * a); b = saturate(1.0 - b * b);
-      a *= a; a *= a; a *= a; a *= a; a *= a; b *= b; b *= b; b *= b;
-      mediump vec3 rad = lights[i].color.rgb * sh; lit += rad * ((wrap + back * back * (0.25 + 0.75 * fr)) * (1.0 / kPI)); spec += rad * wrap * (a * 0.05 + b * 0.11 * base.rgb); continue; }
-#endif
 #ifdef NX_SKIN   // light bleeds past the terminator and into the shadow edge, red furthest
-    { const mediump vec3 w = vec3(0.34, 0.13, 0.08); if (NoL <= -0.34) continue; mediump float sh = sunShadow(i, Ng);
-      lit += lights[i].color.rgb * saturate((NoL + w) / (1.0 + w)) * vec3(sqrt(sh), sh, sh) * (1.0 / kPI); if (NoL <= 0.0) continue;
+    { const mediump vec3 w = vec3(0.24, 0.10, 0.06);
+      if (thin > 0.02 && dot(Ng, L) < 0.1) { mediump float through = saturate(0.35 - dot(V, L)) * thin * sunShadow(i, L * 7.0); lit += lights[i].color.rgb * vec3(0.95, 0.16, 0.06) * (through * 0.55); }   // measured from the lit side of the ear
+      if (NoL <= -0.34) continue; mediump float sh = sunShadow(i, Ng) * smoothstep(-0.12, 0.30, dot(Ng, L));      // the edge of the light is drawn by the shape, not by the grid of the shadow map
+      lit += lights[i].color.rgb * saturate((NoL + w) / (1.0 + w)) * vec3(mix(sh, sqrt(sh), 0.5), sh, sh) * (1.0 - 0.45 * shut) * (1.0 / kPI); if (NoL <= 0.0) continue;
       mediump vec3 rad = lights[i].color.rgb * (NoL * sh); spec += rad * (fr * saturate(-dot(V, L)) * 0.35);
       vec3 H = normalize(V + L); float NoH = saturate(dot(N, H)), VoH = saturate(dot(V, H)), a = max(rough * rough, 0.012), d = (NoH * a * a - NoH) * NoH + 1.0, q = 1.0 - VoH, q2 = q * q;
-      spec += (f0 + (1.0 - f0) * (q2 * q2 * q)) * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad; continue; }
+      spec += (f0 + (1.0 - f0) * (q2 * q2 * q)) * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad;
+      if (oil > 0.0) { a = 0.055 + 0.16 * rough * rough; d = (NoH * a * a - NoH) * NoH + 1.0; spec += rad * (oil * 0.035 * grain * min(a * a / (kPI * d * d), 12.0)); } continue; }   // a thin film of oil over the softer skin
+#endif
+#ifdef NX_CLOTH   // light wraps round the fuzz, edges catch it, and threads draw a highlight out across themselves
+    { if (NoL <= -0.25) continue; mediump float wrap = saturate((NoL + 0.25) * 0.8), sh = sunShadow(i, Ng); mediump vec3 rad = lights[i].color.rgb * sh; lit += rad * (mix(saturate(NoL), wrap, 0.3 + 0.5 * kSheen) * grain * (1.0 / kPI)); if (NoL <= 0.0) continue; rad *= NoL;
+      spec += rad * (edge * (0.10 + 0.55 * base.rgb) * 0.7); vec3 H = normalize(V + L); float NoH = saturate(dot(N, H)), VoH = saturate(dot(V, H)), q = 1.0 - VoH, q2 = q * q; mediump vec3 Fr = f0 + (1.0 - f0) * (q2 * q2 * q);
+      if (rough < 0.8) { float a = max(rough * rough, 0.012), d = (NoH * a * a - NoH) * NoH + 1.0; spec += Fr * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad * (1.0 - 0.6 * kAniso); }
+      if (kAniso > 0.0) { float t = dot(across, H), s = saturate(1.0 - t * t * 1.6); s *= s; s *= s; s *= s; s *= s; float b = saturate(1.0 - 0.30 * (1.0 - NoH) * 8.0); spec += rad * (kAniso * s * (0.25 + 0.75 * b)) * (0.035 + 0.30 * base.rgb); } continue; }
 #endif
 #ifdef NX_LEAVES   // foliage: light wraps around the crown and glows through the leaves when the sun is behind them
     mediump float sh = sunShadow(i, vNormal), back = saturate(-dot(V, L)); back *= back; lit += lights[i].color.rgb * (sh * (saturate(NoL * 0.65 + 0.35) + 0.45 * back * back) * (1.0 / kPI)); continue;
@@ -199,7 +235,7 @@ void main() {
   for (uint k = 0u; k < n; k++) {
     uint li = (inst[vInstance].lights[k >> 2] >> ((k & 3u) * 8u)) & 255u; vec3 d = lights[li].positionRange.xyz - vWorldPos; float d2 = dot(d, d), rg = lights[li].positionRange.w;
     if (d2 >= rg * rg) continue; float x = d2 / (rg * rg), w = 1.0 - x * x, att = w * w / (d2 + 1.0) * saturate(
-#if defined(NX_SKIN) || defined(NX_HAIR)
+#ifdef NX_SKIN
       0.2 + 0.8 *
 #endif
       dot(N, d) * inversesqrt(d2));
@@ -218,37 +254,45 @@ void main() {
 #ifdef NX_BAKED   // corners and rooms get less of the sky; lamps reach what is near them
   { mediump float open_ = 0.12 + 0.88 * vUV1.x; amb *= mix(vec3(0.92, 0.90, 0.86) * open_, vec3(open_), open_); lit += vec3(1.0, 0.80, 0.55) * (vUV1.y * 1.35); }
 #endif
-#ifdef NX_HAIR   // the underside of a lock is lit through the thin hair above it
-  if (!gl_FrontFacing) amb = mix(amb, f.skyHorizon.rgb * (1.8 * f.skyZenith.w), saturate(-1.4 * N.y - 0.1));
-#endif
 #ifdef NX_CHAR   // never a black cut-out: a soft light from the camera where no other light falls, and a rim from the sky behind
-  mediump vec3 rim = (amb * 0.35 + f.aoParams.w * 1.5) * (fr * (0.6 + 0.4 * N.y)); amb += f.aoParams.w * (0.35 + 0.65 * NoV) * saturate(1.0 - 2.0 * lit.g);
+#ifdef NX_SKIN   // shut-in places keep a warm rest of the light that bounces between skin and skin; the down of the skin shows as a breath of light on the outline
+  { mediump vec3 open_ = vec3(1.0) - shut * vec3(0.58, 0.71, 0.75); amb *= open_; float fz = 1.0 - NoV; amb += amb * (fz * fz * 0.22 * step(0.001, kSheen)); }
+#endif
+  mediump vec3 rim = (amb * 0.35 + f.aoParams.w * 1.5) * (fr * (0.6 + 0.4 * N.y)); amb += f.aoParams.w * (0.35 + 0.65 * NoV) * saturate(1.0 - 2.0 * lit.g)
+#ifdef NX_SKIN
+    * (1.0 - 0.6 * shut)
+#endif
+    ;
 #endif
 #ifdef NX_CITY
   lit += bounce;
 #endif
-  mediump vec3 col = diffuse * (lit + amb) + spec + emissive; mediump float alpha = 1.0;
+#ifdef NX_SKIN
+  spec *= 1.0 - 0.9 * shut * shut;
+  { mediump vec3 R = reflect(-V, N); spec += (1.0 - shut) * skyAt(R) * (oil * grain * (0.035 + 0.35 * fr)); }
+#endif
+#ifdef NX_CLOTH
+  spec += amb * (edge * (0.12 + 0.75 * base.rgb)); if (kAniso > 0.0) { mediump float t = dot(across, V), s = saturate(1.0 - t * t); s *= s; spec += amb * (kAniso * s * s * 0.22) * (0.10 + base.rgb); }
+#endif
+  col = diffuse * (lit + amb) + spec + emissive;
 #ifdef NX_CITY   // mirrors: puddles and the wet film; the panes of the shops (the lit pictures of the street atlas lie behind glass)
   { bool ground = vNormal.y > 0.7, pane = !ground && em.x > 0.0 && (uv0.y < 0.3125 || (uv0.y < 0.625 && uv0.x > 0.5 && uv0.x < 0.75) || (uv0.y > 0.75 && uv0.y < 0.875 && uv0.x > 0.4375 && uv0.x < 0.625)) && dist < 70.0 - 50.0 * f.aoParams.y;
     float film = ground ? max(wet, max(0.30 * cnight, 0.52 * soaked)) : 0.0; if (pane || (film > 0.02 + 0.10 * f.aoParams.y && dist < 170.0 - 100.0 * f.aoParams.y)) {
       vec3 M = ground ? normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.75) + vec3(rings.x, 0.0, rings.y) * 0.10) : normalize(vNormal), R = reflect(-V, M); R.y = ground ? max(R.y, 0.02) : R.y; float c = 1.0 - saturate(dot(M, V)), c2 = c * c, F = (ground ? 0.03 : 0.045) + 0.95 * c2 * c2 * c; vec3 sky0 = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w;
       vec3 seen = cityMirror(vWorldPos + M * 0.05, R, cnight, skyAt(R), sky0, ground ? mix(1.0, 0.25, wet) : 0.0); F *= ground ? film : 1.0; col = col * (1.0 - F) + seen * F; } }
 #endif
-#ifdef NX_HAIR
-  { mediump float il = inversesqrt(2.0 + 2.0 * abs(V.y)), b = (S.y + SoV) * il + (N.y + NoV) * il * (0.10 - jit); b = saturate(1.0 - b * b); b *= b; b *= b; b *= b; col += (amb * b * 0.28 + rim) * base.rgb; }   // the sky's own soft ring; no mirror
-#else
 #ifdef NX_CHAR
   col += rim * (0.35 + 0.65 * base.rgb);
 #endif
   if (rough >= 0.6) col += amb * (f0 * 0.8 + fr * (1.0 - rough) * 0.5 * (1.0 - f0));   // rough surfaces: blurred sky
   else { vec3 R = reflect(-V, N); col += (glass ? glassSky(R) : vec3(skyAt(R))) * (f0 + (1.0 - f0) * fr * (1.0 - rough)); }
-#endif
 #ifdef NX_TRANSLUCENT
   alpha = base.a;
   if (water) { alpha = mix(alpha, 1.0, fr); mediump vec3 R = reflect(-V, N); R.y = abs(R.y);
     col = diffuse * (lit + amb) * alpha * (1.0 - 0.85 * fr) + spec + skyAt(R) * mix(0.02, 0.85, fr); }
   else col = diffuse * (lit + amb) * alpha + (col - diffuse * (lit + amb));
 #endif
+#endif   // eyes, hair
   // fog: same height integral as nx_fog.glsl
   float dens = f.fogColor.w, fd = dist - f.fogParams.z;
   if (dens > 0.0 && fd > 0.0) { float k = max(f.fogParams.x, 1e-4), h0 = f.cameraPos.y - f.fogParams.y, dh = k * (vWorldPos.y - f.cameraPos.y), e0 = exp(-k * h0);

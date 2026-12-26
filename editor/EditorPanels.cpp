@@ -1,5 +1,6 @@
 // Editor panels (JSON view models) and the action registry. The UI layer renders these and sends actions back; nothing here knows about UIKit.
 #include "Editor.h"
+#include "render/MaterialKinds.h"
 #include "MaderoAmbient.h"
 #include <algorithm>
 #include <cmath>
@@ -95,7 +96,13 @@ static Json materialJson(const std::string& path,const MaterialAsset& a,bool dir
   Json en=paramDesc("blend","Blend mode","enum",a.blend==BlendMode::Opaque?"opaque":(a.blend==BlendMode::Masked?"masked":"translucent"),0,0); Json op=Json::array(); op.push("opaque"); op.push("masked"); op.push("translucent"); en.set("options",op); ps.push(en);
   ps.push(paramDesc("twoSided","Two sided","bool",a.twoSided,0,0)); m.set("params",ps);
   Json ts=Json::array(); for(uint32_t i=0;i<kTextureSlotCount;i++){ Json t=Json::object(); t.set("slot",textureSlotKey((TextureSlot)i)); t.set("path",a.textures[i]); ts.push(t); }
-  m.set("textures",ts); m.set("textureChoices",textureChoices); return m; }
+  m.set("textures",ts); m.set("textureChoices",textureChoices); m.set("kind",a.kind); m.set("preset",a.preset); m.set("inherit",a.inherit);
+  Json ks=Json::array(); static const std::vector<MaterialKnob> plain={{"baseColor","Color",true},{"roughness","Aspereza",true},{"metallic","Metal",true},{"specular","Brillo",true},{"normalStrength","Relieve",false},{"opacity","Opacidad",false}};      // the few controls of the phone panel, in Spanish
+  const MaterialKind* kind=findMaterialKind(a.kind); for(const MaterialKnob& k:kind?kind->knobs:plain){ const std::string q=k.key; Json v=q=="baseColor"?jv({a.baseColor[0],a.baseColor[1],a.baseColor[2]}):q=="emissiveColor"?jv({a.emissive[0],a.emissive[1],a.emissive[2]}):Json(q=="roughness"?a.roughness:q=="metallic"?a.metallic:q=="specular"?a.specular:q=="normalStrength"?a.normalStrength:q=="opacity"?a.opacity:q=="detail"?a.detail:q=="sheen"?a.sheen:q=="aniso"?a.aniso:a.soft);
+    Json d=paramDesc(k.key,k.label,q=="baseColor"||q=="emissiveColor"?"color3":"float",v,0,q=="normalStrength"?2.f:1.f); d.set("main",k.main); ks.push(d); }
+  m.set("knobs",ks); return m; }
+static Json materialKindsJson(){ Json a=Json::array(); for(const MaterialKind& k:materialKinds()){ Json j=Json::object(); j.set("id",k.id); j.set("label",k.label); Json ps=Json::array(); for(const MaterialPreset& p:materialPresets()) if(std::string(p.kind)==k.id){ Json q=Json::object(); q.set("id",p.id); q.set("label",p.label); ps.push(q); } j.set("presets",ps); a.push(j); } return a; }
+static std::string base64(const std::vector<uint8_t>& d){ static const char* t="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"; std::string o; o.reserve(d.size()*4/3+4); for(size_t i=0;i<d.size();i+=3){ const uint32_t v=((uint32_t)d[i]<<16)|((i+1<d.size()?(uint32_t)d[i+1]:0u)<<8)|(i+2<d.size()?d[i+2]:0u); o+=t[v>>18]; o+=t[(v>>12)&63]; o+=i+1<d.size()?t[(v>>6)&63]:'='; o+=i+2<d.size()?t[v&63]:'='; } return o; }
 Json Editor::materialsJson(){
   Json j=Json::object(); Json choices=Json::array(), mats=Json::array(), project=Json::array();
   for(auto& a:project_.scan()){ if(a.kind==AssetKind::Texture) choices.push(a.path); if(a.kind==AssetKind::Material) project.push(a.path); }
@@ -110,7 +117,7 @@ Json Editor::materialsJson(){
         for(size_t i=0;i<a->data.materials.size();i++){ const ModelMaterial& m=a->data.materials[i]; Json mj=Json::object(); mj.set("index",(uint64_t)i); mj.set("name",m.name);
           mj.set("metallic",m.metallic); mj.set("roughness",m.roughness); mj.set("opacity",m.baseColor[3]); mj.set("overridden",o->model->materialOverrides.count((int)i)>0); imp.push(mj); }
         j.set("importedMaterials",imp); } } }
-  j.set("materials",mats); return j; }
+  j.set("materials",mats); j.set("kinds",materialKindsJson()); return j; }
 
 // scene settings table: key -> pointer + range
 struct SettingRef { const char* key; const char* label; const char* type; float* f; bool* b; Vec3* v; float lo, hi; };
@@ -145,6 +152,7 @@ Json Editor::statusJson(){
   j.set("errors",Log::instance().errorCount()); j.set("warnings",Log::instance().warningCount()); j.set("revision",w_.revision()); return j; }
 void Editor::registerBuiltinPanels(){
   panels_["hierarchy"]=[this]{ return hierarchyJson(); }; panels_["inspector"]=[this]{ return inspectorJson(); }; panels_["assets"]=[this]{ return assetsJson(); };
+  panels_["wardrobe"]=[this]{ return wardrobeJson(); };
   panels_["console"]=[this]{ return consoleJson(); }; panels_["materials"]=[this]{ return materialsJson(); }; panels_["scene"]=[this]{ return sceneJson(); };
   panels_["optimization"]=[this]{ return optimizationJson(); }; panels_["weapons"]=[this]{ return weaponsJson(); }; panels_["combat"]=[this]{ return combatJson(); }; panels_["hud"]=[this]{ return hudJson(); }; panels_["hudLayout"]=[this]{ return hudLayoutJson(); }; panels_["toolbar"]=[this]{ return toolbarJson(); }; panels_["physics"]=[this]{ return physicsJson(); }; panels_["animation"]=[this]{ return animationJson(); }; panels_["navigation"]=[this]{ return navigationJson(); }; panels_["audio"]=[this]{ return audioJson(); }; panels_["particles"]=[this]{ return particlesJson(); }; panels_["terrain"]=[this]{ return terrainJson(); }; panels_["vegetation"]=[this]{ return vegetationJson(); }; panels_["water"]=[this]{ return waterJson(); }; panels_["environment"]=[this]{ return environmentJson(); }; panels_["profiler"]=[this]{ return profilerJson(); }; panels_["renderFeatures"]=[this]{ return renderFeaturesJson(); }; panels_["performance"]=[this]{ return performanceJson(); }; panels_["scripting"]=[this]{ return scriptingJson(); }; panels_["modeler"]=[this]{ return modelerJson(); }; panels_["status"]=[this]{ return statusJson(); }; panels_["player"]=[this]{ return playerJson(); }; }
 Json Editor::panel(const std::string& id){ auto it=panels_.find(id); if(it==panels_.end()) return fail("unknown panel '"+id+"'"); return it->second(); }
@@ -173,6 +181,8 @@ void Editor::registerBuiltinActions(){
   reg("scene.save","Save Scene","File","cmd+s",[this](const Json& a){ std::string e; bool r=saveScene(a["path"].asString(),&e); return res(r,e); },hasProject);
   reg("scene.saveAs","Save Scene As…","File","",[this](const Json& a){ std::string e; bool r=saveScene(a["path"].asString(),&e); return res(r,e); },hasProject);
   reg("scene.load","Open Scene…","File","cmd+o",[this](const Json& a){ SceneLoadResult r=loadScene(a["path"].asString()); Json j=r.ok?ok():fail(r.error); Json w=Json::array(); for(auto& s:r.warnings) w.push(s); j.set("warnings",w); j.set("missing",(uint64_t)r.missing.size()); return j; },hasProject);
+  reg("wardrobe.picture","Picture of a Garment","","",[this](const Json& a){ for(const Garment& g:wardrobe()) if(g.id==a["garment"].asString()){ ModelData m; std::string e; if(!nx::importModel(g.file,m,&e)) return fail(e); const Image im=garmentPicture(m,(uint32_t)std::max(32,std::min(256,a["size"].asInt(176)))); Json j=ok(); j.set("width",(uint64_t)im.width); j.set("height",(uint64_t)im.height); j.set("rgba",base64(im.pixels)); return j; } return fail("no such garment"); });
+  reg("wardrobe.wear","Wear Garment","","",[this,id](const Json& a){ std::string e; const ObjectId t=a.has("id")?id(a,"id"):wardrobeTarget(); const bool r=wearGarment(t,a["garment"].asString(),a["off"].asBool(false),&e); return res(r,e); },hasProject);
   reg("model.import","Import Model…","File","",[this](const Json& a){ std::string e; ObjectId n=importModel(a["path"].asString(),&e); Json j=okId(n); if(!n) j.set("error",e); return j; },hasProject);
   reg("material.create","New Material","File","",[this](const Json& a){ std::string p=createMaterial(a["name"].asString("Material")); Json j=res(!p.empty()); j.set("path",p); return j; },hasProject);
   // ---- Edit
@@ -227,6 +237,11 @@ void Editor::registerBuiltinActions(){
   reg("assets.textureLimit","Model Texture Limit","","",[this](const Json& a){ int v=a["size"].asInt(2048); if(v<0||v>8192) return res(false,"size 0 (no limit) .. 8192"); setModelTextureLimit((uint32_t)v); logInfo("editor",v?"model textures limited to "+std::to_string(v)+" px (applies to models loaded from now on; reopen the project for the ones already loaded)":"model texture limit off"); Json j=res(true); j.set("size",Json(v)); return j; });
   reg("material.assign","Assign Material","","",[this,id](const Json& a){ return res(assignMaterial(id(a,"id"),a["path"].asString(),a["index"].isNumber()?a["index"].asInt():-1)); });
   reg("material.setParam","Set Material Parameter","","",[this](const Json& a){ std::string e; bool r=setMaterialParam(a["path"].asString(),a["key"].asString(),a["value"],&e); return res(r,e); });
+  reg("material.preview","Preview Material Parameter","","",[this](const Json& a){ std::string e; bool r=previewMaterialParam(a["path"].asString(),a["key"].asString(),a["value"],&e); return res(r,e); });
+  reg("material.preset","Apply Material Preset","","",[this](const Json& a){ std::string e; bool r=applyMaterialPreset(a["path"].asString(),a["preset"].asString(),&e); return res(r,e); });
+  reg("material.compare","Show Material Before","","",[this](const Json& a){ return res(compareMaterial(a["path"].asString(),a["before"].asBool(false))); });
+  reg("material.edit","Edit Material of a Part","","",[this,id](const Json& a){ std::string e; std::string p=editMaterialOf(id(a,"id"),a["index"].isNumber()?a["index"].asInt(-1):-1,&e); Json j=res(!p.empty(),e); j.set("path",p); return j; });
+  reg("material.chip","Picture of a Preset","","",[](const Json& a){ const MaterialPreset* p=findMaterialPreset(a["preset"].asString()); if(!p) return fail("unknown preset"); const Image im=materialChip(*p,(uint32_t)std::max(16,std::min(256,a["size"].asInt(96)))); Json j=ok(); j.set("width",(uint64_t)im.width); j.set("height",(uint64_t)im.height); j.set("rgba",base64(im.pixels)); return j; });
   reg("material.save","Save Material","","",[this](const Json& a){ std::string e; bool r=saveMaterial(a["path"].asString(),&e); return res(r,e); });
   reg("material.fromImported","Create Material From Imported","","",[this,id](const Json& a){ std::string p=materialFromImported(id(a,"id"),a["index"].asInt(-1)); Json j=res(!p.empty()); j.set("path",p); return j; });
   reg("assets.filter","Asset Filter","","",[this](const Json& a){ assetFilter=a["value"].asString(); w_.touch(); return ok(); });

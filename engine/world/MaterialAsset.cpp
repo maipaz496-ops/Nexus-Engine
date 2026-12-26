@@ -16,6 +16,7 @@ Json MaterialAsset::toJson()const{
   p.set("normalStrength",normalStrength); p.set("aoStrength",aoStrength); p.set("alphaCutoff",alphaCutoff);
   p.set("uvTiling",arr2(uvTiling)); p.set("uvOffset",arr2(uvOffset)); j.set("parameters",p);
   Json t=Json::object(); for(uint32_t i=0;i<kTextureSlotCount;i++) if(!textures[i].empty()) t.set(kSlotKeys[i],textures[i]); j.set("textures",t);
+  if(!kind.empty()){ j.set("kind",kind); if(!preset.empty()) j.set("preset",preset); Json k=Json::object(); k.set("detail",detail); k.set("sheen",sheen); k.set("aniso",aniso); k.set("soft",soft); j.set("knobs",k); } if(!inherit.empty()) j.set("inherit",inherit);
   j.set("blend",blend==BlendMode::Opaque?"opaque":(blend==BlendMode::Masked?"masked":"translucent")); j.set("twoSided",twoSided);
   return j;
 }
@@ -31,6 +32,7 @@ bool MaterialAsset::fromJson(const Json& j,MaterialAsset& out,std::string* err){
   m.normalStrength=clampf(p["normalStrength"].asFloat(1),0,4); m.aoStrength=clampf(p["aoStrength"].asFloat(1),0,1); m.alphaCutoff=clampf(p["alphaCutoff"].asFloat(.5f),0,1);
   for(int i=0;i<3;i++){ m.baseColor[i]=clampf(m.baseColor[i],0,1); m.emissive[i]=clampf(m.emissive[i],0,1); }
   const Json& t=j["textures"]; for(uint32_t i=0;i<kTextureSlotCount;i++) m.textures[i]=t[kSlotKeys[i]].asString();
+  m.kind=j["kind"].asString(); m.preset=j["preset"].asString(); m.inherit=j["inherit"].asString(); { const Json& k=j["knobs"]; m.detail=clampf(k["detail"].asFloat(0),0,1); m.sheen=clampf(k["sheen"].asFloat(0),0,1); m.aniso=clampf(k["aniso"].asFloat(0),0,1); m.soft=clampf(k["soft"].asFloat(0),0,1); }
   std::string b=j["blend"].asString("opaque"); m.blend=b=="masked"?BlendMode::Masked:(b=="translucent"?BlendMode::Translucent:BlendMode::Opaque);
   m.twoSided=j["twoSided"].asBool(false); out=m; return true;
 }

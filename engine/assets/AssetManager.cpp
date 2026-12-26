@@ -263,6 +263,7 @@ ModelInstance AssetManager::instantiate(ModelHandle h,Scene& scene,Entity parent
   inst.model=h; inst.root=scene.create(d.name.empty()?"model":d.name,parent); inst.nodes.assign(d.nodes.size(),Entity{});
   auto addDrawables=[&](int meshIndex,Entity ent){
     for(const GpuPrimitive& p:a.meshes[meshIndex]) if(p.mesh.indexCount){ Drawable dr; dr.mesh=p.mesh; dr.entity=ent; dr.material=p.material; dr.lodGroup=p.lodGroup; renderer_.add(dr); } };
+  const auto partName=[&](MaterialHandle m)->std::string{ for(size_t i=0;i<a.materials.size()&&i<d.materials.size();i++) if(a.materials[i]==m) return d.materials[i].name; return {}; }; const auto hasPart=[&](const std::string& n){ for(const auto& m:d.materials) if(m.name==n) return true; return false; }; constexpr float kLightPartFrom=7.f;
   std::vector<std::pair<int,Entity>> stack; for(auto it=d.roots.rbegin();it!=d.roots.rend();++it) stack.push_back({*it,inst.root});
   while(!stack.empty()){
     auto [ni,parentEnt]=stack.back(); stack.pop_back();
@@ -277,6 +278,7 @@ ModelInstance AssetManager::instantiate(ModelHandle h,Scene& scene,Entity parent
         if(!opt.forceCpuSkinning) sp.slot=renderer_.createSkin(jc,false);
         if(sp.slot==kNoSkin){ sp.cpu=true; sp.slot=renderer_.createSkin(0,true); }
         for(const GpuPrimitive& p:a.meshes[n.mesh]){ uint32_t dyn=kNoSkin; Drawable dr; dr.mesh=p.mesh; dr.entity=inst.root; dr.material=p.material; dr.skin=sp.slot; if(!sp.cpu) dr.shadowProxy=p.shadowProxy;
+          { const std::string part=partName(p.material); const size_t cut=part.rfind('_'); if(cut!=std::string::npos){ const std::string end=part.substr(cut); if(end=="_lejos") dr.from=kLightPartFrom; else if(end=="_alfa"&&hasPart(part.substr(0,cut)+"_lejos")) dr.upTo=kLightPartFrom; } }      // X_alfa gives way to a lighter X_lejos (hair)
           if(!p.mesh.indexCount){ sp.dyn.push_back(kNoSkin); continue; }
           if(sp.cpu){ const ModelPrimitive* mp=nullptr; size_t pi=sp.dyn.size(); if(pi<d.meshes[n.mesh].primitives.size()) mp=&d.meshes[n.mesh].primitives[pi];
             if(mp&&!mp->mesh.vertices.empty()){ dyn=renderer_.createDynamicMesh(mp->mesh.vertices.size()); dr.dyn=dyn; renderer_.updateDynamicMesh(dyn,mp->mesh.vertices.data(),mp->mesh.vertices.size()); } }

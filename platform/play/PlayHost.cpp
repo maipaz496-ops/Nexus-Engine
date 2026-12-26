@@ -13,6 +13,7 @@
 #include "core/Log.h"
 #include "editor/Editor.h"
 #include "editor/ParkAudio.h"
+#include "render/MaterialKinds.h"
 #include "render/PerformanceGovernor.h"
 #include "render/Renderer.h"
 #include "core/Profiler.h"
@@ -70,7 +71,7 @@ struct PlayHost::Impl {
       if(m=="interior"||m=="int_wood"||m=="int_stone"){ const float v=lit==1?.80f:.62f; M.setColor(d.material,"BaseColor",v,v,v); }   // lit rooms: the same lamps look weaker next to daylight
       if(m=="auto_sombra") M.setScalar(d.material,"Specular",0.f);
       if(d.skin!=kNoSkin){   // the player: exporters write alpha modes as they please, so the name decides
-        const bool hair=m.rfind("pelo",0)==0, cut=hair&&m!="pelo", skin=m=="calle_cabeza"||m.rfind("calle_piel",0)==0; M.setSwitches(d.material,(M.switches(d.material)&~(kSwitchCharacter|kSwitchSkin|kSwitchHair))|(hair?kSwitchHair:skin?kSwitchSkin:kSwitchCharacter));
+        const bool hair=m.rfind("pelo",0)==0, cut=hair&&m!="pelo", skin=m=="calle_cabeza"||m.rfind("calle_piel",0)==0; applyCharacterMaterial(M,d.material,m);
         if(hair||skin) M.setBlendMode(d.material,cut?BlendMode::Masked:BlendMode::Opaque); if(cut){ M.setScalar(d.material,"OpacityMaskClip",.5f); M.setTwoSided(d.material,true); } }
       if(m=="windows"||m=="office") M.setSwitches(d.material,kSwitchRooms);
       if(m=="neon"||m=="oscuro") M.setScalar(d.material,"Specular",0.f);      // the cheap path of scene_lite.frag
