@@ -96,15 +96,18 @@ targets:
         UIRequiredDeviceCapabilities: [arm64, metal]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
 
-  # Nexus Park for iPhone: the game of the Android app (../play) with its own Vulkan renderer on MoltenVK (Vulkan on top of Metal), so both phones show the same picture.
-  # MoltenVK is fetched by tools/ios/fetch_moltenvk.sh, the game files by tools/android/collect_assets.sh (on Linux, see .github/workflows/ios-park.yml).
+  # Nexus Park for iPhone: the game of the Android app (../play) with the renderer on native Metal (App/MetalDevice.mm); its shaders are the ones of Android in Metal language (Shaders, tools/shaders/build_metal.py),
+  # so both phones show the same picture. The game files by tools/android/collect_assets.sh (on Linux, see .github/workflows/ios-park.yml).
   NexusPark:
     type: application
     platform: iOS
     sources:
       - { path: Park }
       - { path: Resources/Assets.xcassets }
-      - { path: ../../engine, excludes: ["**/*.md"] }
+      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**"] }
+      - { path: App/MetalDevice.mm }
+      - { path: App/MetalDevice.h }
+      - { path: Shaders }
       - { path: ../../editor, excludes: ["**/*.md"] }
       - { path: ../play }
       - { path: App/AppleAudioBackend.mm }
@@ -113,10 +116,9 @@ targets:
       - { path: ../android/app/src/main/res/font, type: folder }
       - { path: ../android/app/build/nexus-assets/nexus, type: folder }     # copied as <bundle>/nexus
     dependencies:
-      - { framework: MoltenVK/MoltenVK.xcframework, embed: false }
       - sdk: Metal.framework
       - sdk: QuartzCore.framework
-      - sdk: IOSurface.framework
+      - sdk: MetalKit.framework
       - sdk: CoreGraphics.framework
       - sdk: AVFAudio.framework
     settings:
@@ -124,7 +126,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(NEXUS_BUNDLE_ID)
         PRODUCT_NAME: NexusPark
         SWIFT_OBJC_BRIDGING_HEADER: Park/NexusPark-Bridging-Header.h
-        HEADER_SEARCH_PATHS: ["$(SRCROOT)/../../engine", "$(SRCROOT)/../..", "$(SRCROOT)/../play", "$(SRCROOT)/App", "$(SRCROOT)/Park", "$(SRCROOT)/MoltenVK/include"]
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/../../engine", "$(SRCROOT)/../..", "$(SRCROOT)/../play", "$(SRCROOT)/App", "$(SRCROOT)/Park"]
         TARGETED_DEVICE_FAMILY: "1,2"
         GCC_OPTIMIZATION_LEVEL: "3"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

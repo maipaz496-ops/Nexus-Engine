@@ -46,8 +46,9 @@ final class ParkViewController: UIViewController {
     place.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(place)
     NSLayoutConstraint.activate([place.centerXAnchor.constraint(equalTo: view.centerXAnchor), place.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 84)])
     view.addSubview(atlas)
+    if !UserDefaults.standard.bool(forKey: "prueba") {                                    // the picture test on the Mac goes straight in (launch argument -prueba 1)
     let first = ParkIntro(volume: UserDefaults.standard.float(forKey: "volumen")) { [weak self] in self?.wake() }     // panel, above, has registered the default
-    first.frame = view.bounds; first.autoresizingMask = [.flexibleWidth, .flexibleHeight]; view.addSubview(first); intro = first
+    first.frame = view.bounds; first.autoresizingMask = [.flexibleWidth, .flexibleHeight]; view.addSubview(first); intro = first }
     let nc = NotificationCenter.default
     nc.addObserver(self, selector: #selector(leave), name: UIApplication.willResignActiveNotification, object: nil)
     nc.addObserver(self, selector: #selector(enter), name: UIApplication.didBecomeActiveNotification, object: nil)

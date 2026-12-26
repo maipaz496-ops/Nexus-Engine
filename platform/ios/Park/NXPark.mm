@@ -1,9 +1,8 @@
-#define VK_USE_PLATFORM_METAL_EXT 1
 #import "NXPark.h"
 #import <pthread.h>
 #include "AppleAudioBackend.h"
 #include "PlayHost.h"
-#include "rhi/vulkan/VulkanDevice.h"
+#import "MetalDevice.h"
 #include <algorithm>
 #include <cstdio>
 #include <chrono>
@@ -19,7 +18,7 @@ struct Engine {
 } g;
 void status(const std::string& s){ std::lock_guard<std::mutex> l(g.mu); g.status=s; }
 void run(){
-  std::unique_ptr<nx::rhi::IVulkanDevice> dev; std::unique_ptr<nx::play::PlayHost> host; std::string err; float volume=-1; bool dead=false; int frames=0; auto last=std::chrono::steady_clock::now();
+  std::unique_ptr<nx::rhi::IRenderDevice> dev; std::string gpu; std::unique_ptr<nx::play::PlayHost> host; std::string err; float volume=-1; bool dead=false; int frames=0; auto last=std::chrono::steady_clock::now();
   for(;;) @autoreleasepool {
     bool sized,jump,cam,gfx,hand,act,lamps,manual,use; float mx,my,lx,ly,zoom,hour,steer,gas,brake,vol; int shift,floor,answer,weather; std::vector<float> dots; uint32_t w,h; nx::play::GraphicsOptions opt;
     { std::unique_lock<std::mutex> l(g.mu);
@@ -28,15 +27,12 @@ void run(){
       jump=g.jump; cam=g.camera; act=g.action; lamps=g.lamps; manual=g.manual; use=g.use; g.jump=g.camera=g.action=g.lamps=g.manual=g.use=false; shift=g.shift; g.shift=0; floor=g.floor; g.floor=-1; answer=g.answer; g.answer=-9; weather=host?g.weather:-1; if(host) g.weather=-1;
       gfx=g.gfx&&host; if(gfx) g.gfx=false; opt.detail=(nx::play::Detail)g.detail; opt.shadows=g.shadows; opt.sharpness=g.sharp; }
     if(!dev){
-      nx::rhi::VulkanDeviceDesc d; d.width=w; d.height=h; d.framesInFlight=2; d.instanceExtensions={VK_KHR_SURFACE_EXTENSION_NAME,VK_EXT_METAL_SURFACE_EXTENSION_NAME}; d.shaderManifest=g.assets+"/shaders/manifest.json";
-      d.surface=[](VkInstance vi)->VkSurfaceKHR{ VkMetalSurfaceCreateInfoEXT ci{VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT}; ci.pLayer=g.layer; VkSurfaceKHR s=VK_NULL_HANDLE; return vkCreateMetalSurfaceEXT(vi,&ci,nullptr,&s)==VK_SUCCESS?s:VK_NULL_HANDLE; };
-      dev=nx::rhi::createVulkanDevice(d,&err); if(!dev){ status("error: Video: "+err); dead=true; continue; }
+      dev=nx::rhi::createMetalDeviceForLayer(g.layer,w,h); if(!dev){ status("error: Video: Metal no disponible"); dead=true; continue; } gpu=nx::rhi::metalDeviceName(*dev);
       nx::play::HostDesc hd; hd.assetsRoot=g.assets; hd.projectDir=g.data; hd.width=w; hd.height=h; hd.deviceMemory=g.memory; hd.quality=nx::play::Quality::Low; hd.economy=0; hd.frameMs=16.7f; host=std::make_unique<nx::play::PlayHost>(); bool ok=false;
       try{ ok=host->start(*dev,hd,&err); } catch(const std::exception& e){ err=e.what(); }
-      if(!ok){ status("error: "+err+" ["+dev->deviceName()+"]"); dead=true; continue; }
+      if(!ok){ status("error: "+err+" ["+gpu+"]"); dead=true; continue; }
       host->attachAudio(nx::audio::makeAppleAudioBackend()); last=std::chrono::steady_clock::now(); continue; }
     if(volume!=vol){ volume=vol; host->setVolume(vol*1.25f); }
-    if(!dev->restoreSurface(w,h)){ std::this_thread::sleep_for(std::chrono::milliseconds(50)); continue; }
     if(sized) host->resize(w,h);
     host->move(mx,my); host->drive(steer,gas,brake,hand); if(act) host->carAction(); if(lamps) host->carLights(); if(shift) host->carShift(shift); if(manual) host->carManual(); if(use) host->use(); if(floor>=0) host->goToFloor(floor);
     if(lx!=0||ly!=0) host->look(lx,ly); if(zoom!=1) host->zoom(zoom); if(jump) host->jump(); if(cam) host->cycleCamera(); if(hour>=0) host->setTimeOfDay(hour); if(gfx) host->setGraphics(opt); if(answer>=-1) host->answer(answer); if(weather>=0) host->setWeather(weather);
@@ -44,7 +40,7 @@ void run(){
     { const auto c=host->car(); const auto p=host->place(); const float cv[9]={(float)c.near,(float)c.driving,c.kmh,c.gear=='D'?2.f:c.gear=='R'?1.f:0.f,(float)c.lights,(float)c.inside,(float)c.braking,(float)c.number,(float)c.manual}, pv[6]={(float)p.prompt,(float)p.cabin,(float)p.moving,(float)p.floors,(float)p.level,(float)p.target};
       std::string dl=host->dialog(), cp=host->captions(); float wh[8]; host->where(wh,dots);
       std::lock_guard<std::mutex> l(g.mu); std::copy(cv,cv+9,g.car); std::copy(pv,pv+6,g.place); g.dialog.swap(dl); g.captions.swap(cp); std::copy(wh,wh+8,g.where); g.dots.swap(dots); }
-    if(frames++%20==0){ std::string s="ok|"+host->district()+"|"+host->moneyText()+"|"+host->moneyEvent()+"\n"+dev->deviceName()+"\n"+host->stats(); const auto di=dev->diagnostics(); if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; const float t=host->timeOfDay(); std::lock_guard<std::mutex> l(g.mu); g.status=s; g.clock=t; }
+    if(frames++%20==0){ std::string s="ok|"+host->district()+"|"+host->moneyText()+"|"+host->moneyEvent()+"\n"+gpu+" · Metal\n"+host->stats(); const auto di=nx::rhi::metalDiagnostics(*dev).messages; if(!di.empty()) s+="\nAviso: "+di.front().substr(0,90)+" ("+std::to_string(di.size())+")"; const float t=host->timeOfDay(); std::lock_guard<std::mutex> l(g.mu); g.status=s; g.clock=t; }
   } }
 void* entry(void*){ pthread_setname_np("nexus.engine"); pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE,0); run(); return nullptr; }
 template<class F> void put(F f){ std::lock_guard<std::mutex> l(g.mu); f(); }

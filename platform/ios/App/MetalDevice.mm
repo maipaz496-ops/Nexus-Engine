@@ -1,5 +1,5 @@
-// Metal backend (Stage 3.2). UNVERIFIED: written on Linux, never compiled. First real checks: CI job `ios-app`
-// (iOS build) and `metal-tests` (platform/macos/MetalRenderTests.mm runs the renderer on a real GPU, headless).
+// Metal backend of rhi::IRenderDevice: native Metal, no translation layer. The shaders are platform/ios/Shaders (tools/shaders/build_metal.py).
+// Draws into a CAMetalLayer (games, own thread), an MTKView (editor) or, headless, a texture that can be read back (tests).
 #import "MetalDevice.h"
 #include <TargetConditionals.h>
 #include <algorithm>
@@ -39,7 +39,7 @@ MTLCompareFunction toMTL(CompareFunction c){
 }
 MTLLoadAction toMTL(LoadAction l){ return l==LoadAction::Clear?MTLLoadActionClear:(l==LoadAction::Load?MTLLoadActionLoad:MTLLoadActionDontCare); }
 MTLStoreAction toMTL(StoreAction s){ return s==StoreAction::Store?MTLStoreActionStore:MTLStoreActionDontCare; }
-struct Pipe { id<MTLRenderPipelineState> state; id<MTLDepthStencilState> depth; MTLCullMode cull; id<MTLComputePipelineState> compute=nil; };   // compute pipelines (Stage 9.4) share the slot table: state == nil
+struct Pipe { id<MTLRenderPipelineState> state; id<MTLDepthStencilState> depth; MTLCullMode cull; id<MTLComputePipelineState> compute=nil; MTLRenderPipelineDescriptor* desc=nil; id<MTLRenderPipelineState> many[2]={nil,nil}; bool coverage=false; };   // compute pipelines (Stage 9.4) share the slot table: state == nil
 template<class T> struct Slots {
   std::vector<T> items; std::vector<uint32_t> freeList;
   uint32_t add(T v){ if(!freeList.empty()){ uint32_t i=freeList.back(); freeList.pop_back(); items[i]=v; return i; } items.push_back(v); return (uint32_t)items.size()-1; }
@@ -47,25 +47,27 @@ template<class T> struct Slots {
 
 class MetalDevice final : public IRenderDevice {
 public:
-  MetalDevice(MTKView* view,id<MTLDevice> device,uint32_t w,uint32_t h,const std::string& libPath):view_(view){
+  MetalDevice(MTKView* view,id<MTLDevice> device,uint32_t w,uint32_t h,const std::string& libPath,CAMetalLayer* layer=nil):view_(view),layer_(layer){
     dev_=device?device:(view&&view.device?view.device:MTLCreateSystemDefaultDevice());
     if(view_){ view_.device=dev_; view_.colorPixelFormat=MTLPixelFormatBGRA8Unorm_sRGB;   // shaders output linear, hardware encodes
                view_.depthStencilPixelFormat=MTLPixelFormatInvalid;                    // scene depth lives in engine render targets
                view_.framebufferOnly=YES; drawableFormat_=view_.colorPixelFormat; }
     else { drawableFormat_=MTLPixelFormatBGRA8Unorm_sRGB; width_=w; height_=h; }
+    if(layer_){ layer_.device=dev_; layer_.pixelFormat=drawableFormat_; layer_.framebufferOnly=YES; layer_.maximumDrawableCount=3; layer_.drawableSize=CGSizeMake(w,h); }
     queue_=[dev_ newCommandQueue];
     if(!libPath.empty()){ NSError* e=nil; lib_=[dev_ newLibraryWithURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:libPath.c_str()]] error:&e];
       if(!lib_) note([NSString stringWithFormat:@"cannot load %s: %@",libPath.c_str(),e]); }
     else lib_=[dev_ newDefaultLibrary];
     sem_=dispatch_semaphore_create(kFramesInFlight);
-    if(!view_) ensureOffscreen();
+    if(!view_&&!layer_) ensureOffscreen();
   }
   ~MetalDevice() override{ for(uint32_t i=0;i<kFramesInFlight;i++) dispatch_semaphore_wait(sem_,DISPATCH_TIME_FOREVER); }   // drain in-flight frames
   bool ok()const{ return dev_&&queue_&&lib_; }
   const char* backendName()const override{ return "Metal"; }
+  std::string name()const{ return dev_.name.UTF8String?dev_.name.UTF8String:"Metal"; }
   DeviceCaps caps()const override{
     DeviceCaps c; c.maxAnisotropy=4;   /* 4x is plenty on a phone screen and 16x costs bandwidth */ c.framesInFlight=kFramesInFlight; c.sRGBTextures=true; c.maxColorAttachments=4; c.baseInstance=true;
-    c.maxTextureSize=[dev_ supportsFamily:MTLGPUFamilyApple3]?16384:8192; c.compute=[dev_ supportsFamily:MTLGPUFamilyApple4]; c.etc2=c.astc=[dev_ supportsFamily:MTLGPUFamilyApple2];   // dispatchThreads (non-uniform groups) needs A11+
+    c.maxTextureSize=[dev_ supportsFamily:MTLGPUFamilyApple3]?16384:8192; c.maxSamples=[dev_ supportsTextureSampleCount:4]?4:1; c.compute=[dev_ supportsFamily:MTLGPUFamilyApple4]; c.etc2=c.astc=[dev_ supportsFamily:MTLGPUFamilyApple2];   // dispatchThreads (non-uniform groups) needs A11+
     return c;
   }
   size_t allocatedBytes()const override{ return (size_t)dev_.currentAllocatedSize; }
@@ -159,7 +161,8 @@ public:
     MTLDepthStencilDescriptor* dd=[MTLDepthStencilDescriptor new];
     bool hasDepth=d.depthFormat!=PixelFormat::Invalid;
     dd.depthCompareFunction=(hasDepth&&d.depthTest)?toMTL(d.depthCompare):MTLCompareFunctionAlways; dd.depthWriteEnabled=hasDepth&&d.depthWrite;
-    h.id=(pipes_.add({st,[dev_ newDepthStencilStateWithDescriptor:dd],d.cullBack?MTLCullModeBack:MTLCullModeNone})+1)|kPipeTag; return h;
+    Pipe p; p.state=st; p.depth=[dev_ newDepthStencilStateWithDescriptor:dd]; p.cull=d.cullBack?MTLCullModeBack:MTLCullModeNone; p.desc=pd; p.coverage=d.alphaToCoverage;
+    h.id=(pipes_.add(p)+1)|kPipeTag; return h;
   }
   void destroy(nx::rhi::Handle h) override{
     if(!h.valid()) return; uint32_t tag=h.id&kTagMask, i=(h.id&~kTagMask)-1;
@@ -186,7 +189,7 @@ public:
   void updateBuffer(BufferHandle h,size_t off,const void* data,size_t size) override{
     id<MTLBuffer> b=buf(h); if(b&&off+size<=b.length) std::memcpy((char*)b.contents+off,data,size);
   }
-  void resize(uint32_t w,uint32_t h) override{ width_=w; height_=h; if(!view_) ensureOffscreen(); }
+  void resize(uint32_t w,uint32_t h) override{ width_=w; height_=h; if(layer_) layer_.drawableSize=CGSizeMake(w,h); else if(!view_) ensureOffscreen(); }
 
   void beginFrame() override{
     dispatch_semaphore_wait(sem_,DISPATCH_TIME_FOREVER);      // CPU/GPU sync: at most kFramesInFlight frames queued
@@ -199,10 +202,10 @@ public:
     drawable_=nil;
   }
   void beginRenderPass(const RenderPassDesc& rp) override{
-    enc_=nil; MTLRenderPassDescriptor* rpd=nil;
+    enc_=nil; samples_=1; MTLRenderPassDescriptor* rpd=nil;
     if(rp.toDrawable){
       id<MTLTexture> target=nil;
-      if(view_){ if(!drawable_) drawable_=view_.currentDrawable; target=drawable_.texture; }
+      if(view_||layer_){ take(); target=drawable_.texture; }
       else target=offscreen_;
       if(!target) return;                                      // no drawable this frame: skip the pass
       rpd=[MTLRenderPassDescriptor renderPassDescriptor];
@@ -215,7 +218,11 @@ public:
       for(uint32_t i=0;i<rp.colorCount&&i<kMaxColorAttachments;i++){ const AttachmentDesc& a=rp.color[i];
         MTLRenderPassColorAttachmentDescriptor* ca=rpd.colorAttachments[i]; ca.texture=tex(a.texture); ca.level=a.level; ca.slice=a.slice;
         ca.loadAction=toMTL(a.load); ca.storeAction=toMTL(a.store); ca.clearColor=MTLClearColorMake(a.clearColor[0],a.clearColor[1],a.clearColor[2],a.clearColor[3]); }
-      if(rp.depth.texture.valid()){ MTLRenderPassDepthAttachmentDescriptor* da=rpd.depthAttachment; da.texture=tex(rp.depth.texture);
+      const uint32_t n=rp.samples>=4&&[dev_ supportsTextureSampleCount:4]?4:rp.samples>=2&&[dev_ supportsTextureSampleCount:2]?2:1; id<MTLTexture> flat=rp.colorCount==1?tex(rp.color[0].texture):nil, deep=rp.depth.texture.valid()?tex(rp.depth.texture):nil;
+      if(n>1&&flat&&deep&&rp.color[0].load!=LoadAction::Load&&rp.depth.load!=LoadAction::Load&&rp.depth.store==StoreAction::DontCare){   // several samples a pixel: they live in tile memory and are resolved at the end of the pass
+        samples_=n; MTLRenderPassColorAttachmentDescriptor* ca=rpd.colorAttachments[0]; ca.texture=many(0,flat,n); ca.level=0; ca.slice=0; ca.resolveTexture=flat; ca.resolveLevel=rp.color[0].level; ca.resolveSlice=rp.color[0].slice; ca.storeAction=MTLStoreActionMultisampleResolve;
+        MTLRenderPassDepthAttachmentDescriptor* da=rpd.depthAttachment; da.texture=many(1,deep,n); da.loadAction=MTLLoadActionClear; da.storeAction=MTLStoreActionDontCare; da.clearDepth=rp.depth.clearDepth; }
+      else if(rp.depth.texture.valid()){ MTLRenderPassDepthAttachmentDescriptor* da=rpd.depthAttachment; da.texture=tex(rp.depth.texture);
         da.level=rp.depth.level; da.slice=rp.depth.slice; da.loadAction=toMTL(rp.depth.load); da.storeAction=toMTL(rp.depth.store); da.clearDepth=rp.depth.clearDepth; }
     }
     enc_=[cmd_ renderCommandEncoderWithDescriptor:rpd];
@@ -223,7 +230,9 @@ public:
     [enc_ setFrontFacingWinding:rp.frontFaceClockwise?MTLWindingClockwise:MTLWindingCounterClockwise];
   }
   void setPipeline(PipelineHandle h) override{ if(!enc_) return; Pipe* p=pipe(h); if(!p||!p->state) return;
-    [enc_ setRenderPipelineState:p->state]; [enc_ setDepthStencilState:p->depth]; [enc_ setCullMode:p->cull]; }
+    id<MTLRenderPipelineState> st=p->state; if(samples_>1){ id<MTLRenderPipelineState> __strong& m=p->many[samples_>2?1:0];
+      if(!m){ MTLRenderPipelineDescriptor* q=[p->desc copy]; q.rasterSampleCount=samples_; q.alphaToCoverageEnabled=p->coverage; NSError* e=nil; m=[dev_ newRenderPipelineStateWithDescriptor:q error:&e]; if(!m){ diag_.pipelineFailures++; note([NSString stringWithFormat:@"pipeline %@ with %u samples: %@",q.label,samples_,e]); return; } } st=m; }
+    [enc_ setRenderPipelineState:st]; [enc_ setDepthStencilState:p->depth]; [enc_ setCullMode:p->cull]; }
   void setViewport(const Viewport& v) override{ if(enc_) [enc_ setViewport:(MTLViewport){v.x,v.y,v.width,v.height,0.0,1.0}]; }
   void setDepthBias(float c,float s,float cl) override{ if(enc_) [enc_ setDepthBias:c slopeScale:s clamp:cl]; }
   void setVertexBuffer(BufferHandle h,uint32_t slot) override{ id<MTLBuffer> b=buf(h); if(enc_&&b) [enc_ setVertexBuffer:b offset:0 atIndex:slot]; }
@@ -244,13 +253,13 @@ public:
   void generateMipmaps(TextureHandle h) override{ id<MTLTexture> t=tex(h); if(!t||!cmd_||t.mipmapLevelCount<2) return;
     id<MTLBlitCommandEncoder> bl=[cmd_ blitCommandEncoder]; [bl generateMipmapsForTexture:t]; [bl endEncoding]; }
   void endFrame() override{
-    if(view_){ if(!drawable_) drawable_=view_.currentDrawable; if(drawable_) [cmd_ presentDrawable:drawable_]; }
+    if(view_||layer_){ take(); if(drawable_) [cmd_ presentDrawable:drawable_]; }
     lastCmd_=cmd_; [cmd_ commit]; cmd_=nil; drawable_=nil;
   }
   // ---- test / diagnostics helpers ----
   MetalDiagnostics diagnostics(){ std::lock_guard<std::mutex> l(diagMu_); return diag_; }
   bool readback(std::vector<uint8_t>& out,uint32_t& w,uint32_t& h){
-    if(view_||!offscreen_) return false;
+    if(view_||layer_||!offscreen_) return false;
     if(lastCmd_) [lastCmd_ waitUntilCompleted];
     w=(uint32_t)offscreen_.width; h=(uint32_t)offscreen_.height; size_t row=(size_t)w*4;
     id<MTLBuffer> b=[dev_ newBufferWithLength:row*h options:MTLResourceStorageModeShared];
@@ -269,6 +278,13 @@ private:
   id<MTLSamplerState> smp(SamplerHandle h)const{ uint32_t i=idx(h,kSamplerTag); return i<samplers_.items.size()?samplers_.items[i]:nil; }
   Pipe* pipe(PipelineHandle h){ uint32_t i=idx(h,kPipeTag); return i<pipes_.items.size()?&pipes_.items[i]:nullptr; }
   void note(NSString* m){ NSLog(@"NEXUS Metal: %@",m); std::lock_guard<std::mutex> l(diagMu_); diag_.messages.push_back(m.UTF8String); }
+  void take(){ if(!drawable_) drawable_=view_?view_.currentDrawable:[layer_ nextDrawable]; }
+  id<MTLTexture> many(int k,id<MTLTexture> like,uint32_t n){ id<MTLTexture> __strong& m=many_[k]; if(m&&m.width==like.width&&m.height==like.height&&m.pixelFormat==like.pixelFormat&&m.sampleCount==n) return m;
+    MTLTextureDescriptor* td=[MTLTextureDescriptor new]; td.textureType=MTLTextureType2DMultisample; td.pixelFormat=like.pixelFormat; td.width=like.width; td.height=like.height; td.sampleCount=n; td.usage=MTLTextureUsageRenderTarget; td.storageMode=MTLStorageModePrivate;
+#if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
+    td.storageMode=MTLStorageModeMemoryless;
+#endif
+    m=[dev_ newTextureWithDescriptor:td]; return m; }
   void ensureOffscreen(){
     if(!width_||!height_||(offscreen_&&offscreen_.width==width_&&offscreen_.height==height_)) return;
     MTLTextureDescriptor* td=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:drawableFormat_ width:width_ height:height_ mipmapped:NO];
@@ -279,14 +295,14 @@ private:
     if(depth_&&depth_.width==w&&depth_.height==h) return depth_;
     MTLTextureDescriptor* td=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float width:w height:h mipmapped:NO];
     td.usage=MTLTextureUsageRenderTarget;
-#if TARGET_OS_IPHONE
+#if TARGET_OS_IPHONE && !TARGET_OS_SIMULATOR
     td.storageMode=MTLStorageModeMemoryless;                   // tile memory only: no RAM, no bandwidth
 #else
     td.storageMode=MTLStorageModePrivate;
 #endif
     depth_=[dev_ newTextureWithDescriptor:td]; return depth_;
   }
-  MTKView* view_=nil; id<MTLDevice> dev_; id<MTLCommandQueue> queue_; id<MTLLibrary> lib_; MTLPixelFormat drawableFormat_=MTLPixelFormatBGRA8Unorm_sRGB;
+  MTKView* view_=nil; CAMetalLayer* layer_=nil; uint32_t samples_=1; id<MTLTexture> many_[2]={nil,nil}; id<MTLDevice> dev_; id<MTLCommandQueue> queue_; id<MTLLibrary> lib_; MTLPixelFormat drawableFormat_=MTLPixelFormatBGRA8Unorm_sRGB;
   dispatch_semaphore_t sem_; id<MTLCommandBuffer> cmd_=nil, lastCmd_=nil; id<MTLRenderCommandEncoder> enc_=nil; id<MTLComputeCommandEncoder> cenc_=nil; id<MTLComputePipelineState> curCompute_=nil; id<CAMetalDrawable> drawable_=nil;
   id<MTLTexture> offscreen_=nil, depth_=nil;
   Slots<id<MTLBuffer>> buffers_; Slots<id<MTLTexture>> textures_; Slots<id<MTLSamplerState>> samplers_; Slots<Pipe> pipes_;
@@ -300,6 +316,10 @@ std::unique_ptr<IRenderDevice> createMetalDevice(MTKView* view){
 std::unique_ptr<IRenderDevice> createMetalDeviceHeadless(id<MTLDevice> device,uint32_t w,uint32_t h,const std::string& lib){
   auto d=std::make_unique<MetalDevice>(nil,device,w,h,lib); return d->ok()?std::move(d):nullptr;
 }
+std::unique_ptr<IRenderDevice> createMetalDeviceForLayer(CAMetalLayer* layer,uint32_t w,uint32_t h){
+  auto d=std::make_unique<MetalDevice>(nil,nil,w,h,std::string(),layer); return d->ok()?std::move(d):nullptr;
+}
+std::string metalDeviceName(IRenderDevice& dev){ return static_cast<MetalDevice&>(dev).name(); }
 MetalDiagnostics metalDiagnostics(IRenderDevice& dev){ return static_cast<MetalDevice&>(dev).diagnostics(); }
 bool metalReadback(IRenderDevice& dev,std::vector<uint8_t>& bgra,uint32_t& w,uint32_t& h){ return static_cast<MetalDevice&>(dev).readback(bgra,w,h); }
 }

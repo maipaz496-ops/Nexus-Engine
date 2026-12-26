@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 namespace nx::rhi {
+std::unique_ptr<IRenderDevice> createMetalDeviceForLayer(CAMetalLayer* layer,uint32_t width,uint32_t height);   // a full screen game: any thread, one at a time
+std::string metalDeviceName(IRenderDevice& dev);
 std::unique_ptr<IRenderDevice> createMetalDevice(MTKView* view);   // nullptr if Metal is unavailable
 // Offscreen device (no window): the "drawable" is an internal BGRA8 sRGB texture of the given size.
 // libraryPath: compiled .metallib (empty = default library of the main bundle).

@@ -2,7 +2,11 @@
 // usage: play_preview <spv manifest> <assets dir> <work dir> <out prefix> [WxH] [low|medium]
 // Script on stdin, one command per line:  run <frames> | move x y | look dx dy | jump | camera | zoom f | hour h | tp x y z | drive steer gas brake hand | action (car in/out) | lights | car x z yaw | carinfo | shot name | rec name shots every (a sequence: name_00.ppm, one picture each `every` frames) | wav name (raw 48 kHz stereo floats since the last one)
 #include "platform/play/PlayHost.h"
+#ifdef NX_METAL
+#include "platform/macos/MetalPreview.h"
+#else
 #include "rhi/vulkan/VulkanDevice.h"
+#endif
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -16,8 +20,12 @@ int main(int argc,char** argv){
   if(argc<5){ std::printf("usage: play_preview manifest assets workdir outprefix [WxH] [low|medium]\n"); return 2; }
   nx::play::HostDesc d; d.width=360; d.height=800; if(argc>5) std::sscanf(argv[5],"%ux%u",&d.width,&d.height); if(argc>6&&std::string(argv[6])=="medium") d.quality=nx::play::Quality::Medium;
   d.fixedResolution=!std::getenv("NX_DYNRES");                       // the software device is slow: show what a real GPU would
+#ifdef NX_METAL
+  const bool window=false; std::string e; auto dev=MetalPreview::create(d.width,d.height,argv[1],&e);      // the first argument is the .metallib
+#else
   nx::rhi::VulkanDeviceDesc vd; const bool window=std::getenv("NX_WINDOW")!=nullptr;   // NX_WINDOW=1: real swapchain on VK_EXT_headless_surface (no screenshots), to exercise presentation
   if(window){ vd.instanceExtensions={"VK_KHR_surface","VK_EXT_headless_surface"}; vd.surface=[](VkInstance i)->VkSurfaceKHR{ auto fn=(PFN_vkCreateHeadlessSurfaceEXT)vkGetInstanceProcAddr(i,"vkCreateHeadlessSurfaceEXT"); VkHeadlessSurfaceCreateInfoEXT ci{VK_STRUCTURE_TYPE_HEADLESS_SURFACE_CREATE_INFO_EXT}; VkSurfaceKHR s=VK_NULL_HANDLE; return fn&&fn(i,&ci,nullptr,&s)==VK_SUCCESS?s:VK_NULL_HANDLE; }; } vd.width=d.width; vd.height=d.height; vd.shaderManifest=argv[1]; vd.enableValidation=!std::getenv("NX_NOVALID"); std::string e; auto dev=nx::rhi::createVulkanDevice(vd,&e);
+#endif
   if(!dev){ std::printf("device: %s\n",e.c_str()); return 1; } d.assetsRoot=argv[2]; d.projectDir=argv[3];
   int rc=0; { nx::play::PlayHost host; if(!host.start(*dev,d,&e)){ std::printf("start: %s\n",e.c_str()); return 1; }
     std::vector<float> pcm; std::string line, worstAt; double worst=0; int slow=0; while(std::getline(std::cin,line)){ std::istringstream in(line); std::string c; in>>c; float x=0,y=0,z=0; int n=0;
