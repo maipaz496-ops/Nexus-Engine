@@ -1,3 +1,4 @@
+#include "render/MaterialKinds.h"
 #include <chrono>
 // Stage 5 tests, editor core: object commands + undo/redo, selection, hierarchy, transforms (local/global), gizmo drags simulated through
 // real screen coordinates, picking, viewport camera, overlay + overlay render pass, scene IO, model import, materials, panels / actions.
@@ -311,10 +312,34 @@ static void testPanelsAndActions(){
   // every registered built-in action id is reachable from the registry and has a label or is a parametrised UI action
   for(auto& kv:ed.actions()) CHECK(kv.second.run&&!kv.second.id.empty());
 }
+static void testMaterialPanel(){      // the phone panel: presets, live sliders, before / after
+  std::printf("editor: material kinds, presets, previews, before and after\n");
+  Env E("ed_kinds"); Editor& ed=E.ed; World& w=E.world; MaterialLibrary& L=E.renderer.materials(); std::string root=ed.project().root(), err; auto act=[&](const char* a,const std::string& j){ return ed.perform(a,J(j.c_str())); };
+  ObjectId o=ed.createPrimitive(PrimitiveKind::Sphere); Json r=act("material.edit","{\"id\":"+std::to_string(o)+"}"); const std::string p=r["path"].asString(); CHECK(r["ok"].asBool()&&!p.empty()&&w.find(o)->mesh->material==p); MaterialHandle h=w.materialHandle(p); const std::string q="{\"path\":\""+p+"\",";
+  CHECK(act("material.edit","{\"id\":"+std::to_string(o)+"}")["path"].asString()==p);      // again: the same one
+  CHECK(act("material.preset",q+"\"preset\":\"seda\"}")["ok"].asBool()&&w.materialAsset(p)->kind=="silk"&&(L.switches(h)&kSwitchCloth)&&!act("material.preset",q+"\"preset\":\"nada\"}")["ok"].asBool());
+  Json m; ed.select(o); { Json pj=ed.panel("materials"); CHECK(pj["kinds"].size()==materialKinds().size()&&pj["materials"].size()==1); m=pj["materials"].at(0); CHECK(m["kind"].asString()=="silk"&&m["preset"].asString()=="seda"&&m["knobs"].size()==6&&m["knobs"].at(0)["label"].asString()=="Color"); for(size_t i=0;i<m["knobs"].size();i++) CHECK(m["knobs"].at(i)["max"].asFloat()>0&&(m["knobs"].at(i)["type"].asString()=="float"||m["knobs"].at(i)["type"].asString()=="color3")); }
+  const size_t depth=ed.undoDepth(); float v=0, was=w.materialAsset(p)->roughness;
+  for(int i=0;i<30;i++) CHECK(act("material.preview",q+"\"key\":\"roughness\",\"value\":"+std::to_string(i/30.f)+"}")["ok"].asBool()); CHECK(ed.undoDepth()==depth&&L.getScalar(h,"Roughness",v)&&near(v,29/30.f));      // live, nothing to undo yet
+  CHECK(act("material.setParam",q+"\"key\":\"roughness\",\"value\":0.25}")["ok"].asBool()&&ed.undoDepth()==depth+1&&ed.undo()&&near(w.materialAsset(p)->roughness,was)&&ed.redo()&&near(w.materialAsset(p)->roughness,.25f));      // one step, back to where the finger started
+  CHECK(act("material.preview",q+"\"key\":\"sheen\",\"value\":1}")["ok"].asBool()&&ed.undo()&&near(w.materialAsset(p)->sheen,findMaterialPreset("seda")->sheen)&&near(w.materialAsset(p)->roughness,was)&&ed.redo());      // undo in the middle of a drag drops the drag first
+  CHECK(act("material.compare",q+"\"before\":true}")["ok"].asBool()&&w.materialAsset(p)->kind.empty()&&!(L.switches(h)&kSwitchCloth)&&act("material.compare",q+"\"before\":true}")["ok"].asBool()&&act("material.compare",q+"\"before\":false}")["ok"].asBool()&&w.materialAsset(p)->kind=="silk"&&near(w.materialAsset(p)->roughness,.25f));
+  act("material.compare",q+"\"before\":true}"); CHECK(ed.saveMaterial(p,&err)); { MaterialAsset d; CHECK(loadMaterialAsset(root+"/"+p,d)&&d.kind=="silk"&&d.preset=="seda"&&near(d.roughness,.25f)&&d==*w.materialAsset(p)); }      // saving while the old one is shown saves the new one
+  CHECK(!act("material.preview",q+"\"key\":\"nope\",\"value\":1}")["ok"].asBool()&&!act("material.setParam",q+"\"key\":\"kind\",\"value\":\"cartoon\"}")["ok"].asBool()&&act("material.setParam",q+"\"key\":\"kind\",\"value\":\"\"}")["ok"].asBool()&&(L.switches(h)&kPersonSwitches)==0&&L.texture(h,TextureSlot::Emissive)==E.renderer.textures().defaultTexture(TextureUsage::Emissive));
+  r=act("material.chip","{\"preset\":\"oro\",\"size\":32}"); CHECK(r["ok"].asBool()&&r["rgba"].asString().size()==(32u*32*4+2)/3*4&&!act("material.chip","{\"preset\":\"x\"}")["ok"].asBool()&&!act("material.edit","{\"id\":987654}")["ok"].asBool());
+  // the character: its pictures live inside the model file and must show through
+  ObjectId c=ed.importModel(NX_SOURCE_DIR "/assets/models/callejera.glb",&err); CHECK(c!=0); E.settle(); const ModelAsset* ma=E.am.get(E.am.find(AssetManager::canonicalPath(w.resolve(w.find(c)->model->path)))); CHECK(ma!=nullptr); if(!ma) return;
+  int eyes=-1, hair=-1; for(size_t i=0;i<ma->data.materials.size();i++){ if(ma->data.materials[i].name=="calle_ojos") eyes=(int)i; if(ma->data.materials[i].name=="pelo_alfa") hair=(int)i; } CHECK(eyes>=0&&hair>=0);
+  for(int i:{eyes,hair}){ const std::string e=ed.editMaterialOf(c,i,&err); CHECK(!e.empty()&&!w.materialAsset(e)->inherit.empty()); MaterialHandle mh=w.materialHandle(e); CHECK(L.texture(mh,TextureSlot::BaseColor)==L.texture(ma->materials[(size_t)i],TextureSlot::BaseColor)&&L.texture(mh,TextureSlot::BaseColor)!=E.renderer.textures().defaultTexture(TextureUsage::BaseColor)&&(L.switches(mh)&(i==eyes?kSwitchEye:kSwitchHair)));
+    if(i==hair) CHECK((L.switches(mh)&kSwitchMetalRoughGB)&&L.blendMode(mh)==BlendMode::Masked); MaterialAsset d; CHECK(loadMaterialAsset(root+"/"+e,d)&&d==*w.materialAsset(e)); }
+  { const std::string e=w.find(c)->model->materialOverrides[hair]; int locks=0; const size_t d0=ed.undoDepth(); CHECK(ed.previewMaterialParam(e,"sheen",Json(.9f),&err)&&ed.setMaterialParam(e,"sheen",Json(.77f),&err)&&ed.undoDepth()==d0+1); for(auto& kv:w.find(c)->model->materialOverrides) if(ma->data.materials[(size_t)kv.first].name.rfind("pelo",0)==0){ locks++; CHECK(near(w.materialAsset(kv.second)->sheen,.77f)); } CHECK(locks>=3&&ed.undo()&&near(w.materialAsset(e)->sheen,findMaterialPreset("pelo_natural")->sheen)&&ed.applyMaterialPreset(e,"pelo_mojado",&err)&&ed.compareMaterial(e,true)&&w.materialAsset(e)->preset=="pelo_natural"&&ed.compareMaterial(e,false)&&w.materialAsset(e)->preset=="pelo_mojado"&&ed.saveMaterial(e,&err)&&!w.materialDirty(e)); }      // all the hair of the head changes together
+  E.settle(); int parts=0; E.renderer.forEachDrawable([&](const Drawable& d){ if(d.from>0||d.upTo>0) parts++; }); CHECK(parts==2);
+  ed.phoneLook=true; ed.update(); CHECK(E.renderer.settings.lite); ObjectId t=ed.createEmpty("Land"); CHECK(w.addComponent(t,"Water",&err)); ed.update(); CHECK(!E.renderer.settings.lite);
+}
 static void testRobustness(){
   std::printf("editor: robustness (garbage input, stale ids, destruction order)\n");
   Env E("ed_robust"); Editor& ed=E.ed; World& w=E.world;
-  const char* acts[]={"select","object.rename","object.setVisible","object.setLocked","object.reparent","object.delete","object.setTransform","component.add","component.remove","component.setProperty","camera.setActive","model.add","material.assign","material.setParam","material.save","material.fromImported","scene.setSetting","hierarchy.toggle","tool.set","space.set","snap.set","edit.focus","scene.load","scene.save","model.import","assets.filter","create.cube"};
+  const char* acts[]={"select","object.rename","object.setVisible","object.setLocked","object.reparent","object.delete","object.setTransform","component.add","component.remove","component.setProperty","camera.setActive","model.add","material.assign","material.setParam","material.save","material.fromImported","material.preset","material.preview","material.compare","material.edit","material.chip","scene.setSetting","hierarchy.toggle","tool.set","space.set","snap.set","edit.focus","scene.load","scene.save","model.import","assets.filter","create.cube"};
   const char* args[]={"{}","{\"id\":-1}","{\"id\":1e30,\"value\":null}","{\"id\":3,\"parent\":3,\"index\":-5}","{\"id\":\"x\",\"component\":5,\"key\":[],\"value\":{}}","{\"path\":\"../../etc/passwd\"}","{\"id\":1,\"index\":99999,\"value\":[1,2,3,4]}","[]","null"};
   ObjectId c=ed.createPrimitive(PrimitiveKind::Cube); (void)c;
   for(const char* a:acts) for(const char* g:args){ Json j; Json::parse(g,j); Json r=ed.perform(a,j); CHECK(r.isObject()&&r.has("ok")); ed.update(); }
@@ -1061,7 +1086,7 @@ int main(){
   if(std::getenv("NX_COST")){ testFrameCost(); return 0; }
   if(std::getenv("NX_WDUMP")){ testWeaponDump(); return 0; }
   if(std::getenv("NX_ONLY_STAIRS")){ testAnteikuStairs(); testMapFixes(); testSceneAudit(); testWeaponDump(); testSurvivalRules(); if(std::getenv("NX_FUZZ")) testFuzz(); return 0; }
-  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler(); testWindSway(); testAnteikuStairs(); testMapFixes();
+  testObjects(); testTransforms(); testGizmos(); testPicking(); testSceneAndImport(); testMaterials(); testMaterialPanel(); testPanelsAndActions(); testRobustness(); testPhysics(); testAnimation(); testImportCharacters(); testNavAndAudio(); testParticlesEditor(); testTerrainEditor(); testNatureEditor(); testRiverAndBasinTools(); testLandscapePresets(); testTerrainZones(); testAutoBuild(); testCityBlocks(); testGlassMaterial(); testTextureLimit(); testEnvironmentEditor(); testPerformanceEditor(); testOptimizationEditor(); testBuoyancyEditor(); testModeler(); testWindSway(); testAnteikuStairs(); testMapFixes();
   testSceneAudit(); testWeaponDump(); testSurvivalRules(); testFuzz();
   std::printf(fails?"%d FAILED\n":"EDITOR TESTS PASSED\n",fails); return fails?1:0;
 }

@@ -292,6 +292,7 @@ fragment fs_lite_char_out fs_lite_char(fs_lite_char_in in [[stage_in]], constant
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
+    float alpha = 1.0;
     rough = fast::clamp(rough, 0.07999999821186065673828125, 1.0);
     float param = metallic;
     metallic = saturate0(param);
@@ -332,6 +333,7 @@ fragment fs_lite_char_out fs_lite_char(fs_lite_char_in in [[stage_in]], constant
         }
     }
     uint n = ((device uint*)&_501.inst[in.vInstance].meta)[2u] & 255u;
+    float3 before = lit;
     for (uint k = 0u; k < n; k++)
     {
         uint li = (((device uint*)&_501.inst[in.vInstance].lights)[k >> uint(2)] >> ((k & 3u) * 8u)) & 255u;
@@ -355,12 +357,13 @@ fragment fs_lite_char_out fs_lite_char(fs_lite_char_in in [[stage_in]], constant
         }
         lit += (v_78.lights[li].color.xyz * (att * 0.3183098733425140380859375));
     }
+    float3 q = lit - before;
+    lit = before + (q / float3(1.0 + (0.89999997615814208984375 * fast::max(q.x, fast::max(q.y, q.z)))));
     float3 amb = mix(v_111.f.groundColor.xyz, v_111.f.skyHorizon.xyz, float3(0.5 + (0.5 * N.y))) * v_111.f.skyZenith.w;
     float3 rim = ((amb * 0.3499999940395355224609375) + float3(v_111.f.aoParams.w * 1.5)) * (fr * (0.60000002384185791015625 + (0.4000000059604644775390625 * N.y)));
     float param_11 = 1.0 - (2.0 * lit.y);
     amb += float3((v_111.f.aoParams.w * (0.3499999940395355224609375 + (0.64999997615814208984375 * NoV))) * saturate0(param_11));
     float3 col = ((diffuse * (lit + amb)) + spec) + emissive;
-    float alpha = 1.0;
     col += (rim * (float3(0.3499999940395355224609375) + (base.xyz * 0.64999997615814208984375)));
     if (rough >= 0.60000002384185791015625)
     {
@@ -369,18 +372,18 @@ fragment fs_lite_char_out fs_lite_char(fs_lite_char_in in [[stage_in]], constant
     else
     {
         float3 R = reflect(-V, N);
-        float3 _1139;
+        float3 _1161;
         if (false)
         {
             float3 param_12 = R;
-            _1139 = glassSky(param_12, v_111);
+            _1161 = glassSky(param_12, v_111);
         }
         else
         {
             float3 param_13 = R;
-            _1139 = skyAt(param_13, v_111);
+            _1161 = skyAt(param_13, v_111);
         }
-        col += (_1139 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
+        col += (_1161 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
     }
     float dens = v_111.f.fogColor.w;
     float fd = dist - v_111.f.fogParams.z;
@@ -390,16 +393,16 @@ fragment fs_lite_char_out fs_lite_char(fs_lite_char_in in [[stage_in]], constant
         float h0 = v_111.f.cameraPos.y - v_111.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_111.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1210;
+        float _1232;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1210 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1232 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1210 = e0;
+            _1232 = e0;
         }
-        float fh = _1210;
+        float fh = _1232;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_111.f.fogParams.w);
         float param_14 = -dot(V, v_111.f.sunDir.xyz);
         float s = saturate0(param_14);

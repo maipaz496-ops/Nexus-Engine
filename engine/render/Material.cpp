@@ -18,6 +18,10 @@ const std::vector<MaterialParameterInfo> kParams={
   {"OpacityMaskClip",  ParamType::Scalar,13,1, 0.f,1.f,   {0.3333f}},
   {"UVTiling",         ParamType::Vector,16,2,-kInf,kInf, {1.f,1.f}},
   {"UVOffset",         ParamType::Vector,18,2,-kInf,kInf, {0.f,0.f}},
+  {"Detail",           ParamType::Scalar,14,1, 0.f,1.f,   {0.f}},
+  {"Sheen",            ParamType::Scalar,15,1, 0.f,1.f,   {0.f}},
+  {"Aniso",            ParamType::Scalar,22,1, 0.f,1.f,   {0.f}},
+  {"Soft",             ParamType::Scalar,23,1, 0.f,1.f,   {0.f}},
 };
 int paramIndex(std::string_view n){ for(size_t i=0;i<kParams.size();i++) if(n==kParams[i].name) return (int)i; return -1; }
 const uint32_t kAllParams=(1u<<kParams.size())-1;

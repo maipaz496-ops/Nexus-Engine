@@ -19,6 +19,7 @@
 int main(int argc,char** argv){
   if(argc<5){ std::printf("usage: play_preview manifest assets workdir outprefix [WxH] [low|medium]\n"); return 2; }
   nx::play::HostDesc d; d.width=360; d.height=800; if(argc>5) std::sscanf(argv[5],"%ux%u",&d.width,&d.height); if(argc>6&&std::string(argv[6])=="medium") d.quality=nx::play::Quality::Medium;
+  if(const char* s=std::getenv("NX_SAMPLES")) d.samples=(uint32_t)std::atoi(s);
   d.fixedResolution=!std::getenv("NX_DYNRES");                       // the software device is slow: show what a real GPU would
 #ifdef NX_METAL
   const bool window=false; std::string e; auto dev=MetalPreview::create(d.width,d.height,argv[1],&e);      // the first argument is the .metallib

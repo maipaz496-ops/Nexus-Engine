@@ -16,7 +16,7 @@ struct GraphicsOptions { Detail detail=Detail::Balanced; bool shadows=true; floa
 struct CarState { bool near=false, driving=false, lights=false, inside=false, braking=false; float kmh=0, height=0; char gear='P'; int number=1; bool manual=false; };   // number: 1..6 while gear is 'D'
 // The buildings. prompt: 0 nothing, 1 open the door, 2 close it, 3 call the lift, 4 it is coming, 5 buy at the counter, 6 talk to somebody; cabin: inside the lift, level 0..floors, floors+1 = roof terrace.
 struct PlaceState { int prompt=0, floors=0, level=0, target=0; bool cabin=false, moving=false; };
-struct HostDesc { std::string assetsRoot, projectDir; uint32_t width=720,height=1600; uint64_t deviceMemory=0; Quality quality=Quality::Low; bool backgroundLoading=true, fixedResolution=false; int economy=0; float frameMs=33.3f;   /* economy 0 (strong phones) .. 3: where the governor starts; frameMs: what it defends */ };
+struct HostDesc { std::string assetsRoot, projectDir; uint32_t width=720,height=1600; uint64_t deviceMemory=0; Quality quality=Quality::Low; bool backgroundLoading=true, fixedResolution=false; int economy=0; uint32_t samples=1 /* 4: smooth hair, leaves and edges where the GPU works in tiles (iPhone) */; float frameMs=33.3f;   /* economy 0 (strong phones) .. 3: where the governor starts; frameMs: what it defends */ };
 class PlayHost {
 public:
   PlayHost(); ~PlayHost();

@@ -1163,6 +1163,7 @@ fragment fs_lite_city_out fs_lite_city(fs_lite_city_in in [[stage_in]], constant
         float param_56 = ch1(param_55);
         bounce = cityNeon(param_56) * ((cnight * 0.20000000298023223876953125) * exp((-abs(in.vWorldPos.y - 5.0)) * 0.2199999988079071044921875));
     }
+    float alpha = 1.0;
     rough = fast::clamp(rough, 0.07999999821186065673828125, 1.0);
     float param_57 = metallic;
     metallic = saturate0(param_57);
@@ -1252,7 +1253,6 @@ fragment fs_lite_city_out fs_lite_city(fs_lite_city_in in [[stage_in]], constant
     float3 amb = mix(v_2206.f.groundColor.xyz, v_2206.f.skyHorizon.xyz, float3(0.5 + (0.5 * N.y))) * v_2206.f.skyZenith.w;
     lit += bounce;
     float3 col_2 = ((diffuse * (lit + amb)) + spec) + emissive;
-    float alpha = 1.0;
     bool ground = in.vNormal.y > 0.699999988079071044921875;
     bool _4314 = !ground;
     bool _4320;

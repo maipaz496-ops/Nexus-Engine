@@ -1,4 +1,5 @@
 #include "Editor.h"
+#include "render/MaterialKinds.h"
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -52,10 +53,12 @@ bool Editor::guardLocked(ObjectId id,const char* what){
   if(!isLocked(id)) return true;
   const Object* o=w_.find(id); logWarn("editor",std::string(what)+": '"+(o?o->name:"?")+"' is locked"); return false; }
 bool Editor::undo(){
+  endMaterialPreview();
   if(undo_.empty()) return false;
   Cmd c=std::move(undo_.back()); undo_.pop_back(); inUndo_=true; c.undo(); inUndo_=false;
   redo_.push_back(std::move(c)); sel_.erase(std::remove_if(sel_.begin(),sel_.end(),[&](ObjectId i){ return !w_.contains(i); }),sel_.end()); dirty_=true; w_.touch(); return true; }
 bool Editor::redo(){
+  endMaterialPreview();
   if(redo_.empty()) return false;
   Cmd c=std::move(redo_.back()); redo_.pop_back(); inUndo_=true; c.redo(); inUndo_=false;
   undo_.push_back(std::move(c)); sel_.erase(std::remove_if(sel_.begin(),sel_.end(),[&](ObjectId i){ return !w_.contains(i); }),sel_.end()); dirty_=true; w_.touch(); return true; }
@@ -184,16 +187,18 @@ bool Editor::assignMaterial(ObjectId id,const std::string& path,int idx){
   if(path.empty()) o.erase(std::to_string(idx)); else o.set(std::to_string(idx),path); return setProperty(id,"Model","materialOverrides",o); }
 bool Editor::setMaterialAsset(const std::string& path,const MaterialAsset& a){
   if(!w_.materialAsset(path)) return false;
+  if(auto p=matHeld_.find(path);p!=matHeld_.end()){ w_.setMaterialAsset(path,p->second); matHeld_.erase(p); } if(auto p=matPreview_.find(path);p!=matPreview_.end()){ w_.setMaterialAsset(path,p->second); matPreview_.erase(p); }
   beginGroup("Edit material"); touchMaterial(path); bool ok=w_.setMaterialAsset(path,a); endGroup(); if(ok) dirty_=true; return ok; }
 static bool numIn(const Json& v,float lo,float hi,float& out){ if(!v.isNumber()||!std::isfinite(v.asNumber())) return false; out=std::max(lo,std::min(hi,v.asFloat())); return true; }
 static bool vecIn(const Json& v,int n,float lo,float hi,float* out){ if(!v.isArray()||(int)v.size()!=n) return false; for(int i=0;i<n;i++){ if(!numIn(v.at(i),lo,hi,out[i])) return false; } return true; }
-bool Editor::setMaterialParam(const std::string& path,const std::string& key,const Json& v,std::string* err){
-  const MaterialAsset* cur=w_.materialAsset(path); if(!cur){ if(err)*err="material not found: "+path; return false; }
-  MaterialAsset a=*cur; bool ok=false;
+static bool changeParam(MaterialAsset& a,const std::string& key,const Json& v,std::string* err){
+  bool ok=false;
   if(key=="baseColor") ok=vecIn(v,3,0,1,a.baseColor); else if(key=="emissiveColor") ok=vecIn(v,3,0,1,a.emissive);
   else if(key=="opacity") ok=numIn(v,0,1,a.opacity); else if(key=="metallic") ok=numIn(v,0,1,a.metallic); else if(key=="roughness") ok=numIn(v,0,1,a.roughness);
   else if(key=="specular") ok=numIn(v,0,1,a.specular); else if(key=="emissiveIntensity") ok=numIn(v,0,1000,a.emissiveIntensity);
   else if(key=="normalStrength") ok=numIn(v,0,4,a.normalStrength); else if(key=="aoStrength") ok=numIn(v,0,1,a.aoStrength); else if(key=="alphaCutoff") ok=numIn(v,0,1,a.alphaCutoff);
+  else if(key=="detail") ok=numIn(v,0,1,a.detail); else if(key=="sheen") ok=numIn(v,0,1,a.sheen); else if(key=="aniso") ok=numIn(v,0,1,a.aniso); else if(key=="soft") ok=numIn(v,0,1,a.soft);
+  else if(key=="kind"){ ok=v.isString()&&(v.asString().empty()||findMaterialKind(v.asString())); if(ok&&a.kind!=v.asString()){ a.kind=v.asString(); a.preset.clear(); } }
   else if(key=="uvTiling") ok=vecIn(v,2,-1000,1000,a.uvTiling); else if(key=="uvOffset") ok=vecIn(v,2,-1000,1000,a.uvOffset);
   else if(key=="twoSided"){ ok=v.isBool(); if(ok) a.twoSided=v.asBool(); }
   else if(key=="blend"){ ok=v.isString()&&(v.asString()=="opaque"||v.asString()=="masked"||v.asString()=="translucent");
@@ -202,7 +207,43 @@ bool Editor::setMaterialParam(const std::string& path,const std::string& key,con
     if(ok){ bool found=false; for(uint32_t i=0;i<kTextureSlotCount;i++) if(slot==textureSlotKey((TextureSlot)i)){ a.textures[i]=v.asString(); std::replace(a.textures[i].begin(),a.textures[i].end(),'\\','/'); found=true; } ok=found; } }
   else { if(err)*err="unknown material parameter '"+key+"'"; return false; }
   if(!ok){ if(err)*err="invalid value for '"+key+"'"; return false; }
+  return true; }
+std::vector<std::string> Editor::together(const std::string& path)const{ std::vector<std::string> v{path}; auto it=matLinks_.find(path); if(it!=matLinks_.end()) for(const auto& p:it->second) if(p!=path) v.push_back(p); return v; }
+bool Editor::setMaterialParam(const std::string& path,const std::string& key,const Json& v,std::string* err){
+  if(key.rfind("texture.",0)==0||!matLinks_.count(path)) return setOneMaterialParam(path,key,v,err);
+  bool good=true; beginGroup("Edit material"); for(const auto& p:together(path)) good=setOneMaterialParam(p,key,v,err)&&good; endGroup(); return good; }
+bool Editor::setOneMaterialParam(const std::string& path,const std::string& key,const Json& v,std::string* err){
+  if(auto p=matHeld_.find(path);p!=matHeld_.end()){ w_.setMaterialAsset(path,p->second); matHeld_.erase(p); }
+  const MaterialAsset* cur=w_.materialAsset(path); if(!cur){ if(err)*err="material not found: "+path; return false; }
+  MaterialAsset a=matPreview_.count(path)?matPreview_[path]:*cur; return changeParam(a,key,v,err)&&setMaterialAsset(path,a); }
+bool Editor::previewMaterialParam(const std::string& first,const std::string& key,const Json& v,std::string* err){ for(const auto& path:together(first)){
+  if(auto p=matHeld_.find(path);p!=matHeld_.end()){ w_.setMaterialAsset(path,p->second); matHeld_.erase(p); }
+  const MaterialAsset* cur=w_.materialAsset(path); if(!cur){ if(err)*err="material not found: "+path; return false; }
+  const MaterialAsset start=matPreview_.count(path)?matPreview_[path]:*cur; MaterialAsset a=start; if(!changeParam(a,key,v,err)) return false;
+  matPreview_[path]=start; if(!w_.setMaterialAsset(path,a)) return false; } return true; }
+void Editor::endMaterialPreview(){ for(auto* m:{&matHeld_,&matPreview_}){ for(auto& kv:*m) w_.setMaterialAsset(kv.first,kv.second); m->clear(); } }
+bool Editor::applyMaterialPreset(const std::string& path,const std::string& id,std::string* err){ bool good=true; beginGroup("Material preset"); for(const auto& p:together(path)) good=applyOnePreset(p,id,err)&&good; endGroup(); return good; }
+bool Editor::applyOnePreset(const std::string& path,const std::string& id,std::string* err){
+  const MaterialPreset* p=findMaterialPreset(id); if(!p){ if(err)*err="unknown preset '"+id+"'"; return false; }
+  endMaterialPreview(); const MaterialAsset* cur=w_.materialAsset(path); if(!cur){ if(err)*err="material not found: "+path; return false; }
+  MaterialAsset a=*cur; const bool other=a.kind!=p->kind; a.kind=p->kind; a.preset=p->id; a.roughness=p->roughness; a.metallic=p->metallic; a.specular=p->specular; a.detail=p->detail; a.sheen=p->sheen; a.aniso=p->aniso; if(other||p->soft<=0||a.soft<=0) a.soft=p->soft;      // the size of the grain belongs to the mesh: it stays while the kind stays
+  if(p->tint) for(int i=0;i<3;i++) a.baseColor[i]=p->color[i];
+  if(other&&a.kind=="hair"){ a.emissive[0]=.54f; a.emissive[1]=.47f; a.emissive[2]=.53f; }
+  if(other&&a.kind!="hair"&&findMaterialKind(p->kind)->switches) for(float& e:a.emissive) e=0.f;
   return setMaterialAsset(path,a); }
+bool Editor::compareMaterial(const std::string& first,bool before){ bool all=true; for(const auto& path:together(first)) all=[&]{
+  const MaterialAsset* cur=w_.materialAsset(path); if(!cur) return false; auto held=matHeld_.find(path);
+  if(before){ auto s=matStart_.find(path); if(s==matStart_.end()) return false; if(held==matHeld_.end()){ const bool dirty=w_.materialDirty(path); (void)dirty; matHeld_[path]=*cur; } return w_.setMaterialAsset(path,s->second); }
+  if(held==matHeld_.end()) return true; const MaterialAsset a=held->second; matHeld_.erase(held); return w_.setMaterialAsset(path,a); }()&&all; return all; }
+std::string Editor::editMaterialOf(ObjectId id,int mi,std::string* err){
+  auto fail=[&](const char* m){ if(err)*err=m; return std::string(); }; const Object* o=w_.find(id); if(!o) return fail("select an object first"); std::string path;
+  if(o->mesh&&mi<0){ path=o->mesh->material; if(path.empty()){ beginGroup("New material"); path=createMaterial(o->name.empty()?"Material":o->name); if(!path.empty()) assignMaterial(id,path); endGroup(); } }
+  else if(o->model){ if(mi<0) mi=0; const auto own=[&](int i){ const Object* q=w_.find(id); auto it=q->model->materialOverrides.find(i); return it!=q->model->materialOverrides.end()?it->second:materialFromImported(id,i); };
+    const ModelHandle mh=w_.assets().find(AssetManager::canonicalPath(w_.resolve(o->model->path))); const ModelAsset* ma=mh.valid()?w_.assets().get(mh):nullptr; const auto head=[](const std::string& n){ return n.substr(0,n.find('_')); };
+    beginGroup("New material"); path=own(mi); std::vector<std::string> all;
+    if(ma&&mi<(int)ma->data.materials.size()&&!path.empty()&&w_.materialAsset(path)&&w_.materialAsset(path)->kind=="hair"){ const std::string h=head(ma->data.materials[(size_t)mi].name); const size_t n=ma->data.materials.size(); for(size_t i=0;i<n;i++) if((int)i==mi) all.push_back(path); else if(head(ma->data.materials[i].name)==h){ const std::string p=own((int)i); if(!p.empty()&&w_.materialAsset(p)) all.push_back(p); } }
+    endGroup(); if(all.size()>1) for(const auto& p:all){ matLinks_[p]=all; matStart_[p]=*w_.materialAsset(p); } }
+  if(path.empty()||!w_.materialAsset(path)) return fail("this part has no material that can be edited"); matStart_[path]=*w_.materialAsset(path); return path; }
 // Glass as a material: a new translucent, two-sided, smooth material (no textures, so the other side shows through) assigned to the object, or to one imported material slot of a model
 // (model materials come from the file: Meshy and others often export glass as an opaque material, so it is replaced here). `opacity` 0..1 (lower = more see-through).
 std::string Editor::makeGlass(ObjectId id,int modelMaterialIndex,float opacity,std::string* err){
@@ -224,12 +265,14 @@ std::string Editor::materialFromImported(ObjectId id,int mi){
   a.opacity=m.baseColor[3]; a.metallic=std::max(0.f,std::min(1.f,m.metallic)); a.roughness=std::max(0.f,std::min(1.f,m.roughness)); a.specular=m.specular;
   a.emissiveIntensity=m.emissiveStrength; a.normalStrength=m.normalScale; a.aoStrength=m.occlusionStrength; a.alphaCutoff=m.alphaCutoff; a.twoSided=m.doubleSided;
   a.blend=m.alphaMode==ModelAlphaMode::Blend?BlendMode::Translucent:(m.alphaMode==ModelAlphaMode::Mask?BlendMode::Masked:BlendMode::Opaque);
-  auto tex=[&](const ModelTextureRef& r,TextureSlot s){ if(!r.valid()||r.image>=(int)ma->data.images.size()) return; const ModelImage& im=ma->data.images[r.image];
-    if(im.embedded()){ logWarn("editor","material '"+a.name+"': embedded texture cannot be referenced by a .nxmat; slot left empty"); return; }
+  bool inside=false; auto tex=[&](const ModelTextureRef& r,TextureSlot s){ if(!r.valid()||r.image>=(int)ma->data.images.size()) return; const ModelImage& im=ma->data.images[r.image];
+    if(im.embedded()){ inside=true; return; }      // shown through `inherit`
     a.textures[(size_t)s]=w_.relativize(im.path); };
   tex(m.baseColorTex,TextureSlot::BaseColor); tex(m.normalTex,TextureSlot::Normal); tex(m.emissiveTex,TextureSlot::Emissive); tex(m.occlusionTex,TextureSlot::AmbientOcclusion);
   tex(m.metallicTex,TextureSlot::Metallic); tex(m.roughnessTex,TextureSlot::Roughness);
-  if(m.metallicRoughnessTex.valid()) logWarn("editor","material '"+a.name+"': packed metallic-roughness texture is not representable in a .nxmat yet; scalar values copied");
+  if(m.metallicRoughnessTex.valid()) inside=true;
+  if(inside) a.inherit=o->model->path+"#"+std::to_string(mi);
+  if(const char* q=characterPreset(m.name)){ const MaterialPreset* p=findMaterialPreset(q); a.kind=p->kind; a.preset=p->id; a.roughness=p->roughness; a.metallic=p->metallic; a.specular=p->specular; a.detail=p->detail; a.sheen=p->sheen; a.aniso=p->aniso; a.soft=p->soft; if(a.kind=="hair"){ a.emissive[0]=.54f; a.emissive[1]=.47f; a.emissive[2]=.53f; } if(m.name.rfind("calle_piel",0)==0){ a.soft=.53f; a.detail=.2f; } }
   std::string rel=project_.uniquePath("Assets/Materials",a.name,kMaterialExt); std::string e;
   if(!nx::saveMaterialAsset(project_.abs(rel),a,&e)){ logError("editor",e); return ""; }
   if(!assignMaterial(id,rel,mi)) return "";
@@ -242,8 +285,9 @@ bool Editor::openProject(const std::string& root,std::string* err){
   hudLoaded_=false; w_.setAssetRoot(project_.root()); scriptProject_.setRoot(project_.root()); lastScan_=scriptProject_.scan(); lastBuild_=script::BuildResult{}; newScene(); logInfo("editor","project: "+project_.root()); return true; }
 void Editor::newScene(){
   stop();
-  if(terrain_) terrain_->reset(); if(veg_) veg_->reset(); if(water_) water_->reset(); if(env_) env_->reset(); envPreview_=false; w_.clear(); w_.assets().collectGarbage(); sel_.clear(); undo_.clear(); redo_.clear(); group_=Group{}; scenePath_.clear(); dirty_=false; camera=EditorCamera{}; lastLoad_=SceneLoadResult{}; w_.touch(); }
+  if(terrain_) terrain_->reset(); if(veg_) veg_->reset(); if(water_) water_->reset(); if(env_) env_->reset(); envPreview_=false; w_.clear(); w_.assets().collectGarbage(); sel_.clear(); undo_.clear(); redo_.clear(); matPreview_.clear(); matHeld_.clear(); matStart_.clear(); matLinks_.clear(); group_=Group{}; scenePath_.clear(); dirty_=false; camera=EditorCamera{}; lastLoad_=SceneLoadResult{}; w_.touch(); }
 bool Editor::saveScene(const std::string& rel,std::string* err){
+  endMaterialPreview();
   if(playing_){ if(err)*err="stop play mode before saving"; return false; }
   if(!project_.isOpen()){ if(err)*err="no project open"; return false; }
   std::string path=rel.empty()?scenePath_:rel;
@@ -260,7 +304,7 @@ SceneLoadResult Editor::loadScene(const std::string& rel){
   Json extra; SceneLoadResult r=loadSceneFile(w_,project_.abs(rel),&extra);
   if(r.ok) w_.assets().collectGarbage();                                  // drop models of the previous scene so files changed on disk are re-read
   if(!r.ok){ logError("editor","cannot load "+rel+": "+r.error); lastLoad_=r; return r; }
-  sel_.clear(); undo_.clear(); redo_.clear(); group_=Group{}; scenePath_=rel; dirty_=false; camera=EditorCamera{};
+  sel_.clear(); undo_.clear(); redo_.clear(); matPreview_.clear(); matHeld_.clear(); matStart_.clear(); matLinks_.clear(); group_=Group{}; scenePath_=rel; dirty_=false; camera=EditorCamera{};
   const Json& c=extra["camera"]; if(c.isObject()){ const Json& t=c["target"]; if(t.size()==3) camera.target={t.at(0).asFloat(),t.at(1).asFloat(),t.at(2).asFloat()};
     camera.yaw=c["yaw"].asFloat(camera.yaw); camera.pitch=std::max(-1.5f,std::min(1.5f,c["pitch"].asFloat(camera.pitch))); camera.distance=std::max(.05f,c["distance"].asFloat(camera.distance)); }
   for(auto& wn:r.warnings) logWarn("scene",wn);

@@ -30,7 +30,7 @@ void SpringBones::applyHair(Chain& c){
     s.w2=sq(2.f*kPi*hz); const float lim=lerp(c.p.limitRoot,c.p.limitTip,u)*kPi/180.f; s.cosLim=std::cos(lim); s.sinLim=std::sin(lim); } }
 int SpringBones::substeps(float dt){ const float h=dt<=.028f?1.f/120:dt<=.045f?1.f/90:1.f/60; return std::max(1,std::min(4,(int)std::ceil(dt/h-.05f))); }
 // ------------------------------------------------------------------------------------------------ construction
-SpringBones::SpringBones(const Skeleton& sk):sk_(sk){
+SpringBones::SpringBones(const Skeleton& sk):sk_(sk),skirt_(sk){
   std::vector<int> toJoint(sk.boneCount(),-1); std::vector<char> used(sk.boneCount(),0); Pose bind; bind.setBind(sk); g_.compute(sk,bind);
   auto down=[&](int par){ return g_.q[(size_t)par].conjugate().rotate({0,-1,0}); };
   for(size_t i=0;i<sk.boneCount();i++){ const Bone& b=sk.bone((int)i); if(b.parent<0) continue;
@@ -97,7 +97,7 @@ void SpringBones::margins(Chain& c){
     x=y; } }
 // ------------------------------------------------------------------------------------------------ frame
 void SpringBones::update(Pose& pose,const BoneXform& root,float dt){
-  if(empty()) return; g_.compute(sk_,pose); maxAngle_=maxOffset_=0; if(!(dt>0)) dt=0;
+  if(empty()) return; g_.compute(sk_,pose); skirt_.update(sk_,pose,g_); maxAngle_=maxOffset_=0; if(!(dt>0)) dt=0;
   if(dt>.25f||length(root.t-lastRoot_)>std::max(1.5f,25.f*dt)||!finite(root.t)) fresh_=true;
   const bool fresh=fresh_; time_+=dt; if(time_>3600.f) time_-=3600.f; if(fresh) age_=0;
   if(!soft_.empty()) softStep(pose,root,dt,fresh);

@@ -136,6 +136,7 @@ void Editor::buildOverlay(){
     gizmo_.draw(dd_,cam.position,cam.fovY,dragging_!=Handle::None?dragging_:hover_); }
 }
 void Editor::update(){
+  if(phoneLook){ bool land=false; for(ObjectId i:w_.allIds()){ const Object* o=w_.find(i); if(o&&(o->terrain||o->vegetation||o->water)){ land=true; break; } } RenderSettings& s=w_.renderer().settings; if(s.lite==land){ if(land) s=fullLook_; else { fullLook_=s; RenderSettings q=RenderSettings::preset(QualityLevel::Low); q.lite=true; q.samples=4; q.renderScale=s.renderScale; q.dynamicResolution=s.dynamicResolution; q.sky=s.sky; q.color=s.color; q.fog=s.fog; q.shadows.filter=ShadowFilter::PCF3x3; q.shadows.maxDistance=32.f; q.shadows.cascadeResolution=1024; q.shadows.atlasSize=2048; s=q; } } }      // the same settings as the games: no depth prepass, four samples for the hair
   PhaseTimer pt; NX_PHASE(pt,"up.assets"); w_.assets().update(); NX_PHASE(pt,"up.world"); w_.sync(); NX_PHASE(pt,"up.nature"); updateNature(viewCamera()); NX_PHASE(pt,"up.overlay");
   sel_.erase(std::remove_if(sel_.begin(),sel_.end(),[&](ObjectId i){ return !w_.contains(i); }),sel_.end());
   buildOverlay(); }

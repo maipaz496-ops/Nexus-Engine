@@ -14,20 +14,20 @@ endif()
 add_library(nexus_core STATIC
   engine/core/JobSystem.cpp engine/scene/Scene.cpp
   engine/assets/Mesh.cpp engine/assets/ObjLoader.cpp engine/assets/Image.cpp
-  engine/assets/Model.cpp engine/assets/GltfImporter.cpp engine/assets/AssetManager.cpp
-  engine/render/Renderer.cpp engine/render/SampleScene.cpp engine/render/TextureManager.cpp engine/render/Material.cpp
+  engine/assets/Model.cpp engine/assets/Look.cpp engine/assets/GltfImporter.cpp engine/assets/AssetManager.cpp
+  engine/render/Renderer.cpp engine/render/SampleScene.cpp engine/render/TextureManager.cpp engine/render/Material.cpp engine/render/MaterialKinds.cpp
   engine/render/Shadows.cpp engine/render/Visibility.cpp engine/assets/MeshOptimizer.cpp engine/assets/TextureCodec.cpp engine/core/MemoryBudget.cpp engine/render/PostProcess.cpp engine/render/PerformanceGovernor.cpp engine/core/Profiler.cpp
   engine/core/Json.cpp engine/world/MaterialAsset.cpp engine/world/World.cpp engine/world/SceneFile.cpp
   engine/physics/Shapes.cpp engine/physics/Narrowphase.cpp engine/physics/Gjk.cpp engine/physics/PhysicsWorld.cpp engine/physics/PhysicsSolver.cpp engine/physics/CharacterController.cpp
   engine/physics/ScenePhysics.cpp engine/physics/Gameplay.cpp engine/physics/PhysicsCAPI.cpp
   engine/animation/Skeleton.cpp engine/animation/Pose.cpp engine/animation/AnimationClip.cpp engine/animation/Controller.cpp engine/animation/Animator.cpp
-  engine/animation/Skinning.cpp engine/animation/ModelRig.cpp engine/animation/FbxExport.cpp engine/animation/Locomotion.cpp engine/animation/SpringBones.cpp engine/animation/FaceLife.cpp engine/animation/AnimationSystem.cpp engine/scripting/ManagedRuntime.cpp engine/scripting/ScriptSystem.cpp engine/scripting/ScriptHostApi.cpp engine/scripting/ScriptProject.cpp engine/world/Schemas9.cpp engine/world/Schemas93.cpp engine/terrain/Terrain.cpp engine/terrain/TerrainMesh.cpp engine/terrain/TerrainSystem.cpp engine/vegetation/VegetationMesh.cpp engine/vegetation/VegetationSystem.cpp engine/vegetation/VegetationPhysics.cpp engine/water/WaterSystem.cpp engine/water/BuoyancySystem.cpp engine/environment/EnvironmentSystem.cpp engine/environment/WindSway.cpp engine/particles/ParticleSim.cpp engine/particles/GpuParticleSim.cpp engine/particles/ParticleSystem.cpp engine/navigation/NavMesh.cpp engine/navigation/NavSystem.cpp engine/audio/AudioClip.cpp engine/audio/AudioMixer.cpp engine/audio/AudioSystem.cpp engine/modeling/EditMesh.cpp)
+  engine/animation/Skinning.cpp engine/animation/ModelRig.cpp engine/animation/FbxExport.cpp engine/animation/Locomotion.cpp engine/animation/SpringBones.cpp engine/animation/Skirt.cpp engine/animation/FaceLife.cpp engine/animation/AnimationSystem.cpp engine/scripting/ManagedRuntime.cpp engine/scripting/ScriptSystem.cpp engine/scripting/ScriptHostApi.cpp engine/scripting/ScriptProject.cpp engine/world/Schemas9.cpp engine/world/Schemas93.cpp engine/terrain/Terrain.cpp engine/terrain/TerrainMesh.cpp engine/terrain/TerrainSystem.cpp engine/vegetation/VegetationMesh.cpp engine/vegetation/VegetationSystem.cpp engine/vegetation/VegetationPhysics.cpp engine/water/WaterSystem.cpp engine/water/BuoyancySystem.cpp engine/environment/EnvironmentSystem.cpp engine/environment/WindSway.cpp engine/particles/ParticleSim.cpp engine/particles/GpuParticleSim.cpp engine/particles/ParticleSystem.cpp engine/navigation/NavMesh.cpp engine/navigation/NavSystem.cpp engine/audio/AudioClip.cpp engine/audio/AudioMixer.cpp engine/audio/AudioSystem.cpp engine/modeling/EditMesh.cpp)
 target_include_directories(nexus_core PUBLIC engine)
 target_include_directories(nexus_core PRIVATE third_party)
 target_link_libraries(nexus_core PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 target_compile_options(nexus_core PRIVATE -Wall -Wextra)
 # Editor core (Stage 5): headless C++ with no UI code. The runtime/game app does NOT link it (see platform/ios/project.yml targets).
-add_library(nexus_editor STATIC editor/Project.cpp editor/Gizmo.cpp editor/Editor.cpp editor/EditorViewport.cpp editor/EditorPanels.cpp editor/EditorPhysics.cpp editor/EditorAnimation.cpp editor/EditorScripting.cpp editor/EditorNavAudio.cpp editor/EditorTerrain.cpp editor/EditorNature.cpp editor/EditorCity.cpp editor/EditorMadero.cpp editor/EditorNexusPark.cpp editor/ParkAudio.cpp editor/EditorMaderoMissions.cpp editor/EditorMaderoAmbient.cpp editor/EditorMaderoStory.cpp editor/EditorRoyale.cpp editor/EditorRoyaleDrop.cpp editor/EditorRoyaleZone.cpp editor/EditorRoyaleWeapons.cpp editor/EditorRoyaleCombat.cpp editor/EditorRoyaleGadgets.cpp editor/EditorRoyaleBots.cpp editor/EditorRoyaleBotSkills.cpp editor/EditorRoyaleLoot.cpp editor/EditorRoyaleInventory.cpp editor/EditorRoyaleMap.cpp editor/EditorRoyaleSquad.cpp editor/EditorRoyaleMeta.cpp editor/EditorRoyaleHud.cpp editor/EditorRoyaleFx.cpp editor/EditorHud.cpp editor/EditorCombat.cpp editor/EditorModeler.cpp editor/PlayerRig.cpp)
+add_library(nexus_editor STATIC editor/Project.cpp editor/Gizmo.cpp editor/Editor.cpp editor/EditorViewport.cpp editor/EditorPanels.cpp editor/EditorPhysics.cpp editor/EditorAnimation.cpp editor/EditorWardrobe.cpp editor/EditorScripting.cpp editor/EditorNavAudio.cpp editor/EditorTerrain.cpp editor/EditorNature.cpp editor/EditorCity.cpp editor/EditorMadero.cpp editor/EditorNexusPark.cpp editor/ParkAudio.cpp editor/EditorMaderoMissions.cpp editor/EditorMaderoAmbient.cpp editor/EditorMaderoStory.cpp editor/EditorRoyale.cpp editor/EditorRoyaleDrop.cpp editor/EditorRoyaleZone.cpp editor/EditorRoyaleWeapons.cpp editor/EditorRoyaleCombat.cpp editor/EditorRoyaleGadgets.cpp editor/EditorRoyaleBots.cpp editor/EditorRoyaleBotSkills.cpp editor/EditorRoyaleLoot.cpp editor/EditorRoyaleInventory.cpp editor/EditorRoyaleMap.cpp editor/EditorRoyaleSquad.cpp editor/EditorRoyaleMeta.cpp editor/EditorRoyaleHud.cpp editor/EditorRoyaleFx.cpp editor/EditorHud.cpp editor/EditorCombat.cpp editor/EditorModeler.cpp editor/PlayerRig.cpp)
 target_include_directories(nexus_editor PUBLIC engine editor)
 target_link_libraries(nexus_editor PUBLIC nexus_core)
 target_compile_options(nexus_editor PRIVATE -Wall -Wextra)
@@ -37,7 +37,7 @@ target_link_libraries(nexus_bench PRIVATE nexus_core)
 target_compile_options(nexus_bench PRIVATE -Wall -Wextra)
 if(NX_BUILD_TESTS)
   enable_testing()
-  foreach(t core_tests render_tests material_tests model_tests lighting_tests world_tests editor_tests physics_tests scene_physics_tests animation_tests animation_system_tests face_tests scripting_tests nav_tests audio_tests particle_tests terrain_tests vegetation_tests water_tests environment_tests governor_tests perf_tests visibility_tests lod_tests memory_tests player_tests locomotion_tests spring_tests modeling_tests madero_tests madero_story_tests madero_qa_tests royale_core_tests royale_drop_tests royale_zone_tests royale_weapons_tests royale_combat_tests royale_gadgets_tests royale_bots_tests royale_botskills_tests royale_loot_tests royale_inventory_tests royale_map_tests royale_squad_tests royale_meta_tests royale_hud_tests royale_fx_tests)
+  foreach(t core_tests render_tests material_tests model_tests look_tests wardrobe_tests lighting_tests world_tests editor_tests physics_tests scene_physics_tests animation_tests animation_system_tests face_tests scripting_tests nav_tests audio_tests particle_tests terrain_tests vegetation_tests water_tests environment_tests governor_tests perf_tests visibility_tests lod_tests memory_tests player_tests locomotion_tests spring_tests modeling_tests madero_tests madero_story_tests madero_qa_tests royale_core_tests royale_drop_tests royale_zone_tests royale_weapons_tests royale_combat_tests royale_gadgets_tests royale_bots_tests royale_botskills_tests royale_loot_tests royale_inventory_tests royale_map_tests royale_squad_tests royale_meta_tests royale_hud_tests royale_fx_tests)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} nexus_editor)
     target_compile_definitions(${t} PRIVATE NX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}" NX_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/test_tmp")
@@ -201,6 +201,8 @@ if(NX_BUILD_VULKAN AND Vulkan_FOUND)
   if(NOT ANDROID)
     add_executable(play_preview tools/preview/play_preview.cpp)
     target_link_libraries(play_preview PRIVATE nexus_play)
+    add_executable(material_preview tools/preview/material_preview.cpp)
+    target_link_libraries(material_preview PRIVATE nexus_play)
   endif()
 endif()
 # ---- E04 end ----

@@ -1,3 +1,4 @@
+#include "Look.h"
 #include <atomic>
 #include "Model.h"
 #include "GltfImporter.h"
@@ -114,6 +115,7 @@ bool importModel(const std::string& path,ModelData& out,std::string* err,const M
   { std::error_code ec; if(!std::filesystem::is_regular_file(std::filesystem::path(path),ec)){ out=ModelData{}; if(err)*err="cannot open "+path; return false; }
     std::ifstream f(path,std::ios::binary); if(!f){ out=ModelData{}; if(err)*err="cannot open "+path; return false; }
     f.read((char*)head,4); n=(size_t)f.gcount(); }
+  if(lowerExt(path)=="nxlook") return importLook(path,out,err,opt);      // a body with its garments
   switch(detectModelFile(path,head,n)){
     case ModelFileType::GLB: case ModelFileType::GLTF: return importGltf(path,out,err,opt);
     case ModelFileType::OBJ: return importObjModel(path,out,err,opt);
