@@ -14,7 +14,7 @@ endif()
 add_library(nexus_core STATIC
   engine/core/JobSystem.cpp engine/scene/Scene.cpp
   engine/assets/Mesh.cpp engine/assets/ObjLoader.cpp engine/assets/Image.cpp
-  engine/assets/Model.cpp engine/assets/GltfImporter.cpp engine/assets/AssetManager.cpp
+  engine/assets/Model.cpp engine/assets/Look.cpp engine/assets/GltfImporter.cpp engine/assets/AssetManager.cpp
   engine/render/Renderer.cpp engine/render/SampleScene.cpp engine/render/TextureManager.cpp engine/render/Material.cpp engine/render/MaterialKinds.cpp
   engine/render/Shadows.cpp engine/render/Visibility.cpp engine/assets/MeshOptimizer.cpp engine/assets/TextureCodec.cpp engine/core/MemoryBudget.cpp engine/render/PostProcess.cpp engine/render/PerformanceGovernor.cpp engine/core/Profiler.cpp
   engine/core/Json.cpp engine/world/MaterialAsset.cpp engine/world/World.cpp engine/world/SceneFile.cpp
@@ -37,7 +37,7 @@ target_link_libraries(nexus_bench PRIVATE nexus_core)
 target_compile_options(nexus_bench PRIVATE -Wall -Wextra)
 if(NX_BUILD_TESTS)
   enable_testing()
-  foreach(t core_tests render_tests material_tests model_tests lighting_tests world_tests editor_tests physics_tests scene_physics_tests animation_tests animation_system_tests face_tests scripting_tests nav_tests audio_tests particle_tests terrain_tests vegetation_tests water_tests environment_tests governor_tests perf_tests visibility_tests lod_tests memory_tests player_tests locomotion_tests spring_tests modeling_tests madero_tests madero_story_tests madero_qa_tests royale_core_tests royale_drop_tests royale_zone_tests royale_weapons_tests royale_combat_tests royale_gadgets_tests royale_bots_tests royale_botskills_tests royale_loot_tests royale_inventory_tests royale_map_tests royale_squad_tests royale_meta_tests royale_hud_tests royale_fx_tests)
+  foreach(t core_tests render_tests material_tests model_tests look_tests lighting_tests world_tests editor_tests physics_tests scene_physics_tests animation_tests animation_system_tests face_tests scripting_tests nav_tests audio_tests particle_tests terrain_tests vegetation_tests water_tests environment_tests governor_tests perf_tests visibility_tests lod_tests memory_tests player_tests locomotion_tests spring_tests modeling_tests madero_tests madero_story_tests madero_qa_tests royale_core_tests royale_drop_tests royale_zone_tests royale_weapons_tests royale_combat_tests royale_gadgets_tests royale_bots_tests royale_botskills_tests royale_loot_tests royale_inventory_tests royale_map_tests royale_squad_tests royale_meta_tests royale_hud_tests royale_fx_tests)
     add_executable(${t} tests/${t}.cpp)
     target_link_libraries(${t} nexus_editor)
     target_compile_definitions(${t} PRIVATE NX_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}" NX_TEST_TMP="${CMAKE_CURRENT_BINARY_DIR}/test_tmp")
