@@ -54,6 +54,6 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          rm -rf /tmp/out; mkdir /tmp/out; cp -R shots /tmp/out/ && cd /tmp/out && find . -size +5M -delete
+          rm -rf /tmp/out; mkdir /tmp/out; for f in shots/*.png; do [ -f "$f" ] && sips -s format jpeg -s formatOptions 88 "$f" --out "${f%.png}.jpg" > /dev/null && rm "$f"; done; cp -R shots /tmp/out/ && cd /tmp/out && find . -size +5M -delete
           git init -q -b ipa-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Capturas de prueba de $GITHUB_SHA"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" ipa-build
+          for n in 1 2 3; do git -c http.postBuffer=157286400 push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" ipa-build && break; sleep 20; done
