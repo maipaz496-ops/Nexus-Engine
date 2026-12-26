@@ -1,0 +1,45 @@
+-	0	com.apple.nexusd
+2026-12-26 09:56:56.570 Df NexusPark[39578:1a068] [com.apple.UIKit:BackgroundTask] Creating new assertion because there is no existing background assertion.
+2026-12-26 09:56:56.571 Df NexusPark[39578:1a068] [com.apple.UIKit:BackgroundTask] Creating new background assertion
+2026-12-26 09:56:56.571 Df NexusPark[39578:1a068] [com.apple.UIKit:BackgroundTask] Created new background assertion <BKSProcessAssertion: 0x600002104a00>
+2026-12-26 09:56:56.578 Df NexusPark[39578:1a068] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x600002104a00>
+2026-12-26 09:56:56.587 Df NexusPark[39578:1a04b] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=39578 task=NexusPark[39578]/0#-1 LF=22
+2026-12-26 09:56:56.663 Df NexusPark[39578:1a04b] [com.apple.runningboard:general] Added observer for process assertions expiration warning: <_RBSExpirationWarningClient: 0x6000002036e0>
+2026-12-26 09:56:56.809 Df NexusPark[39578:1a04b] [com.apple.dt.xctest:Default] Registering for test daemon availability notify post.
+2026-12-26 09:56:56.810 Df NexusPark[39578:1a04b] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 09:56:56.812 Df NexusPark[39578:1a04b] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 09:56:56.812 Df NexusPark[39578:1a04b] [com.apple.dt.xctest:Default] notify_get_state check indicated test daemon not ready.
+2026-12-26 09:56:56.820 Df NexusPark[39578:1a04b] [com.apple.app_launch_measurement:ApplicationLaunch] alm_acquire_pageins_recording_assertion: acquired pageins recording assertion!
+2026-12-26 09:56:56.825 Df NexusPark[39578:1a04b] [com.apple.UIKit:BackgroundTask] Reusing background assertion <BKSProcessAssertion: 0x600002104a00>
+2026-12-26 09:56:56.825 Df NexusPark[39578:1a04b] [com.apple.UIKit:BackgroundTask] Incrementing reference count for background assertion <BKSProcessAssertion: 0x600002104a00>
+2026-12-26 09:56:56.831 Df NexusPark[39578:1a04b] [com.apple.BacklightServices:scenes] 0x600000c15c50 setDelegate:<0x600000c15350 _UIBacklightEnvironment> hasDelegate:YES for environment:sceneID:com.nexus.park-default
+2026-12-26 09:56:56.836 Df NexusPark[39578:1a04b] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to LastOneWins
+2026-12-26 09:56:56.842 F  NexusPark[39578:1a04b] [com.apple.runtime-issues:UIKit App Config] `UIScene` lifecycle will soon be required. Failure to adopt will result in an assert in the future.
+2026-12-26 09:56:56.844 Df NexusPark[39578:1a04b] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.nexus.park-default  persistentID: 81E6DD47-E78C-4160-B984-44AB91F97005
+2026-12-26 09:56:56.936 Df NexusPark[39578:1a069] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=39578 task=NexusPark[39578]/0#-1 LF=22
+2026-12-26 09:56:57.060 Df NexusPark[39578:1a04b] [com.apple.UIKit:KeyWindow] Window did become application key: UIWindow: 0x10d409e70; contextId: 0x512D657; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.nexus.park-default
+2026-12-26 09:56:57.183 Df NexusPark[39578:1a04b] [PrototypeTools:domain] Not observing PTDefaults on customer install.
+2026-12-26 09:56:57.335 Df NexusPark[39578:1a071] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x600002104a00> (used by background task with identifier 2: <_UIBackgroundTaskInfo: 0x6000017111c0>: taskID = 2, taskName = Persistent SceneSession Map Update, creationTime = 1877 (elapsed = 0))
+2026-12-26 09:56:57.589 Df NexusPark[39578:1a071] [com.apple.UIKit:BackgroundTask] Decrementing reference count for assertion <BKSProcessAssertion: 0x600002104a00> (used by background task with identifier 1: <_UIBackgroundTaskInfo: 0x600001705740>: taskID = 1, taskName = Launch Background Task for Coalescing, creationTime = 1877 (elapsed = 1))
+2026-12-26 09:56:57.589 Df NexusPark[39578:1a071] [com.apple.UIKit:BackgroundTask] Will invalidate assertion: <BKSProcessAssertion: 0x600002104a00> for task identifier: 1
+2026-12-26 09:56:57.697 E  NexusPark[39578:1a071] [com.apple.app_launch_measurement:General] Failed to send CA Event for app launch measurements for ca_event_type: 0 event_name: com.apple.app_launch_measurement.FirstFramePresentationMetric
+2026-12-26 09:56:57.697 Df NexusPark[39578:1a04b] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:1 [6826B795-B5A7-43DD-BA44-909CE6A7A23E] (reporting strategy default)>
+2026-12-26 09:56:57.697 Df NexusPark[39578:1a04b] [com.apple.network:activity] Create activity from XPC object <nw_activity 50:2 [BC287DB1-7E43-4F01-BBF6-3E6413A95696] (reporting strategy default)>
+2026-12-26 09:56:57.697 Df NexusPark[39578:1a04b] [com.apple.network:activity] Set activity <nw_activity 50:1 [6826B795-B5A7-43DD-BA44-909CE6A7A23E] (reporting strategy default)> as the global parent
+2026-12-26 09:56:57.754 Df NexusPark[39578:1a04b] [com.apple.network:activity] <nw_activity 50:1 [6826B795-B5A7-43DD-BA44-909CE6A7A23E] (global parent) (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1837ms
+2026-12-26 09:56:57.754 Df NexusPark[39578:1a04b] [com.apple.network:activity] <nw_activity 50:2 [BC287DB1-7E43-4F01-BBF6-3E6413A95696] (reporting strategy default) complete (reason success)> complete with reason 2 (success), duration 1837ms
+2026-12-26 09:56:57.754 Df NexusPark[39578:1a04b] [com.apple.network:activity] Unsetting the global parent activity <nw_activity 50:1 [6826B795-B5A7-43DD-BA44-909CE6A7A23E] (global parent) (reporting strategy default) complete (reason success)>
+2026-12-26 09:56:57.754 Df NexusPark[39578:1a04b] [com.apple.app_launch_measurement:ApplicationLaunch] alm_release_pageins_recording_assertion: releasing pageins recording assertion
+2026-12-26 09:56:57.754 E  NexusPark[39578:1a068] [com.apple.app_launch_measurement:General] Failed to send CA Event for app launch measurements for ca_event_type: 1 event_name: com.apple.app_launch_measurement.ExtendedLaunchMetrics
+2026-12-26 09:57:43.160 Df NexusPark[39578:1a098] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=39578 task=NexusPark[39578]/0#-1 LF=22
+2026-12-26 09:57:45.413 Df NexusPark[39578:1a098] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=39578 task=NexusPark[39578]/0#-1 LF=22
+2026-12-26 09:57:45.616 Df NexusPark[39578:1ae8c] [com.apple.securityd:SecWarning] SecTaskLoadEntitlements failed error=22 cs_flags=200, pid=39578 task=NexusPark[39578]/0#-1 LF=22
+2026-12-26 09:57:50.647 Df NexusPark[39578:1a04b] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.nexus.park-default  persistentID: 81E6DD47-E78C-4160-B984-44AB91F97005
+2026-12-26 09:57:50.659 Df NexusPark[39578:1a04b] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.nexus.park-default  persistentID: 81E6DD47-E78C-4160-B984-44AB91F97005
+2026-12-26 09:57:50.673 Df NexusPark[39578:1ae8a] [com.apple.BackBoard:EventDelivery] policyStatus:<BKSHIDEventDeliveryPolicyObserver: 0x600002611b00; token: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.nexus.park-default; status: ancestor> was:none
+2026-12-26 09:57:50.673 Df NexusPark[39578:1a04b] [com.apple.UIKit:KeyWindow] Scene target of keyboard event deferring environment did change: 1; scene: UIWindowScene: 0x10d308640; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.nexus.park-default
+2026-12-26 09:57:50.673 Df NexusPark[39578:1a04b] [com.apple.UIKit:KeyWindow] Scene became target of keyboard event deferring environment: UIWindowScene: 0x10d308640; scene identity: com.apple.frontboard.systemappservices/FBSceneManager:sceneID%3Acom.nexus.park-default
+2026-12-26 09:57:50.673 Df NexusPark[39578:1a04b] [com.apple.UIKit:KeyWindow] Setting default evaluation strategy for UIUserInterfaceIdiomPhone to SystemShellManaged
+2026-12-26 09:57:50.714 Df NexusPark[39578:1a04b] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.nexus.park-default  persistentID: 81E6DD47-E78C-4160-B984-44AB91F97005
+2026-12-26 09:57:50.765 Df NexusPark[39578:1a04b] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.nexus.park-default  persistentID: 81E6DD47-E78C-4160-B984-44AB91F97005
+2026-12-26 09:57:50.793 Df NexusPark[39578:1a04b] [com.apple.UIKit:AppLifecycle] sceneOfRecord: sceneID: sceneID:com.nexus.park-default  persistentID: 81E6DD47-E78C-4160-B984-44AB91F97005

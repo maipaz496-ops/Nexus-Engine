@@ -1,0 +1,5 @@
+-rw-r--r--  1 runner  staff  734865 Dec 26 09:39 build-metal/nexus.metallib
+[ 65%] Built target nexus_core
+[100%] Built target nexus_editor
+ld: warning: ignoring duplicate libraries: 'build-metal/libnexus_core.a'
+-rwxr-xr-x  1 runner  staff  8159888 Dec 26 09:43 build-metal/play_metal
