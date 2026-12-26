@@ -7,7 +7,7 @@ public sealed record Moves(float Run, float Sprint, float Jump)
     {
         Stance.Crouch => new(1.9f, 1.9f, 0),
         Stance.Prone => new(.75f, .75f, 0),
-        _ => new(3.6f, 5.6f, 4.6f),
+        _ => new(4.5f, 6.4f, 4.6f),
     };
 }
 

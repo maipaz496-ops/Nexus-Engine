@@ -17,6 +17,6 @@ public:
   Vec3 shoulders()const{ return shoulders_; }      // in the world, between the shoulder blades: where the parachute hangs
 private:
   const FigureKind* k_=nullptr; AssetManager* a_=nullptr; Renderer* r_=nullptr; Scene* s_=nullptr; ModelInstance inst_; std::unique_ptr<anim::Animator> an_; std::unique_ptr<anim::Locomotion> loco_; std::unique_ptr<anim::SpringBones> hair_; std::unique_ptr<anim::FaceLife> face_; anim::BoneXform root_; float dt_=0, low_=0; Stance shown_=Stance::Stand; bool down_=false, seen_=true, backwards_=false; Arms arms_; ArmsIn aim_; float yaw_=0; bool first_=true; Vec3 muzzle_{}, palm_{}; struct Carried { Entity e; int item=-1; }; Carried hand_, back_, pack_; void hang(Carried& c,int item,const std::vector<GpuMesh>& things,MaterialHandle m); std::vector<Mat4> palette_; int pLow_=-1, pRate_=-1;
-  FlyPose air_; FlyIn airIn_; Vec3 shoulders_{};
+  FlyPose air_; FlyIn airIn_; Vec3 shoulders_{}; float lean_=0;
 };
 }
