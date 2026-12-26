@@ -35,7 +35,7 @@ jobs:
           export NX_SAMPLES=4     # as on the iPhone
           ./build-metal/play_metal build-metal/nexus.metallib $A $RUNNER_TEMP/prj shots/metal- 1128x504 low < tools/preview/tour.txt > shots/metal.log 2>&1 || true; tail -40 shots/metal.log
           MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog MTL_DEBUG_LAYER_WARNING_MODE=nslog ./build-metal/play_metal build-metal/nexus.metallib $A $RUNNER_TEMP/prj2 shots/metal- 1128x504 low < tools/preview/tour_personaje.txt > shots/validacion.log 2>&1 || echo "exit $?" >> shots/validacion.log   # the character up close, with Apple's checker of the Metal calls
-          grep -c . shots/validacion.log; sort shots/validacion.log | uniq -c | sort -rn | head -40
+          grep -c . shots/validacion.log; grep -vE "redundant|unused binding" shots/validacion.log | head -c 1500000 > shots/v.log; mv shots/v.log shots/validacion.log; sort shots/validacion.log | uniq -c | sort -rn | head -40
           sleep 5; for f in ~/Library/Logs/DiagnosticReports/play_metal*; do [ -f "$f" ] && head -c 60000 "$f" > "shots/crash-$(basename "$f").txt"; done; true
       - name: Open the app on a simulated iPhone
         continue-on-error: true
@@ -43,10 +43,13 @@ jobs:
         run: |
           mkdir -p shots; xcodebuild -project platform/ios/NexusEngine.xcodeproj -scheme NexusPark -configuration Release -sdk iphonesimulator -derivedDataPath $RUNNER_TEMP/sim ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO NEXUS_BUNDLE_ID=com.nexus.park MARKETING_VERSION=2.3 CURRENT_PROJECT_VERSION=1 CODE_SIGNING_ALLOWED=NO build > sim.log 2>&1 || { grep -E "error" sim.log | sort -u | head -30; exit 1; }
           U=$(xcrun simctl list devices available | grep -E "iPhone .*Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}"); echo "$U"; xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -1
-          xcrun simctl install $U $(find $RUNNER_TEMP/sim/Build/Products -name "NexusPark.app" -maxdepth 2); xcrun simctl launch --terminate-running-process $U com.nexus.park -prueba 1 | tee shots/sim.txt
+          xcrun simctl install $U $(find $RUNNER_TEMP/sim/Build/Products -name "NexusPark.app" -maxdepth 2)
+          xcrun simctl launch --console-pty --terminate-running-process $U com.nexus.park -prueba 1 > shots/sim-salida.txt 2>&1 &
           for i in 1 2 3 4 5 6; do sleep 25; xcrun simctl io $U screenshot shots/sim$i.png || true; done
-          xcrun simctl spawn $U log show --last 4m --predicate 'process == "NexusPark"' --style compact 2>/dev/null | grep -iE "NEXUS|metal|error" | head -60 >> shots/sim.txt || true
-          for f in ~/Library/Logs/DiagnosticReports/NexusPark*; do [ -f "$f" ] && head -c 60000 "$f" > "shots/crash-$(basename "$f").txt"; done; true
+          xcrun simctl spawn $U launchctl list | grep -i nexus > shots/sim.txt || echo "THE APP IS NOT RUNNING" > shots/sim.txt
+          xcrun simctl spawn $U log show --last 4m --predicate 'process == "NexusPark" AND NOT subsystem BEGINSWITH "com.apple.coreaudio"' --style compact 2>/dev/null | grep -iE "NEXUS metal|assert|fault|terminat|exception|failed" | tail -60 >> shots/sim.txt || true
+          sleep 20; for f in ~/Library/Logs/DiagnosticReports/NexusPark* ~/Library/Logs/DiagnosticReports/*/NexusPark*; do [ -f "$f" ] && head -c 90000 "$f" > "shots/crash-$(basename "$f").txt"; done; tail -c 200000 shots/sim-salida.txt > shots/s.txt && mv shots/s.txt shots/sim-salida.txt
+          grep -q "NOT RUNNING" shots/sim.txt && { cat shots/sim-salida.txt | tail -30; exit 1; }; true
       - name: Test pictures on the orphan branch ipa-build
         if: always()
         continue-on-error: true
