@@ -232,6 +232,9 @@ void main() {
       spec += (f0 + (1.0 - f0) * pow(1.0 - VoH, 5.0)) * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad; }
   }
   uint n = inst[vInstance].meta.z & 255u;
+#ifdef NX_CHAR
+  mediump vec3 before = lit;
+#endif
   for (uint k = 0u; k < n; k++) {
     uint li = (inst[vInstance].lights[k >> 2] >> ((k & 3u) * 8u)) & 255u; vec3 d = lights[li].positionRange.xyz - vWorldPos; float d2 = dot(d, d), rg = lights[li].positionRange.w;
     if (d2 >= rg * rg) continue; float x = d2 / (rg * rg), w = 1.0 - x * x, att = w * w / (d2 + 1.0) * saturate(
@@ -250,6 +253,9 @@ void main() {
     if (vNormal.y > 0.7) { vec3 R = reflect(-V, N), Ld = d * inversesqrt(d2); float a = max(dot(normalize(vec3(R.x, R.y * 0.35, R.z)), normalize(vec3(Ld.x, Ld.y * 0.35, Ld.z))), 0.0); a *= a; a *= a; a *= a; a *= a; a *= a; a *= a; a *= a; a *= a; spec += lights[li].color.rgb * (0.0022 * w * w / (1.0 + d2 * 0.02) * a * (0.25 * cnight + wet)); }   // lamps drawn out on wet ground
 #endif
     lit += lights[li].color.rgb * (att * (1.0 / kPI)); }
+#ifdef NX_CHAR   // right under a street lamp a white dress would burn out and glow: near lamps are eased in, far ones stay as they are
+  { mediump vec3 q = lit - before; lit = before + q / (1.0 + 0.9 * max(q.r, max(q.g, q.b))); }
+#endif
   mediump vec3 amb = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.5 + 0.5 * N.y) * f.skyZenith.w;
 #ifdef NX_BAKED   // corners and rooms get less of the sky; lamps reach what is near them
   { mediump float open_ = 0.12 + 0.88 * vUV1.x; amb *= mix(vec3(0.92, 0.90, 0.86) * open_, vec3(open_), open_); lit += vec3(1.0, 0.80, 0.55) * (vUV1.y * 1.35); }

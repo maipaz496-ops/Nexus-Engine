@@ -392,6 +392,7 @@ fragment fs_lite_skin_out fs_lite_skin(fs_lite_skin_in in [[stage_in]], constant
         }
     }
     uint n = ((device uint*)&_510.inst[in.vInstance].meta)[2u] & 255u;
+    float3 before = lit;
     for (uint k = 0u; k < n; k++)
     {
         uint li = (((device uint*)&_510.inst[in.vInstance].lights)[k >> uint(2)] >> ((k & 3u) * 8u)) & 255u;
@@ -415,6 +416,8 @@ fragment fs_lite_skin_out fs_lite_skin(fs_lite_skin_in in [[stage_in]], constant
         }
         lit += (v_87.lights[li].color.xyz * (att * 0.3183098733425140380859375));
     }
+    float3 q_1 = lit - before;
+    lit = before + (q_1 / float3(1.0 + (0.89999997615814208984375 * fast::max(q_1.x, fast::max(q_1.y, q_1.z)))));
     float3 amb = mix(v_120.f.groundColor.xyz, v_120.f.skyHorizon.xyz, float3(0.5 + (0.5 * N.y))) * v_120.f.skyZenith.w;
     float3 open_ = float3(1.0) - (float3(0.579999983310699462890625, 0.709999978542327880859375, 0.75) * shut);
     amb *= open_;
@@ -436,18 +439,18 @@ fragment fs_lite_skin_out fs_lite_skin(fs_lite_skin_in in [[stage_in]], constant
     else
     {
         float3 R_1 = reflect(-V, N);
-        float3 _1561;
+        float3 _1582;
         if (false)
         {
             float3 param_25 = R_1;
-            _1561 = glassSky(param_25, v_120);
+            _1582 = glassSky(param_25, v_120);
         }
         else
         {
             float3 param_26 = R_1;
-            _1561 = skyAt(param_26, v_120);
+            _1582 = skyAt(param_26, v_120);
         }
-        col += (_1561 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
+        col += (_1582 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
     }
     float dens = v_120.f.fogColor.w;
     float fd = dist - v_120.f.fogParams.z;
@@ -457,16 +460,16 @@ fragment fs_lite_skin_out fs_lite_skin(fs_lite_skin_in in [[stage_in]], constant
         float h0 = v_120.f.cameraPos.y - v_120.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_120.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1631;
+        float _1652;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1631 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1652 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1631 = e0;
+            _1652 = e0;
         }
-        float fh = _1631;
+        float fh = _1652;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_120.f.fogParams.w);
         float param_27 = -dot(V, v_120.f.sunDir.xyz);
         float s = saturate0(param_27);

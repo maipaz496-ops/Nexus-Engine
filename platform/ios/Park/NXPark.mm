@@ -28,7 +28,7 @@ void run(){
       gfx=g.gfx&&host; if(gfx) g.gfx=false; opt.detail=(nx::play::Detail)g.detail; opt.shadows=g.shadows; opt.sharpness=g.sharp; }
     if(!dev){
       dev=nx::rhi::createMetalDeviceForLayer(g.layer,w,h); if(!dev){ status("error: Video: Metal no disponible"); dead=true; continue; } gpu=nx::rhi::metalDeviceName(*dev);
-      nx::play::HostDesc hd; hd.assetsRoot=g.assets; hd.projectDir=g.data; hd.width=w; hd.height=h; hd.deviceMemory=g.memory; hd.quality=nx::play::Quality::Low; hd.economy=0; hd.frameMs=16.7f; host=std::make_unique<nx::play::PlayHost>(); bool ok=false;
+      nx::play::HostDesc hd; hd.assetsRoot=g.assets; hd.projectDir=g.data; hd.width=w; hd.height=h; hd.deviceMemory=g.memory; hd.quality=nx::play::Quality::Low; hd.economy=0; hd.frameMs=16.7f; hd.samples=4; host=std::make_unique<nx::play::PlayHost>(); bool ok=false;
       try{ ok=host->start(*dev,hd,&err); } catch(const std::exception& e){ err=e.what(); }
       if(!ok){ status("error: "+err+" ["+gpu+"]"); dead=true; continue; }
       host->attachAudio(nx::audio::makeAppleAudioBackend()); last=std::chrono::steady_clock::now(); continue; }
