@@ -39,6 +39,9 @@ C++20 moves bodies and draws; C# 14 decides. The bridge is two plain structs per
 - 4 samples a pixel inside the lighting pass, glow on lights, ETC2 textures of 1024 made by `tools/assets.py` (needs `pip install etcpak`). `Game` goes down from C3 to C0 by itself when the phone stays under 27 fps with the picture at its smallest.
 - Left out on purpose: motion blur, depth of field, screen space AO, TAA (cost, and they hide enemies).
 
+## iPhone (asked by Julieta, 25 December 2026)
+The iPhone version must run on **native Metal**. The city game went through MoltenVK (Vulkan calls translated to Metal); the royale should not. To do: finish and run `platform/ios/App/MetalDevice.mm` (written, never verified on a phone; samples per pixel and alpha to coverage are missing there), the `fs_lite_*` shaders in MSL (ground, baked, leaves, person, water, sky, post, interface), textures in ASTC, the rules in C# compiled for iOS, touch and sound. Until then: every new shader or RHI feature is kept simple enough to have a Metal twin.
+
 ## Risks
 - **50 animated people on a small GPU.** The present model has 126 joints and about 35 000 triangles: fine for one, not for fifty. Bots need a light body with levels of detail (the 28-joint people of the city are the base).
 - **4 x 4 km** does not fit whole in a phone's memory: loading by squares; first map about 1 x 1 km.
