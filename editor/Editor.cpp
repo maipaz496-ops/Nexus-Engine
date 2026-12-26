@@ -228,8 +228,9 @@ bool Editor::applyOnePreset(const std::string& path,const std::string& id,std::s
   endMaterialPreview(); const MaterialAsset* cur=w_.materialAsset(path); if(!cur){ if(err)*err="material not found: "+path; return false; }
   MaterialAsset a=*cur; const bool other=a.kind!=p->kind; a.kind=p->kind; a.preset=p->id; a.roughness=p->roughness; a.metallic=p->metallic; a.specular=p->specular; a.detail=p->detail; a.sheen=p->sheen; a.aniso=p->aniso; if(other||p->soft<=0||a.soft<=0) a.soft=p->soft;      // the size of the grain belongs to the mesh: it stays while the kind stays
   if(p->tint) for(int i=0;i<3;i++) a.baseColor[i]=p->color[i];
+  if(a.kind=="paint"&&(other||a.preset=="pintura_camaleon"||a.preset=="pintura_perlada")){ const bool c=a.preset=="pintura_camaleon"; a.emissive[0]=c?.05f:.95f; a.emissive[1]=c?.72f:.62f; a.emissive[2]=c?.70f:.78f; }      // the colour seen at a slant
   if(other&&a.kind=="hair"){ a.emissive[0]=.54f; a.emissive[1]=.47f; a.emissive[2]=.53f; }
-  if(other&&a.kind!="hair"&&findMaterialKind(p->kind)->switches) for(float& e:a.emissive) e=0.f;
+  if(other&&a.kind!="hair"&&a.kind!="paint"&&findMaterialKind(p->kind)->switches) for(float& e:a.emissive) e=0.f;
   return setMaterialAsset(path,a); }
 bool Editor::compareMaterial(const std::string& first,bool before){ bool all=true; for(const auto& path:together(first)) all=[&]{
   const MaterialAsset* cur=w_.materialAsset(path); if(!cur) return false; auto held=matHeld_.find(path);

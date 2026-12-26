@@ -6,6 +6,7 @@ precision highp float; precision highp int;
 //   textures only when the material really has them, 16-bit maths (mediump) for colours, and no `discard` in the opaque variant so tile GPUs can reject hidden pixels.
 //   Characters (-DNX_CHAR, picked by MaterialSwitch, the city never pays for it): fs_lite_char (clothes) | fs_lite_skin (+NX_SKIN) | fs_lite_hair (+NX_HAIR) | fs_lite_hair_masked (+NX_HAIR NX_MASKED).
 //   fs_lite_cloth (+NX_CLOTH, fabrics and leather) | fs_lite_eye (+NX_EYE, eyeballs). Knobs (0 = off): aoClip.z Detail, aoClip.w Sheen, flags.z Aniso, flags.w Soft, see MaterialKinds.h
+//   fs_lite_paint (-DNX_PAINT): car paint, flakes under clear lacquer (nx_paint.glsl)
 //   They add a camera-side fill and a rim (f.aoParams.w, follows the time of day) and drop windows, rooms and unlit.
 //   fs_lite_city (-DNX_CITY): walls, glass and streets of the neon city (nx_city.glsl)
 //   fs_lite_baked (-DNX_BAKED): buildings with their light worked out beforehand in UV set 1
@@ -61,7 +62,7 @@ vec3 glassSky(vec3 R) {
   s += f.sunColor.rgb * (0.10 * g + 0.45 * pow(g, 24.0)); return mix(s * 0.22, s, smoothstep(h - 0.05, h + 0.05, R.y)); }
 void main() {
   uint mi = inst[vInstance].meta.x, flags = materials[mi].flags.x, uvSets = materials[mi].flags.y;
-#if defined(NX_SKIN) || defined(NX_CLOTH) || defined(NX_EYE) || defined(NX_HAIR)
+#if defined(NX_SKIN) || defined(NX_CLOTH) || defined(NX_EYE) || defined(NX_HAIR) || defined(NX_PAINT)
   uvec2 flagsZW = materials[mi].flags.zw;
 #endif
 #ifdef NX_LEAVES
@@ -185,6 +186,8 @@ void main() {
 #include "nx_eye.glsl"
 #elif defined(NX_HAIR)
 #include "nx_hair.glsl"
+#elif defined(NX_PAINT)
+#include "nx_paint.glsl"
 #else
   rough = clamp(rough, 0.08, 1.0); metallic = saturate(metallic);
   mediump vec3 diffuse = base.rgb * (1.0 - metallic), f0 = mix(vec3(0.08 * mr.z), base.rgb, metallic);

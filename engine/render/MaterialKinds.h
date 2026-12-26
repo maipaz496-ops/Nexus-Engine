@@ -12,7 +12,7 @@ enum class Grain:uint8_t { None, Pores, Weave, Twill, Knit, Leather };
 struct MaterialKnob { const char* key; const char* label; bool main; };          // key of a MaterialAsset parameter; main = one of the first few sliders
 struct MaterialKind { const char* id; const char* label; uint32_t switches; Grain grain; std::vector<MaterialKnob> knobs; };
 struct MaterialPreset { const char* id; const char* label; const char* kind; float roughness, metallic, specular, detail, sheen, aniso, soft; bool tint; float color[3]; Grain grain; float chip[3]; };   // colours in sRGB; tint = the preset has a colour of its own; chip = colour of its picture
-constexpr uint32_t kPersonSwitches=kSwitchCharacter|kSwitchSkin|kSwitchHair|kSwitchCloth|kSwitchEye;
+constexpr uint32_t kPersonSwitches=kSwitchCharacter|kSwitchSkin|kSwitchHair|kSwitchCloth|kSwitchEye|kSwitchPaint;
 const std::vector<MaterialKind>& materialKinds();
 const std::vector<MaterialPreset>& materialPresets();
 const MaterialKind* findMaterialKind(std::string_view id);
