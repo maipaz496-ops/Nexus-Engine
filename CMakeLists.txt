@@ -201,6 +201,8 @@ if(NX_BUILD_VULKAN AND Vulkan_FOUND)
   if(NOT ANDROID)
     add_executable(play_preview tools/preview/play_preview.cpp)
     target_link_libraries(play_preview PRIVATE nexus_play)
+    add_executable(material_preview tools/preview/material_preview.cpp)
+    target_link_libraries(material_preview PRIVATE nexus_play)
   endif()
 endif()
 # ---- E04 end ----
