@@ -1,0 +1,14 @@
+run 20
+hour 11
+tp 1560 0.3 197
+run 30
+zoom 4
+look 560 0
+run 30
+shot cara
+look 250 0
+run 20
+shot perfil
+hour 21.5
+run 30
+shot cara-noche
