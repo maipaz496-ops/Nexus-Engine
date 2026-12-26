@@ -11,6 +11,7 @@ const std::vector<MaterialKind>& materialKinds(){
     {"hair","Pelo",kSwitchHair,Grain::None,{{"emissiveColor","Color raíz",true},{"baseColor","Color puntas",true},{"sheen","Brillo",true},{"roughness","Aspereza",true},{"detail","Variación",true},{"aniso","Luz en las puntas",true},{"soft","Profundidad",false},{"normalStrength","Relieve",false}}},
     {"cotton","Algodón",kSwitchCloth,Grain::Weave,cloth}, {"silk","Seda",kSwitchCloth,Grain::Weave,cloth}, {"velvet","Terciopelo",kSwitchCloth,Grain::Knit,cloth}, {"wool","Lana",kSwitchCloth,Grain::Knit,cloth},
     {"leather","Cuero",kSwitchCloth,Grain::Leather,{{"baseColor","Color",true},{"roughness","Aspereza",true},{"detail","Grano",true},{"specular","Brillo",true},{"soft","Tamaño del grano",false}}},
+    {"paint","Pintura de auto",kSwitchPaint,Grain::None,{{"baseColor","Color",true},{"sheen","Laca",true},{"detail","Brillitos",true},{"metallic","Metalizado",true},{"aniso","Cambio de color",true},{"emissiveColor","Segundo color",true},{"soft","Tamaño de brillitos",false},{"roughness","Aspereza",false}}},
     {"metal","Metal",0,Grain::None,{{"baseColor","Color",true},{"roughness","Aspereza",true},{"metallic","Metal",true},{"normalStrength","Relieve",false}}}};
   return k; }
 const std::vector<MaterialPreset>& materialPresets(){
@@ -36,6 +37,11 @@ const std::vector<MaterialPreset>& materialPresets(){
     {"cuero","Cuero","leather",                         .55f, 0,   .6f,  .70f, .05f, 0,    .20f,  false,{1,1,1},          Grain::Leather, {.34f,.20f,.13f}},
     {"cuero_gastado","Cuero gastado","leather",         .85f, 0,   .4f,  1.f,  .12f, 0,    .16f,  false,{1,1,1},          Grain::Leather, {.46f,.33f,.23f}},
     {"charol","Charol","leather",                       .16f, 0,   1.f,  .06f, 0,    0,    .20f,  false,{1,1,1},          Grain::Leather, {.08f,.08f,.09f}},
+    {"pintura_lisa","Brillante","paint",                .30f, 0,   .5f,  0,    1.f,  0,    .20f,  false,{1,1,1},          Grain::None,    {.75f,.05f,.06f}},
+    {"pintura_metalizada","Metalizada","paint",         .35f, .55f,.5f,  .50f, 1.f,  0,    .20f,  false,{1,1,1},          Grain::None,    {.35f,.45f,.60f}},
+    {"pintura_perlada","Perlada","paint",               .35f, .45f,.5f,  .45f, 1.f,  .55f, .12f,  false,{1,1,1},          Grain::None,    {.88f,.84f,.86f}},
+    {"pintura_camaleon","Camaleón","paint",             .28f, .90f,.5f,  .35f, 1.f,  1.f,  .16f,  true, {.30f,.12f,.62f}, Grain::None,    {.36f,.18f,.70f}},
+    {"pintura_mate","Mate","paint",                     .60f, .30f,.5f,  .10f, .12f, 0,    .20f,  false,{1,1,1},          Grain::None,    {.20f,.21f,.24f}},
     {"acero","Acero","metal",                           .38f, 1.f, .5f,  0,    0,    0,    0,     true, {.77f,.78f,.80f}, Grain::None,    {.77f,.78f,.80f}},
     {"cromo","Cromo","metal",                           .10f, 1.f, .5f,  0,    0,    0,    0,     true, {.90f,.91f,.92f}, Grain::None,    {.90f,.91f,.92f}},
     {"oro","Oro","metal",                               .24f, 1.f, .5f,  0,    0,    0,    0,     true, {1.f,.82f,.42f},  Grain::None,    {1.f,.82f,.42f}},
@@ -76,6 +82,7 @@ bool applyMaterialPreset(MaterialLibrary& L,MaterialHandle h,std::string_view id
   L.setSwitches(h,(L.switches(h)&~kPersonSwitches)|k->switches); L.setScalar(h,"Roughness",p->roughness); L.setScalar(h,"Metallic",p->metallic); L.setScalar(h,"Specular",p->specular);
   L.setScalar(h,"Detail",p->detail); L.setScalar(h,"Sheen",p->sheen); L.setScalar(h,"Aniso",p->aniso); L.setScalar(h,"Soft",p->soft); if(p->tint) L.setColorSRGB(h,"BaseColor",p->color[0],p->color[1],p->color[2]);
   if(k->switches) L.setScalar(h,"EmissiveIntensity",0.f); if(k->switches==kSwitchHair) L.setColorSRGB(h,"EmissiveColor",.54f,.47f,.53f);      // hair keeps the tint of its roots there; nothing shines
+  if(k->switches==kSwitchPaint){ if(p->aniso>=1.f) L.setColorSRGB(h,"EmissiveColor",.05f,.72f,.70f); else L.setColorSRGB(h,"EmissiveColor",.95f,.62f,.78f); }      // the colour at a slant
   bindGrain(L,h,p->grain); return true; }
 const char* characterPreset(std::string_view n){ return n=="calle_ojos"?"ojos_naturales":n.rfind("calle_piel",0)==0||n=="calle_cabeza"?"piel_natural":n=="calle_vestido"?"algodon":n.rfind("pelo",0)==0?"pelo_natural":nullptr; }
 bool applyCharacterMaterial(MaterialLibrary& L,MaterialHandle h,std::string_view n){

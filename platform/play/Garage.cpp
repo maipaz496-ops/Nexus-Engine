@@ -1,3 +1,4 @@
+#include "render/MaterialKinds.h"
 #include "Garage.h"
 #include "Car.h"
 #include "City2.h"
@@ -22,11 +23,11 @@ bool Garage::use(int i){
 void Garage::drop(size_t i){ Show& w=show_[i]; if(w.e.valid()) city_->drop(w.e); w.e={}; w.lod=-1; }
 void Garage::put(size_t i,int lod){
   Show& w=show_[i]; if(w.lod==lod) return; const Entity e=city_->spawn(std::string("autos:")+(cars_[i].top?"FL":"NU")+std::to_string(lod)); if(!e.valid()) return; drop(i); w.e=e; w.lod=lod; if(cars_[i].top) return; MaterialLibrary& M=r_->materials();
-  r_->forEachDrawable([&](Drawable& d){ if(d.entity.index!=e.index||!M.alive(d.material)) return; const std::string& n=M.name(d.material); if(n.size()<11||n.compare(n.size()-11,11,":ex_pintura")!=0) return; if(!w.paint.valid()){ w.paint=M.createInstance("expo_pintura_"+cars_[i].id,d.material); M.setColor(w.paint,"BaseColor",cars_[i].color.x,cars_[i].color.y,cars_[i].color.z); } d.material=w.paint; }); }
+  r_->forEachDrawable([&](Drawable& d){ if(d.entity.index!=e.index||!M.alive(d.material)) return; const std::string& n=M.name(d.material); if(n.size()<11||n.compare(n.size()-11,11,":ex_pintura")!=0) return; if(!w.paint.valid()){ w.paint=M.createInstance("expo_pintura_"+cars_[i].id,d.material); applyMaterialPreset(M,w.paint,"pintura_metalizada"); M.setColor(w.paint,"BaseColor",cars_[i].color.x,cars_[i].color.y,cars_[i].color.z); } d.material=w.paint; }); }
 void Garage::update(float dt,Vec3 at){
   if(!ok_) return; MaterialLibrary& M=r_->materials();
   size_t n=0; r_->forEachDrawable([&](Drawable&){ n++; });
-  if(painted_!=now_){ int done=0; const Vec3 c=cars_[(size_t)now_].color; r_->forEachDrawable([&](Drawable& d){ if(!M.alive(d.material)) return; const std::string& f=M.name(d.material); if(f.find("nube_")!=std::string::npos&&f.size()>13&&f.compare(f.size()-13,13,":auto_pintura")==0){ M.setColor(d.material,"BaseColor",c.x,c.y,c.z); done|=f.find("nube_puerta")!=std::string::npos?2:1; } }); if(done==3) painted_=now_; }      // body and door are two files
+  if(painted_!=now_){ int done=0; const Vec3 c=cars_[(size_t)now_].color; r_->forEachDrawable([&](Drawable& d){ if(!M.alive(d.material)) return; const std::string& f=M.name(d.material); if(f.find("nube_")!=std::string::npos&&f.size()>13&&f.compare(f.size()-13,13,":auto_pintura")==0){ if(!(M.switches(d.material)&kSwitchPaint)) applyMaterialPreset(M,d.material,"pintura_metalizada"); M.setColor(d.material,"BaseColor",c.x,c.y,c.z); done|=f.find("nube_puerta")!=std::string::npos?2:1; } }); if(done==3) painted_=now_; }      // body and door are two files
   seen_=n; const City2::Solo s=city_->solo("autos"); const bool on=s.ok&&s.level>=2&&s.level<=3; turn_+=dt*.22f; if(turn_>2*kPi) turn_-=2*kPi; size_t best=0; float bd=1e9f; std::vector<float> D(cars_.size(),1e9f);
   for(size_t i=0;i+1<cars_.size();i++){ const Vec3 p=city_->from(s,cars_[i].at); D[i]=std::hypot(p.x-at.x,p.z-at.z)-(cars_[i].top?3.f:0.f); if(D[i]<bd){ bd=D[i]; best=i; } }
   for(size_t i=0;i+1<cars_.size();i++){ if(LightDesc* l=r_->light(lamps_[i])) l->enabled=on&&s.level==2; if(!on){ if(show_[i].e.valid()) drop(i); continue; }

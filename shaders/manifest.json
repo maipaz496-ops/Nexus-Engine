@@ -1198,6 +1198,90 @@
    "spv": "spv/fs_lite_masked.spv",
    "stage": "fragment"
   },
+  "fs_lite_paint": {
+   "bindings": [
+    {
+     "binding": 1,
+     "name": "",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 3,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 5,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 6,
+     "name": "",
+     "set": 1,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tBase",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 1,
+     "name": "tNormal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 2,
+     "name": "tMetal",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 5,
+     "name": "tEmissive",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 7,
+     "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    },
+    {
+     "binding": 2,
+     "name": "cmp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [
+    "NX_PAINT"
+   ],
+   "entry": "main",
+   "source": "shaders/glsl/scene_lite.frag",
+   "specialization": [],
+   "spv": "spv/fs_lite_paint.spv",
+   "stage": "fragment"
+  },
   "fs_lite_skin": {
    "bindings": [
     {
