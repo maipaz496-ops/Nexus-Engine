@@ -75,7 +75,7 @@ bool applyMaterialPreset(MaterialLibrary& L,MaterialHandle h,std::string_view id
   const MaterialPreset* p=findMaterialPreset(id); if(!p||!L.alive(h)) return false; const MaterialKind* k=findMaterialKind(p->kind);
   L.setSwitches(h,(L.switches(h)&~kPersonSwitches)|k->switches); L.setScalar(h,"Roughness",p->roughness); L.setScalar(h,"Metallic",p->metallic); L.setScalar(h,"Specular",p->specular);
   L.setScalar(h,"Detail",p->detail); L.setScalar(h,"Sheen",p->sheen); L.setScalar(h,"Aniso",p->aniso); L.setScalar(h,"Soft",p->soft); if(p->tint) L.setColorSRGB(h,"BaseColor",p->color[0],p->color[1],p->color[2]);
-  if(k->switches) L.setScalar(h,"EmissiveIntensity",0.f); if(k->switches==kSwitchHair) L.setColorSRGB(h,"EmissiveColor",.52f,.43f,.52f);      // hair keeps the tint of its roots there; nothing shines
+  if(k->switches) L.setScalar(h,"EmissiveIntensity",0.f); if(k->switches==kSwitchHair) L.setColorSRGB(h,"EmissiveColor",.54f,.47f,.53f);      // hair keeps the tint of its roots there; nothing shines
   bindGrain(L,h,p->grain); return true; }
 bool applyCharacterMaterial(MaterialLibrary& L,MaterialHandle h,std::string_view n){
   const auto starts=[&](const char* s){ return n.rfind(s,0)==0; };

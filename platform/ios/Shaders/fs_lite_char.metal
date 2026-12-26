@@ -292,6 +292,7 @@ fragment fs_lite_char_out fs_lite_char(fs_lite_char_in in [[stage_in]], constant
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
+    float alpha = 1.0;
     rough = fast::clamp(rough, 0.07999999821186065673828125, 1.0);
     float param = metallic;
     metallic = saturate0(param);
@@ -360,7 +361,6 @@ fragment fs_lite_char_out fs_lite_char(fs_lite_char_in in [[stage_in]], constant
     float param_11 = 1.0 - (2.0 * lit.y);
     amb += float3((v_111.f.aoParams.w * (0.3499999940395355224609375 + (0.64999997615814208984375 * NoV))) * saturate0(param_11));
     float3 col = ((diffuse * (lit + amb)) + spec) + emissive;
-    float alpha = 1.0;
     col += (rim * (float3(0.3499999940395355224609375) + (base.xyz * 0.64999997615814208984375)));
     if (rough >= 0.60000002384185791015625)
     {

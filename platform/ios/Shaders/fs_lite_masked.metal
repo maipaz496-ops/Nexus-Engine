@@ -394,6 +394,7 @@ fragment fs_lite_masked_out fs_lite_masked(fs_lite_masked_in in [[stage_in]], co
         return out;
     }
     bool glass = rough < 0.100000001490116119384765625;
+    float alpha = 1.0;
     rough = fast::clamp(rough, 0.07999999821186065673828125, 1.0);
     float param_9 = metallic;
     metallic = saturate0(param_9);
@@ -448,7 +449,6 @@ fragment fs_lite_masked_out fs_lite_masked(fs_lite_masked_in in [[stage_in]], co
     }
     float3 amb = mix(v_286.f.groundColor.xyz, v_286.f.skyHorizon.xyz, float3(0.5 + (0.5 * N.y))) * v_286.f.skyZenith.w;
     float3 col = ((diffuse * (lit + amb)) + spec) + emissive;
-    float alpha = 1.0;
     if (rough >= 0.60000002384185791015625)
     {
         col += (amb * ((f0 * 0.800000011920928955078125) + ((float3(1.0) - f0) * ((fr * (1.0 - rough)) * 0.5))));
