@@ -96,7 +96,12 @@ void main() {
 #ifdef NX_GROUND
   metallic = 0.0; rough = 0.95; mediump vec3 emissive = vec3(0.0); vec4 em = vec4(0.0);
 #else
+#ifdef NX_SKIN
+  mediump float thin = 0.0;       // red channel of the skin's metal-rough picture: 1 = thick, less = light comes through (ears, wings of the nose)
+  if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec3 rgb = TEX(tMetal, UV(kSlotMetal)).rgb; rough *= rgb.g; metallic *= rgb.b; thin = (1.0 - rgb.r) * uintBitsToFloat(flagsZW.x); }
+#elif !defined(NX_EYE)
   if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec2 gb = TEX(tMetal, UV(kSlotMetal)).gb; rough *= gb.x; metallic *= gb.y; }
+#endif
   mediump vec3 emissive = vec3(0.0); vec4 em = materials[mi].emissive; if (em.w * (em.x + em.y + em.z) > 0.0) emissive = TEX(tEmissive, UV(kSlotEmissive)).rgb * em.rgb * em.w;
 #endif
   mediump vec3 N = normalize(vNormal); if (!gl_FrontFacing) N = -N;
@@ -177,6 +182,13 @@ void main() {
   fr = 0.0;   // the soft normals of foliage are not real surfaces: no rim reflection
 #endif
   mediump vec3 lit = vec3(0.0), spec = vec3(0.0);
+#ifdef NX_SKIN
+  mediump float oil = kSheen * saturate(1.45 - 1.75 * rough);
+#endif
+#ifdef NX_CLOTH
+  mediump vec3 across = vec3(N.z, 0.0, -N.x) * inversesqrt(max(N.x * N.x + N.z * N.z, 0.01));   // threads run round the body: no seams between the pieces of the pattern
+  mediump float edge = kSheen * (1.0 - NoV) * (1.0 - NoV); diffuse *= 1.0 - saturate(kSheen * 2.0 - 1.2) * 0.75 * NoV * NoV;   // velvet: the pile seen from the front swallows the light
+#endif
 #ifdef NX_HAIR   // Kajiya-Kay along the strand (v of the UV map, root to tip): white-ish lobe towards the root, broad tinted lobe towards the tip, both broken up by the painted strands
   mediump vec3 S = normalize(cross(N, vTangent.xyz)) * vTangent.w; mediump float SoV = dot(S, V), jit = (base.g - 0.3) * 0.3;
 #endif
@@ -190,11 +202,20 @@ void main() {
       mediump vec3 rad = lights[i].color.rgb * sh; lit += rad * ((wrap + back * back * (0.25 + 0.75 * fr)) * (1.0 / kPI)); spec += rad * wrap * (a * 0.05 + b * 0.11 * base.rgb); continue; }
 #endif
 #ifdef NX_SKIN   // light bleeds past the terminator and into the shadow edge, red furthest
-    { const mediump vec3 w = vec3(0.34, 0.13, 0.08); if (NoL <= -0.34) continue; mediump float sh = sunShadow(i, Ng);
+    { const mediump vec3 w = vec3(0.34, 0.13, 0.08);
+      if (thin > 0.02 && dot(Ng, L) < 0.1) { mediump float through = saturate(0.35 - dot(V, L)) * thin * sunShadow(i, L * 7.0); lit += lights[i].color.rgb * vec3(0.95, 0.16, 0.06) * (through * 0.55); }   // measured from the lit side of the ear
+      if (NoL <= -0.34) continue; mediump float sh = sunShadow(i, Ng);
       lit += lights[i].color.rgb * saturate((NoL + w) / (1.0 + w)) * vec3(sqrt(sh), sh, sh) * (1.0 / kPI); if (NoL <= 0.0) continue;
       mediump vec3 rad = lights[i].color.rgb * (NoL * sh); spec += rad * (fr * saturate(-dot(V, L)) * 0.35);
       vec3 H = normalize(V + L); float NoH = saturate(dot(N, H)), VoH = saturate(dot(V, H)), a = max(rough * rough, 0.012), d = (NoH * a * a - NoH) * NoH + 1.0, q = 1.0 - VoH, q2 = q * q;
-      spec += (f0 + (1.0 - f0) * (q2 * q2 * q)) * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad; continue; }
+      spec += (f0 + (1.0 - f0) * (q2 * q2 * q)) * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad;
+      if (oil > 0.0) { a = 0.055 + 0.16 * rough * rough; d = (NoH * a * a - NoH) * NoH + 1.0; spec += rad * (oil * 0.035 * grain * min(a * a / (kPI * d * d), 12.0)); } continue; }   // a thin film of oil over the softer skin
+#endif
+#ifdef NX_CLOTH   // light wraps round the fuzz, edges catch it, and threads draw a highlight out across themselves
+    { if (NoL <= -0.25) continue; mediump float wrap = saturate((NoL + 0.25) * 0.8), sh = sunShadow(i, Ng); mediump vec3 rad = lights[i].color.rgb * sh; lit += rad * (mix(saturate(NoL), wrap, 0.3 + 0.5 * kSheen) * grain * (1.0 / kPI)); if (NoL <= 0.0) continue; rad *= NoL;
+      spec += rad * (edge * (0.10 + 0.55 * base.rgb) * 0.7); vec3 H = normalize(V + L); float NoH = saturate(dot(N, H)), VoH = saturate(dot(V, H)), q = 1.0 - VoH, q2 = q * q; mediump vec3 Fr = f0 + (1.0 - f0) * (q2 * q2 * q);
+      if (rough < 0.8) { float a = max(rough * rough, 0.012), d = (NoH * a * a - NoH) * NoH + 1.0; spec += Fr * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad * (1.0 - 0.6 * kAniso); }
+      if (kAniso > 0.0) { float t = dot(across, H), s = saturate(1.0 - t * t * 1.6); s *= s; s *= s; s *= s; s *= s; float b = saturate(1.0 - 0.30 * (1.0 - NoH) * 8.0); spec += rad * (kAniso * s * (0.25 + 0.75 * b)) * (0.035 + 0.30 * base.rgb); } continue; }
 #endif
 #ifdef NX_LEAVES   // foliage: light wraps around the crown and glows through the leaves when the sun is behind them
     mediump float sh = sunShadow(i, vNormal), back = saturate(-dot(V, L)); back *= back; lit += lights[i].color.rgb * (sh * (saturate(NoL * 0.65 + 0.35) + 0.45 * back * back) * (1.0 / kPI)); continue;
@@ -239,6 +260,15 @@ void main() {
 #endif
 #ifdef NX_CITY
   lit += bounce;
+#endif
+#ifdef NX_HAIR
+  spec *= 1.0 + 2.2 * materials[mi].aoClip.w;
+#endif
+#ifdef NX_SKIN
+  { mediump vec3 R = reflect(-V, N); spec += skyAt(R) * (oil * grain * (0.035 + 0.35 * fr)); }
+#endif
+#ifdef NX_CLOTH
+  spec += amb * (edge * (0.12 + 0.75 * base.rgb)); if (kAniso > 0.0) { mediump float t = dot(across, V), s = saturate(1.0 - t * t); s *= s; spec += amb * (kAniso * s * s * 0.22) * (0.10 + base.rgb); }
 #endif
   col = diffuse * (lit + amb) + spec + emissive;
 #ifdef NX_CITY   // mirrors: puddles and the wet film; the panes of the shops (the lit pictures of the street atlas lie behind glass)

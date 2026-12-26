@@ -15,7 +15,7 @@ add_library(nexus_core STATIC
   engine/core/JobSystem.cpp engine/scene/Scene.cpp
   engine/assets/Mesh.cpp engine/assets/ObjLoader.cpp engine/assets/Image.cpp
   engine/assets/Model.cpp engine/assets/GltfImporter.cpp engine/assets/AssetManager.cpp
-  engine/render/Renderer.cpp engine/render/SampleScene.cpp engine/render/TextureManager.cpp engine/render/Material.cpp
+  engine/render/Renderer.cpp engine/render/SampleScene.cpp engine/render/TextureManager.cpp engine/render/Material.cpp engine/render/MaterialKinds.cpp
   engine/render/Shadows.cpp engine/render/Visibility.cpp engine/assets/MeshOptimizer.cpp engine/assets/TextureCodec.cpp engine/core/MemoryBudget.cpp engine/render/PostProcess.cpp engine/render/PerformanceGovernor.cpp engine/core/Profiler.cpp
   engine/core/Json.cpp engine/world/MaterialAsset.cpp engine/world/World.cpp engine/world/SceneFile.cpp
   engine/physics/Shapes.cpp engine/physics/Narrowphase.cpp engine/physics/Gjk.cpp engine/physics/PhysicsWorld.cpp engine/physics/PhysicsSolver.cpp engine/physics/CharacterController.cpp
