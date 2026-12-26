@@ -16,12 +16,13 @@ public:
   ~Land(); void shape(); bool show(Renderer& r,Scene& s,const std::string& assets,std::string& err);      // shape: pure sums, no device
   float height(float x,float z)const; Vec3 normal(float x,float z)const; bool ray(Vec3 from,Vec3 dir,float reach,float& t)const;
   void solid(phys::PhysicsWorld& w,Vec3 at,bool all=false);              // ground under the feet: pieces within reach, one new per call unless `all`
+  void deep(float eye){ if(s_) s_->get(bed_).position.y=kSea-kBed-.05f-std::clamp((eye-25.f)*.12f,0.f,30.f); }      // seen from high up the bed sinks, or it would fight with the water far away
   const char* footing(float x,float z)const; Region region(float x,float z)const; float toRoad(float x,float z)const;      // metres to the edge of the nearest road (negative: on it; 8 at most)
   const std::vector<Bridge>& bridges()const{ return bridges_; } Image& chart(){ return chart_; }      // chart: the map as a picture, one pixel a metre
 private:
   float& at(int i,int j){ return h_[(size_t)j*kN+(size_t)i]; } float at(int i,int j)const{ return h_[(size_t)std::clamp(j,0,kN-1)*kN+(size_t)std::clamp(i,0,kN-1)]; }
   void roads(); void paint(); MeshData piece(int cx,int cz,int step)const;
-  std::vector<float> h_; std::vector<Bridge> bridges_; Image look_, road_, chart_; std::vector<GpuMesh> gpu_; std::vector<uint32_t> groups_; Entity root_; Renderer* r_=nullptr; Scene* s_=nullptr; struct Body { int c; phys::BodyHandle b; }; std::vector<Body> bodies_;
+  std::vector<float> h_; std::vector<Bridge> bridges_; Image look_, road_, chart_; std::vector<GpuMesh> gpu_; std::vector<uint32_t> groups_; Entity root_, bed_; Renderer* r_=nullptr; Scene* s_=nullptr; struct Body { int c; phys::BodyHandle b; }; std::vector<Body> bodies_;
 };
 void picture(Renderer& r,MaterialHandle m,TextureSlot slot,const std::string& file);                // file.ktx, made by tools/assets.py
 float noise(float x,float z,int seed=0); float fbm(float x,float z,int octaves,int seed=0);      // -1..1, smooth

@@ -1,5 +1,6 @@
 // One call per picture: what the body did goes in, what it may do and the lines for the screen come out.
-// Lines: "kind|text". Kinds: goal, note, big; slot|n|name|rounds|1 if in hand; near|uid|name|note; row|item|name|note|verb (the bag).
+// Two stages share it: the training ground, where death lasts 2.5 s, and the match (Match.cs), where it is the end.
+// Lines: "kind|text". Kinds: goal, note, big; slot|n|name|rounds|1 if in hand; near|uid|name|note; row|item|name|note|verb (the bag); play|text; end|1 if won|title; stat|name|value.
 using System.Globalization;
 
 namespace Royale;
@@ -8,7 +9,10 @@ public sealed class Game
 {
     readonly Body body = new();
     readonly Training course = new();
-    readonly Fighter me;
+    Fighter me;
+    Match? match; Stage stage; Air air; Place[] places = []; int seed, round; float ending, lived, burn; int passed;
+    /// <summary>Other people alive. The bots of the next phase live here; nobody yet, so a match alone is won by outliving the ring.</summary>
+    public int Rivals { get; set; } int against;
     public Range Range { get; } = new();
     readonly System.Text.StringBuilder lines = new();
     readonly Random dice = new(7);
@@ -23,27 +27,68 @@ public sealed class Game
         if (File.Exists(record) && float.TryParse(File.ReadAllText(record), CultureInfo.InvariantCulture, out var t) && t > 0) best = t;
     }
 
+    /// <summary>Where things can lie. Seed 0: by the clock.</summary>
+    public void Places(Place[] list, int from) { places = list; seed = from != 0 ? from : Environment.TickCount; Scatter(); }
+    void Scatter() { Range.Clear(); new Loot(seed + round).Fill(places, (item, count, x, y, z) => Range.Put(item, count, x, y, z)); }
+
+    void Begin(ref Out o)
+    {
+        round++; Scatter(); me = new(body); body.Heal(); match = new(seed * 31 + round); stage = Stage.Playing; air = Air.Plane; against = Rivals; ending = lived = burn = 0; noteLeft = 0; o.Respawn = 1; (o.SpawnX, o.SpawnY, o.SpawnZ) = match.Plane;
+    }
+    void Leave(ref Out o) { match = null; stage = Stage.Training; air = Air.Ground; me = new(body); round++; Scatter(); course.Restart(); Respawn(ref o); }
+
+    /// <summary>Plane, fall, parachute, ring and the end of it.</summary>
+    void Play(in In i, ref Out o)
+    {
+        var m = match!; var news = m.Go(i.Dt);
+        if (air == Air.Plane && (m.MustJump || i.Jump != 0 && m.DoorsOpen)) { air = Air.Fall; o.Respawn = 1; var p = m.Plane; (o.SpawnX, o.SpawnY, o.SpawnZ) = (p.X, p.Y - 5, p.Z); }
+        else if (air == Air.Fall && (i.Jump != 0 || i.Below < Match.OpenAt)) air = Air.Chute;
+        else if (air is Air.Fall or Air.Chute && i.Grounded != 0) air = Air.Ground;
+        if (stage != Stage.Playing) { ending += i.Dt; return; }
+        lived += i.Dt; passed = m.Step;
+        if (news) Say(m.Closing ? "¡La zona se está cerrando!" : m.Closed ? "La zona se cerró del todo" : $"Zona {m.Step + 1}: se cierra en {Match.Rings[m.Step].Wait:0} s", 4);
+        // the storm goes through vests; it bites once a second
+        if (air != Air.Plane && m.Outside(i.X, i.Z) > 0 && m.Hurt > 0) { if ((burn += i.Dt) >= 1) { burn -= 1; me.Heard |= Heard.Hurt; body.Wound(m.Hurt); } } else burn = 0;
+        if (body.Alive && Rivals == 0 && (against > 0 || m.Closed)) { stage = Stage.Won; ending = 0; passed = m.Step; }
+    }
+
     public string Step(in In i, out Out o)
     {
         o = default; noteLeft -= i.Dt; Range.Step(i.Dt); me.Heard = Heard.None;
-        if (i.Restart != 0) { course.Restart(); Respawn(ref o); Say("De nuevo desde el principio"); }
+        if (i.Restart != 0 && match is null) { course.Restart(); Respawn(ref o); Say("De nuevo desde el principio"); }
+        if (i.Action == 7 && stage != Stage.Playing) Begin(ref o); else if (i.Action == 8 && match is not null) Leave(ref o);
+        if (match is not null) Play(i, ref o);
         if (body.Alive)
         {
             body.Move(i);
-            if (i.Landed > 0 && body.Land(i.Landed) is > 0 and var d) Say(body.Alive ? $"Caída: -{d:0}" : "Caíste de muy alto");
-            if (body.Alive && InYard(i) && course.Move(i)) Reached();
-            if (body.Alive) Fight(i, ref o);
+            if (i.Landed > 0 && air == Air.Ground && body.Land(i.Landed) is > 0 and var d) Say(body.Alive ? $"Caída: -{d:0}" : "Caíste de muy alto");
+            if (body.Alive && match is null && InYard(i) && course.Move(i)) Reached();
+            if (body.Alive && air == Air.Ground && stage != Stage.Won) Fight(i, ref o);
         }
-        else if ((deadFor += i.Dt) > 2.5f) Respawn(ref o);
+        else if (match is null && (deadFor += i.Dt) > 2.5f) Respawn(ref o);
 
+        if (!body.Alive && stage == Stage.Playing) { stage = Stage.Lost; ending = 0; }
         var m = Moves.Of(i.Stance); var sprint = body.CanSprint(i.Stance);
         o.CanSprint = sprint ? 1 : 0; o.MaxSpeed = !body.Alive ? 0 : (sprint && i.WantsSprint != 0 && i.Aim == 0 && i.Fire == 0 && me.Busy != Busy.Heal ? m.Sprint : m.Run) * me.Hand.W.Pace * (me.Busy == Busy.Heal ? .35f : i.Aim != 0 ? .55f : 1) * (1 - .5f * Math.Clamp(i.Wet / .9f, 0, 1)); o.JumpSpeed = body.Alive ? m.Jump : 0;
         o.Health = body.Health; o.Stamina = body.Stamina; o.Alive = body.Alive ? 1 : 0; o.Checkpoint = course.Next;
-        if (!course.Done && InYard(i)) { var k = Training.Marks[course.Next]; (o.MarkX, o.MarkY, o.MarkZ, o.HasMark) = (k.X, k.Y, k.Z, 1); }
+        if (match is null && !course.Done && InYard(i)) { var k = Training.Marks[course.Next]; (o.MarkX, o.MarkY, o.MarkZ, o.HasMark) = (k.X, k.Y, k.Z, 1); }
         o.Weapon = me.Hand.W.Item; o.Mag = me.Hand.Mag; o.Reserve = me.Hand.W.Melee ? 0 : me.Count(me.Hand.W.Ammo); o.Slot = me.Slot; o.Busy = (int)me.Busy; o.BusyT = me.BusyT; o.Heard = (int)me.Heard; o.VestLevel = me.VestLevel; o.HelmetLevel = me.HelmetLevel; o.PackLevel = me.PackLevel;
         o.Grenades = me.Count(Items.Grenade); o.Heals = me.Count(Items.Bandage) + me.Count(Items.Kit); o.ThingsRevision = Range.Revision; o.Fov = me.Hand.W.Fov; o.Reach = me.Hand.W.Reach; o.Spread = me.Spread(i.Aim != 0, i.Speed, i.Grounded != 0, i.Stance) * MathF.PI / 180;
         o.Vest = me.VestLevel == 0 ? 0 : me.Vest / Items.Plate(me.VestLevel); o.Helmet = me.HelmetLevel == 0 ? 0 : me.Helmet / Items.Plate(me.HelmetLevel);
+        o.Air = air; o.Stage = stage; o.Left = Rivals + (body.Alive ? 1 : 0);
+        if (match is { } g)
+        {
+            o.RingStep = g.Step; o.Closing = g.Closing ? 1 : 0; o.RingLeft = g.Left; o.Doors = g.DoorsOpen ? 1 : 0; o.PlaneThere = g.PlaneThere ? 1 : 0; (o.PlaneX, o.PlaneY, o.PlaneZ) = g.Plane; o.PlaneYaw = g.PlaneYaw; (o.PathX0, o.PathZ0, o.PathX1, o.PathZ1) = g.Path;
+            (o.ZoneX, o.ZoneZ, o.ZoneR) = g.Zone; (o.NextX, o.NextZ, o.NextR) = g.Closed ? g.Zone : g.Next; o.Outside = air == Air.Plane ? 0 : g.Outside(i.X, i.Z);
+            if (air == Air.Ground && stage == Stage.Playing && (o.Outside > 0 || MathF.Sqrt((i.X - o.NextX) * (i.X - o.NextX) + (i.Z - o.NextZ) * (i.Z - o.NextZ)) > o.NextR)) (o.MarkX, o.MarkY, o.MarkZ, o.HasMark) = Edge(i, o);
+        }
         return Screen(i);
+    }
+
+    /// <summary>The nearest point a few steps inside the next ring.</summary>
+    static (float, float, float, int) Edge(in In i, in Out o)
+    {
+        var (x, z) = (i.X - o.NextX, i.Z - o.NextZ); var k = Math.Max(0, o.NextR - Math.Min(6, o.NextR * .5f)) / Math.Max(1, MathF.Sqrt(x * x + z * z)); return (o.NextX + x * k, i.Y, o.NextZ + z * k, 1);
     }
 
     void Fight(in In i, ref Out o)
@@ -112,18 +157,32 @@ public sealed class Game
 
     string Screen(in In i)
     {
-        lines.Clear(); if (!body.Alive) return Goal(i) + "\nbig|Eliminada"; lines.Append(Goal(i)); if (noteLeft > 0) lines.Append("\nnote|").Append(note);
+        lines.Clear(); if (match is not null && stage != Stage.Playing) return End();
+        if (match is { } m && air != Air.Ground)
+        {
+            if (air == Air.Plane) lines.Append(m.DoorsOpen ? "goal|Puertas abiertas: saltá donde quieras" : m.Seconds < 10 ? "goal|Llegando a la isla" : "goal|La isla terminó");
+            else lines.Append(air == Air.Fall ? "goal|Caída libre: el paracaídas se abre solo cerca del piso" : "goal|Elegí dónde bajar");
+            if (noteLeft > 0) lines.Append("\nnote|").Append(note); return lines.ToString();
+        }
+        if (match is null && body.Alive) lines.Append("play|JUGAR\n");
+        if (!body.Alive) return Goal(i) + "\nbig|Eliminada"; lines.Append(Goal(i)); if (noteLeft > 0) lines.Append("\nnote|").Append(note);
         for (var s = 0; s < Fighter.Slots; s++) if (me.Hands[s] is { } h) lines.Append("\nslot|").Append(s).Append('|').Append(Items.All[h.W.Item].Name).Append('|').Append(h.W.Melee ? "" : $"{h.Mag}/{me.Count(h.W.Ammo)}").Append('|').Append(s != me.Slot ? 0 : !h.W.Melee && h.Mag * 5 <= h.W.Mag ? 2 : 1);
         var shown = 0; foreach (var g in Range.Near(i.X, i.Y, i.Z)) { if (shown++ == 4) break; var t = Items.All[g.Item]; lines.Append("\nnear|").Append(g.Uid).Append('|').Append(t.Name).Append('|').Append(t.Kind is Kind.Weapon or Kind.Vest or Kind.Helmet or Kind.Pack ? "" : "x" + g.Count); }
         lines.Append($"\nbag|{me.Load:0}/{me.Room:0}"); foreach (var (item, n) in me.Bag) lines.Append("\nrow|").Append(item).Append('|').Append(Items.All[item].Name).Append("|x").Append(n).Append('|').Append(Items.All[item].Kind == Kind.Heal ? "Usar" : "");
         return lines.ToString();
     }
 
+    string End()
+    {
+        if (ending < 1.2f) return stage == Stage.Won ? "" : "big|Eliminada"; var place = stage == Stage.Won ? 1 : Rivals + 1;
+        return $"end|{(stage == Stage.Won ? 1 : 0)}|{(stage == Stage.Won ? "¡VICTORIA!" : "ELIMINADA")}{(against == 0 ? "" : $"\nstat|Puesto|{place} de {against + 1}")}\nstat|Tiempo con vida|{(int)lived / 60}:{(int)lived % 60:00}\nstat|Derribos|{Range.Felled}\nstat|Zonas superadas|{passed} de {Match.Rings.Length}";
+    }
+
     static bool InYard(in In i) => MathF.Abs(i.X) < 25 && i.Z is > -43 and < 34;
 
     string Goal(in In i)
     {
-        if (!InYard(i)) return "";
+        if (match is not null || !InYard(i)) return "";
         if (i.X < -2.4f && i.Z > -3) return Range.Fired == 0 ? "goal|Polígono: agarrá un arma de las mesas" : $"goal|Polígono   derribados {Range.Felled}   puntería {100f * Range.Landed / Range.Fired:0} %";
         return course.Done ? "goal|Entrenamiento terminado" : $"goal|{course.Next + 1}/{Training.Marks.Length}  {Training.Marks[course.Next].Teaches}";
     }

@@ -15,6 +15,7 @@ void main() {
   if (vShape.x > 1.5 && vShape.x < 2.5) {
     float d = length(vAt); a = clamp(vHalf.x - d, 0.0, 1.0) * clamp(d - vShape.y, 0.0, 1.0);
     float t = fract(atan(vAt.x, -vAt.y) / 6.28318531 + 1.0); if (t < vShape.z || t > vShape.w) a = 0.0;
+    if (any(greaterThan(abs(vUV - 0.5), vec2(0.5)))) a = 0.0;      // rings on the map stay inside its window (vUV 0..1 there; 0 for the others)
   } else if (vShape.x > 0.5 && vShape.x < 1.5) a = ink;
   else {
     vec2 q = abs(vAt) - vHalf + vShape.y; float d = length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - vShape.y;

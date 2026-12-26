@@ -36,6 +36,8 @@ public sealed class Range
         x = -14.2f; for (var i = Items.Vest1; i < Items.All.Length; i++) { Put(i, Items.All[i].Kind is Kind.Pack ? 1 : (int)Items.Plate(Items.All[i].Level), x, top, 28.05f, true); x += .78f; }
     }
     public Ground Put(int item, int count, float x, float y, float z, bool stock = false) { var g = new Ground(next++, item, count, x, y, z, stock); var k = SquareOf(x, z); if (!squares.TryGetValue(k, out var here)) squares[k] = here = []; here.Add(g); Count++; Revision++; return g; }
+    /// <summary>A new match: everything on the island goes, the tables stay.</summary>
+    public void Clear() { foreach (var here in squares.Values) here.RemoveAll(g => !g.Stock); Count = squares.Values.Sum(q => q.Count); Felled = Fired = Landed = 0; Revision++; }
     public void Step(float dt) { foreach (var t in Targets) t.Step(dt); for (var i = away.Count; i-- > 0;) if ((away[i].Away -= dt) <= 0) { away[i].Away = 0; away.RemoveAt(i); Revision++; } }
     public void Taken(Ground g, int left) { if (g.Stock) { g.Away = 5; away.Add(g); } else if (left > 0) g.Count = left; else { squares[SquareOf(g.X, g.Z)].Remove(g); Count--; } Revision++; }
     public IEnumerable<Ground> Near(float x, float y, float z, float reach = 1.75f) => Around(x, z, reach).Where(g => g.Away <= 0 && MathF.Abs(g.Y - y) < 1.6f && Sq(g.X - x) + Sq(g.Z - z) < reach * reach).OrderBy(g => Sq(g.X - x) + Sq(g.Z - z));

@@ -103,7 +103,10 @@ def take(c): limb(c, 9, (48, 16), (48, 52)); c.move_to(28, 44); c.line_to(48, 68
 def knife(c): c.translate(48, 48); c.rotate(-.785); c.move_to(-8, -2); c.line_to(38, -6); c.curve_to(34, 8, 20, 12, -8, 12); c.close_path(); c.fill(); limb(c, 5, (-11, -10), (-11, 18)); limb(c, 12, (-18, 4), (-38, 4))
 def arrow(c): c.move_to(48, 8); c.line_to(80, 84); c.line_to(48, 68); c.line_to(16, 84); c.close_path(); c.fill()
 def chart(c): c.move_to(10, 24); c.line_to(35, 14); c.line_to(61, 24); c.line_to(86, 14); c.line_to(86, 72); c.line_to(61, 82); c.line_to(35, 72); c.line_to(10, 82); c.close_path(); c.fill(); c.set_operator(ca.OPERATOR_CLEAR); limb(c, 4, (35, 18), (35, 70)); limb(c, 4, (61, 26), (61, 78))
-ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=again, heart=heart, bolt=bolt, mark=mark, shot=shot, aim=aim, reload=reload, nade=nade, heal=heal, bag=bag, take=take, knife=knife, plane=arrow, map=chart)
+def chute(c): c.move_to(8, 46); c.curve_to(12, 8, 84, 8, 88, 46); c.curve_to(76, 38, 68, 38, 61, 46); c.curve_to(54, 38, 42, 38, 35, 46); c.curve_to(28, 38, 20, 38, 8, 46); c.fill(); [limb(c, 3.5, (x, 46), (48, 74)) for x in (10, 35, 61, 86)]; head(c, 48, 76, 7); limb(c, 8, (48, 84), (48, 90))
+def people(c): head(c, 48, 26, 12); c.move_to(24, 78); c.curve_to(24, 50, 34, 44, 48, 44); c.curve_to(62, 44, 72, 50, 72, 78); c.close_path(); c.fill()
+def clock(c): c.set_line_width(8); c.arc(48, 48, 32, 0, 2 * math.pi); c.stroke(); limb(c, 7, (48, 28), (48, 50), (62, 58))
+ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=again, heart=heart, bolt=bolt, mark=mark, shot=shot, aim=aim, reload=reload, nade=nade, heal=heal, bag=bag, take=take, knife=knife, plane=arrow, map=chart, chute=chute, people=people, clock=clock)
 def atlas():
     F = ImageFont.truetype(R + '/platform/android/app/src/main/res/font/rajdhani_bold.ttf', PX); im = Image.new('L', (W, HH), 0); d = ImageDraw.Draw(im); x, y, L = 2, 2, 56; out = []
     for ch in [chr(c) for c in range(33, 127)] + list('áéíóúüñÁÉÍÓÚÑ¡¿·'):

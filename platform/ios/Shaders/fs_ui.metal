@@ -52,20 +52,24 @@ fragment fs_ui_out fs_ui(fs_ui_in in [[stage_in]], texture2d<float> tAtlas [[tex
         {
             a = 0.0;
         }
+        if (any(abs(in.vUV - float2(0.5)) > float2(0.5)))
+        {
+            a = 0.0;
+        }
     }
     else
     {
-        bool _96 = in.vShape.x > 0.5;
-        bool _102;
-        if (_96)
+        bool _106 = in.vShape.x > 0.5;
+        bool _112;
+        if (_106)
         {
-            _102 = in.vShape.x < 1.5;
+            _112 = in.vShape.x < 1.5;
         }
         else
         {
-            _102 = _96;
+            _112 = _106;
         }
-        if (_102)
+        if (_112)
         {
             a = ink;
         }

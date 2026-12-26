@@ -8,7 +8,7 @@ namespace Royale;
 public enum Stance { Stand, Crouch, Prone }
 
 [StructLayout(LayoutKind.Sequential)]
-public struct In { public float Dt, X, Y, Z, Speed, Landed; public int Grounded, WantsSprint; public Stance Stance; public int Restart; public float Yaw; public int Fire, Aim, Reload, Slot, Heal, Throw, Action, Arg; public float Wet; }     // Slot -1: as it is; Action: see Game.Do; Wet: metres of water round her
+public struct In { public float Dt, X, Y, Z, Speed, Landed; public int Grounded, WantsSprint; public Stance Stance; public int Restart; public float Yaw; public int Fire, Aim, Reload, Slot, Heal, Throw, Action, Arg; public float Wet, Below; public int Jump; }     // Slot -1: as it is; Action: see Game.Do; Wet: metres of water round her
 
 [StructLayout(LayoutKind.Sequential)]
 public struct Out
@@ -16,6 +16,7 @@ public struct Out
     public float MaxSpeed, JumpSpeed, Health, Stamina; public int CanSprint, Alive, Respawn, Checkpoint;
     public float SpawnX, SpawnY, SpawnZ, MarkX, MarkY, MarkZ; public int HasMark;
     public int Weapon, Mag, Reserve, Slot, Rays, Thrown, Busy, Heard, VestLevel, HelmetLevel, PackLevel, Grenades, Heals, ThingsRevision; public float BusyT, Spread, KickUp, KickSide, Fov, Reach, Vest, Helmet;
+    public Air Air; public Stage Stage; public int Left, RingStep, Closing, Doors, PlaneThere; public float PlaneX, PlaneY, PlaneZ, PlaneYaw, PathX0, PathZ0, PathX1, PathZ1, ZoneX, ZoneZ, ZoneR, NextX, NextZ, NextR, RingLeft, Outside;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -32,7 +33,7 @@ public struct HitOut { public float Damage; public int Head, Fell, Plate; }
 
 public static unsafe class Bridge
 {
-    const int Version = 3;
+    const int Version = 4;
     static delegate* unmanaged[Cdecl]<byte*, void> log;
     static Game? game;
     static int errors;
@@ -77,7 +78,7 @@ public static unsafe class Bridge
 
     /// <summary>Where things can lie on this map. Seed 0: by the clock. Returns how many things there are.</summary>
     [UnmanagedCallersOnly(EntryPoint = "rules_places", CallConvs = [typeof(CallConvCdecl)])]
-    static int Places(PlaceIn* p, int n, int seed) { try { if (game is null) return 0; var list = new Place[n]; for (var i = 0; i < n; i++) list[i] = new(p[i].X, p[i].Y, p[i].Z, (Tier)Math.Clamp(p[i].Tier, 0, 2)); new Loot(seed != 0 ? seed : Environment.TickCount).Fill(list, (item, count, x, y, z) => game.Range.Put(item, count, x, y, z)); return game.Range.Count; } catch (Exception e) { Complain(e); return 0; } }
+    static int Places(PlaceIn* p, int n, int seed) { try { if (game is null) return 0; var list = new Place[n]; for (var i = 0; i < n; i++) list[i] = new(p[i].X, p[i].Y, p[i].Z, (Tier)Math.Clamp(p[i].Tier, 0, 2)); game.Places(list, seed); return game.Range.Count; } catch (Exception e) { Complain(e); return 0; } }
 
     [UnmanagedCallersOnly(EntryPoint = "rules_things", CallConvs = [typeof(CallConvCdecl)])]
     static int Things(float x, float z, float reach, ThingOut* o, int room) { var n = 0; if (game is not null) foreach (var g in game.Range.Around(x, z, reach)) { if (g.Away > 0) continue; if (n == room) break; o[n++] = new() { Uid = g.Uid, Item = g.Item, Count = g.Count, X = g.X, Y = g.Y, Z = g.Z }; } return n; }

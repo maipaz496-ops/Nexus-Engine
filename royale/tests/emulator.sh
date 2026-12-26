@@ -9,4 +9,5 @@ sleep 20; shoot emu1.png; adb shell input swipe 130 350 130 270 9000 & sleep 7; 
 adb shell input keyevent HOME; sleep 5; shoot emu3.png; adb shell am start -n com.aether.royale/.MainActivity; sleep 25; shoot emu4.png
 adb shell input swipe 850 200 700 200 1500; sleep 5; shoot emu5.png
 adb shell input swipe 889 348 889 348 6000 & sleep 4; shoot emu6.png; wait; adb shell input swipe 74 74 74 74 1500; sleep 6; shoot emu7.png      # the attack button, the map
+adb shell input swipe 520 240 520 240 1500; sleep 6; adb shell input swipe 520 63 520 63 1500; sleep 12; shoot emu8.png      # closes the map, PLAY: the plane
 adb logcat -d | grep -E "Royale|FATAL|AndroidRuntime|DEBUG  " | tail -80 > emu.txt; cat emu.txt; adb shell pidof com.aether.royale && echo "alive at the end" | tee -a emu.txt

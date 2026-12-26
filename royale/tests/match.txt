@@ -1,0 +1,30 @@
+run 2
+press play0
+run 3
+expect air 1
+skip 12
+run 2
+press jump
+run 3
+expect air 2
+press jump
+run 3
+expect air 3
+tp -200 -99 200
+run 8
+expect air 0
+skip 541 safe
+run 45
+say
+expect stage 2
+shot win
+press leave0
+run 3
+expect stage 0
+press play0
+run 3
+expect air 1
+skip 12
+press jump
+run 2
+shot again

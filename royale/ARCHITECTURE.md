@@ -28,10 +28,12 @@ C++20 moves bodies and draws; C# 14 decides. The bridge is two plain structs per
 | Platform | `android/`; `tools/preview.cpp` is the host without a screen |
 | Weapon, Inventory (rules) | `rules/Items.cs` (tables), `Fighter.cs` (hands, bag, plates, reload), `Range.cs` (tables, targets, things on the ground), `Loot.cs` (what lies where, all the odds) |
 | Weapon (seen and heard) | `src/arms.*` (arms by inverse kinematics, no clip per weapon), `src/combat.*` (rays, holes, sparks, grenades), `src/sound.*` (mixer). Models and sounds are made by `tools/arms.py` |
+| Match (rules) | `rules/Match.cs`: course of the plane, doors, the six rings (`Rings`: wait, close, radius, hurt). Test: `tests/match.txt` in the preview |
+| Plane, parachute, ring (seen and heard) | `src/sky.*`, `src/fly.*` (the body in the air), `Player::glide` (how it flies). Models and sounds: `tools/aire.py` |
 | AI (5), Vehicles (6) | not started: no empty files stand in for them |
 
 ## Phases
-1 done: character, stances, camera, collisions, training ground, touch controls. 2 done: eight weapons, aim, damage, vest and helmet, inventory, healing, grenade, sounds, shooting range. 3 done: island of 1 x 1 km, seven regions, 31 kinds of building that can be entered, loot, minimap and map. Missing regions of the brief (Skyport, Red Canyon, Nexus Labs, Paradise Island, special places), doors that open and close, lifts and glass that breaks: when the island grows. 4 plane, parachute, zone, win / lose. 5 bots, in steps 5, 10, 20, 35, 49, measuring each. 6 vehicles, shields, clothes, weather, sound. 7 menus. 8 optimisation. 9 closed beta.
+1 done: character, stances, camera, collisions, training ground, touch controls. 2 done: eight weapons, aim, damage, vest and helmet, inventory, healing, grenade, sounds, shooting range. 3 done: island of 1 x 1 km, seven regions, 31 kinds of building that can be entered, loot, minimap and map. Missing regions of the brief (Skyport, Red Canyon, Nexus Labs, Paradise Island, special places), doors that open and close, lifts and glass that breaks: when the island grows. 4 done: plane, jump, free fall, parachute, six rings, storm, victory and defeat, play again; alone she wins by outliving the last ring (`Game.Rivals` waits for the bots). 5 bots, in steps 5, 10, 20, 35, 49, measuring each. 6 vehicles, shields, clothes, weather, sound. 7 menus. 8 optimisation. 9 closed beta.
 
 ## Picture
 - `scene_lite.frag` in variants: ground (one colour picture of the map + four grains + roads as distances), baked (buildings), leaves, person.
