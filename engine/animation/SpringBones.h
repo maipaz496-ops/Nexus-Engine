@@ -8,6 +8,7 @@
 // The modelled shape is the rest state of all three: in the bind pose, without wind, nothing moves (strands: the part of the weight that the modelled shape does not carry
 // by hanging is supported in the head's frame). A bone modelled inside a collision volume keeps its own distance. A teleport or a long pause resets everything.
 #include "PoseTools.h"
+#include "Skirt.h"
 namespace nx::anim {
 struct SpringParams { float stiffness=220.f, damping=14.f, gravity=5.f, drag=.12f, wind=.6f, limitDeg=35.f; };   // stiffness 1/s², damping 1/s, gravity / wind m/s², drag: share of the travel speed felt as air
 struct SoftParams {                                              // axes: x = lateral, y = vertical, z = front (body axes carried by the parent bone)
@@ -49,7 +50,7 @@ private:
   void buildVolumes(); void applyHair(Chain& c); void margins(Chain& c);
   void softStep(Pose& pose,const BoneXform& root,float dt,bool fresh); void jointStep(Pose& pose,const BoneXform& root,float dt,bool fresh); void hairStep(Pose& pose,const BoneXform& root,float dt,bool fresh);
   void hairSub(float h,float f,bool settle); void finish(Chain& c); void tension(const Chain& c); bool contact(Vec3& x,const Vec3& x0,const float* margin,float mu,uint32_t mask,float& side,bool track,Touch* touch,const Vec3* back)const;
-  const Skeleton& sk_; std::vector<Joint> j_; std::vector<Col> c_; std::vector<Soft> soft_; GlobalPose g_; struct Out { Quat q; Vec3 head; }; std::vector<Out> out_;
+  const Skeleton& sk_; Skirt skirt_; std::vector<Joint> j_; std::vector<Col> c_; std::vector<Soft> soft_; GlobalPose g_; struct Out { Quat q; Vec3 head; }; std::vector<Out> out_;
   std::vector<Chain> chain_; std::vector<Seg> seg_; std::vector<Vec3> x_, x0_, v_, gapDir_; std::vector<Touch> touch_; std::vector<float> side_, bindD_, bindM_, gap_; std::vector<Vol> vol_; std::vector<VolS> vs_; int topTorso_=-1; float unit_=1.f, S_=1.f;
   struct Rest { bool on=false; Vec3 p{}, n{0,0,1}; float half=0, wing=0, top=0; } rest_; void backrest(Chain& c);
   Quat rotNow_{}; Vec3 lastRoot_{}, wind_{}; Quat lastRot_{}; float time_=0, maxAngle_=0, maxOffset_=0, dt0_=1.f/60; int age_=0; bool fresh_=true;
