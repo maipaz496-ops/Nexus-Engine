@@ -266,7 +266,7 @@ void main() {
 #endif
 #ifdef NX_CHAR   // never a black cut-out: a soft light from the camera where no other light falls, and a rim from the sky behind
 #ifdef NX_SKIN   // shut-in places keep a warm rest of the light that bounces between skin and skin; the down of the skin shows as a breath of light on the outline
-  { mediump vec3 open_ = vec3(1.0) - shut * vec3(0.66, 0.77, 0.81); amb *= open_; float fz = 1.0 - NoV; amb += amb * (fz * fz * 0.22 * step(0.001, kSheen)); }
+  { mediump vec3 open_ = vec3(1.0) - shut * vec3(0.58, 0.71, 0.75); amb *= open_; float fz = 1.0 - NoV; amb += amb * (fz * fz * 0.22 * step(0.001, kSheen)); }
 #endif
   mediump vec3 rim = (amb * 0.35 + f.aoParams.w * 1.5) * (fr * (0.6 + 0.4 * N.y)); amb += f.aoParams.w * (0.35 + 0.65 * NoV) * saturate(1.0 - 2.0 * lit.g)
 #ifdef NX_SKIN

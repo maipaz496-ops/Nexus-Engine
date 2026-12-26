@@ -20,7 +20,7 @@ const std::vector<MaterialPreset>& materialPresets(){
     {"piel_mate","Mate","skin",                         1.f,  0,   .35f, .22f, .12f, .6f,  .203f, false,{1,1,1},          Grain::Pores,   {.86f,.63f,.51f}},
     {"piel_brillo","Luminosa","skin",                   .82f, 0,   .55f, .20f, .75f, .7f,  .203f, false,{1,1,1},          Grain::Pores,   {.93f,.72f,.60f}},
     {"piel_transpirada","Transpirada","skin",           .55f, 0,   .7f,  .32f, 1.f,  .6f,  .203f, false,{1,1,1},          Grain::Pores,   {.88f,.64f,.52f}},
-    {"ojos_naturales","Naturales","eye",                .1f,  0,   .5f,  .80f, .80f, .5f,  .70f,  false,{1,1,1},          Grain::None,    {.30f,.60f,.85f}},
+    {"ojos_naturales","Naturales","eye",                .1f,  0,   .5f,  .80f, .80f, .5f,  .82f,  false,{1,1,1},          Grain::None,    {.30f,.60f,.85f}},
     {"ojos_llorosos","Llorosos","eye",                  .1f,  0,   .5f,  .80f, 1.f,  .58f, .60f,  false,{1,.96f,.95f},    Grain::None,    {.35f,.62f,.84f}},
     {"ojos_noche","De noche","eye",                     .1f,  0,   .5f,  .85f, .85f, .85f, .75f,  false,{1,1,1},          Grain::None,    {.22f,.45f,.72f}},
     {"ojos_mate","Mate","eye",                          .1f,  0,   .5f,  .50f, .15f, .5f,  .80f,  false,{1,1,1},          Grain::None,    {.36f,.56f,.74f}},

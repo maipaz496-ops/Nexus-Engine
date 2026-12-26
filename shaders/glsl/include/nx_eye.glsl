@@ -6,7 +6,7 @@
   mediump vec3 amb = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.5 + 0.5 * N.y) * f.skyZenith.w; mediump float around = dot(amb, vec3(0.3, 0.5, 0.2)), seen = around * 3.0;   // how much light reaches the eye: it closes the pupil
   // light that comes in on one side of the cornea lands on the other side of the iris, and the bulge of the cornea turns the mirror
   mediump float iris = smoothstep(1.06, 0.94, r2), bulge = 1.15 * smoothstep(1.35, 0.75, r2); vec3 Nc = normalize(N + (T * q.x + B * q.y) * bulge), R = reflect(-V, Nc); float NoV = saturate(dot(Nc, V)), rough2 = mix(0.045, 0.012, kWet);
-  mediump float lid = 1.0 - kLid * (1.15 * smoothstep(0.10, -0.17, q.y)), corner = 1.0 - 0.45 * kLid * smoothstep(0.24, 0.42, abs(q.x)); mediump vec3 lit = vec3(0.0), spec = vec3(0.0); mediump vec2 slope = q * (1.5 / IR);
+  mediump float lid = 1.0 - kLid * (1.15 * smoothstep(0.12, -0.13, q.y)), corner = 1.0 - 0.45 * kLid * smoothstep(0.24, 0.42, abs(q.x)); mediump vec3 lit = vec3(0.0), spec = vec3(0.0); mediump vec2 slope = q * (1.5 / IR);
   for (uint i = 0u; i < min(f.counts.x, 2u); i++) {
     mediump vec3 L = -lights[i].directionType.xyz, c = lights[i].color.rgb; mediump float NoL = dot(N, L), sh = 0.0;
     if (NoL > -0.3) { sh = 0.4 * sunShadow(i, Ng) + 0.3 * (sunShadow(i, Ng + T * 3.0) + sunShadow(i, Ng - T * 3.0)); sh = mix(sh, 0.18 + 0.64 * sh, iris); }      // the cornea spreads the light: no hard edge of a shadow across the iris
@@ -24,6 +24,7 @@
   vec3 Vt = vec3(dot(V, T), dot(V, B), max(dot(V, N), 0.25)); vec2 p = q - Vt.xy * (kDepth * 0.075 * flat_ / Vt.z); float pr = length(p) / IR, open_ = mix(0.60, 0.34, seen / (seen + 0.55)) * (0.4 + 1.2 * kPupil);
   if (pr < 1.0) { float t = pr < open_ ? pr / open_ * PUPIL : PUPIL + (pr - open_) / (1.0 - open_) * (1.0 - PUPIL); p *= t / max(pr, 1e-3); }
   mediump vec3 eye = TEX(tBase, p + 0.5).rgb * materials[mi].baseColor.rgb; eye *= 1.0 - 0.35 * iris * kDepth * smoothstep(0.55, 1.0, r2);   // the rim of the cornea shades the edge of the iris
+  { mediump float strong = dot(lit, vec3(0.3, 0.5, 0.2)); lit /= 1.0 + 0.75 * iris * strong; }      // full sun does not wash the colour out of the iris
   col = eye * (lit * mix(1.0, 1.25, iris) + fill) * (lid * corner);
   // the wet surface: the sky, a soft window of light that makes the look alive in the shade too, and the line of tears on the lower lid
   mediump float fr = 1.0 - NoV; fr *= fr; fr *= fr; mediump float F = (0.03 + 0.03 * kWet) + 0.8 * fr; vec3 H = normalize(2.0 * V + vec3(0.0, 0.62, 0.0) + cross(vec3(0.0, 1.0, 0.0), V) * 0.40);

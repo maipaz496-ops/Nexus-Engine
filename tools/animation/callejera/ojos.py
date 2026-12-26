@@ -10,10 +10,10 @@ def paint(n=512,seed=4):
         g=r.random((rad,k)).astype(np.float32);g=np.c_[g[:,-2:],g,g[:,:2]];return cv2.remap(g,((A*k+1.5)%(k+4)).astype(np.float32),(np.clip((R-lo)/(hi-lo),0,1)*(rad-1)).astype(np.float32),cv2.INTER_CUBIC,borderMode=cv2.BORDER_REPLICATE)
     t=np.clip((R-PUPIL)/(1-PUPIL),0,1);f=.45*ang(70,4)+.35*ang(150,6)+.2*ang(320,5);f=np.clip((f-.28)*2.1,0,1);dark=np.clip(ang(46,3)*1.6-.95,0,1);wave=.10*(ang(34,1+1)-.5)
     c=lambda *v:np.array(v,float)[None,None]
-    inner,mid,outer,ring=c(.40,.62,.70),c(.17,.45,.68),c(.075,.24,.46),c(.018,.045,.085)          # linear light: light blue, darker to the rim
+    inner,mid,outer,ring=c(.27,.50,.62),c(.085,.31,.58),c(.030,.135,.36),c(.008,.022,.055)          # linear light: light blue, darker to the rim
     k1=np.clip((t+wave)/.42,0,1)[...,None];k2=np.clip((t+wave-.45)/.5,0,1)[...,None];col=inner*(1-k1)+mid*k1;col=col*(1-k2)+outer*k2
     col=col*(.50+.85*f[...,None])*(1-.45*(dark*np.clip(t*3,0,1))[...,None]);co=np.exp(-((t-.23-wave)/.055)**2)*(.4+.6*f);col=col*(1+.55*co[...,None])          # collarette: the raised, lighter ring
-    q=np.clip((R-.86)/.14,0,1)**1.5;col=col*(1-.86*q[...,None])+ring*(.86*q)[...,None];p=np.clip((PUPIL+.02-R)/.035,0,1)[...,None];col=col*(1-p)+.0025*p
+    q=np.clip((R-.80)/.17,0,1)**1.4;col=col*(1-.86*q[...,None])+ring*(.86*q)[...,None];p=np.clip((PUPIL+.02-R)/.035,0,1)[...,None];col=col*(1-p)+.0025*p
     sc=np.ones((S,S,3))*c(.57,.505,.49);edge=np.clip((np.abs(X)-.24)/.20,0,1);inn=np.clip((-X-.17)/.20,0,1);sc=sc*(1-.55*edge[...,None]*c(.10,.30,.30))*(1-inn[...,None]*c(.03,.24,.22))
     lo=cv2.resize(r.random((24,24)).astype(np.float32),(S,S),interpolation=cv2.INTER_CUBIC);sc*=(1-.07*lo)[...,None]*c(1,1,1)
     v=np.zeros((S,S),np.float32)
