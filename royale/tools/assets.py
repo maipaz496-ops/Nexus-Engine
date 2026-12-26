@@ -78,7 +78,7 @@ def island():
     sheet('hojas_pino', 512, 256, pine); sheet('hojas_palma', 512, 128, palm); sheet('hojas_pasto', 256, 256, tuft)
     r = cv2.imread(f'{R}/assets/textures/terrain/proc_rock_1k.jpg'); ktx('roca', r[..., ::-1])
 # ---------------------------------------------------------------- atlas: 1024 x 512, ink only
-W, HH, PX = 1024, 512, 44
+W, HH, PX = 1024, 1024, 44
 def icon(draw, n=96):
     a = np.zeros((n, n), 'u1'); s = ca.ImageSurface.create_for_data(memoryview(np.zeros((n, n, 4), 'u1')).cast('B'), ca.FORMAT_ARGB32, n, n); c = ca.Context(s); c.scale(n / 96, n / 96); c.set_source_rgba(1, 1, 1, 1); c.set_line_cap(1); c.set_line_join(1); draw(c); s.flush(); return np.frombuffer(s.get_data(), 'u1').reshape(n, n, 4)[..., 3].copy()
 def limb(c, w, *p):
@@ -107,6 +107,20 @@ def chute(c): c.move_to(8, 46); c.curve_to(12, 8, 84, 8, 88, 46); c.curve_to(76,
 def people(c): head(c, 48, 26, 12); c.move_to(24, 78); c.curve_to(24, 50, 34, 44, 48, 44); c.curve_to(62, 44, 72, 50, 72, 78); c.close_path(); c.fill()
 def clock(c): c.set_line_width(8); c.arc(48, 48, 32, 0, 2 * math.pi); c.stroke(); limb(c, 7, (48, 28), (48, 50), (62, 58))
 ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=again, heart=heart, bolt=bolt, mark=mark, shot=shot, aim=aim, reload=reload, nade=nade, heal=heal, bag=bag, take=take, knife=knife, plane=arrow, map=chart, chute=chute, people=people, clock=clock)
+AW, AH = 336, 112
+def arms():      # side views of our own arms (armas.bin): white, with the joints of the pieces drawn in
+    import struct
+    b = open(O + '/models/armas.bin', 'rb').read(); o = 8; out = []; K = 4
+    for n in range(7):
+        nv, ni = struct.unpack_from('<II', b, o); o += 8; v = np.frombuffer(b, '<f4', nv * 8, o).reshape(-1, 8); o += nv * 32; i = np.frombuffer(b, '<u4', ni, o).reshape(-1, 3); o += ni * 4
+        p = v[:, :3]; lo, hi = p.min(0), p.max(0); k = min((AW - 10) / (hi[2] - lo[2]), (AH - 10) / (hi[1] - lo[1])) * K; X = (p[:, 2] - (lo[2] + hi[2]) / 2) * k + AW * K / 2; Y = AH * K / 2 - (p[:, 1] - (lo[1] + hi[1]) / 2) * k
+        D = np.full((AH * K, AW * K), 9., 'f4'); S = np.zeros((AH * K, AW * K), 'f4'); t = i[np.argsort(-p[i, 0].mean(1))]      # far pieces first
+        for f in t:
+            q = np.round(np.stack([X[f], Y[f]], 1) * 16).astype('i4'); cv2.fillConvexPoly(D, q, float(p[f, 0].mean()), shift=4); cv2.fillConvexPoly(S, q, float(abs(v[f, 3].mean())), shift=4)
+        ink = (D < 5).astype('f4'); e = np.zeros_like(D); d = np.where(D < 5, D, 0)
+        for ax in (0, 1): g = np.abs(np.roll(d, 2, ax) - np.roll(d, -2, ax)) > .0035; e = np.maximum(e, g & (cv2.erode(ink, np.ones((9, 9))) > 0))
+        a = ink * (.80 + .20 * S) * (1 - .72 * cv2.GaussianBlur(e.astype('f4'), (0, 0), 1.6)); out.append((cv2.resize(a, (AW, AH), interpolation=cv2.INTER_AREA) * 255).clip(0, 255).astype('u1'))
+    return out
 def atlas():
     F = ImageFont.truetype(R + '/platform/android/app/src/main/res/font/rajdhani_bold.ttf', PX); im = Image.new('L', (W, HH), 0); d = ImageDraw.Draw(im); x, y, L = 2, 2, 56; out = []
     for ch in [chr(c) for c in range(33, 127)] + list('áéíóúüñÁÉÍÓÚÑ¡¿·'):
@@ -117,8 +131,12 @@ def atlas():
     for n, f in ICONS.items():
         if x + 100 > W: x, y = 2, y + 100
         A[y:y + 96, x:x + 96] = icon(f); ic.append((n, x, y)); x += 100
-    assert y + 96 <= HH, y; cv2.imwrite(O + '/textures/ui.png', A)
+    y += 100; x = 2; ar = []
+    for a in arms():
+        if x + AW > W: x, y = 2, y + AH + 2
+        A[y:y + AH, x:x + AW] = a; ar.append((x, y)); x += AW + 2
+    assert y + AH <= HH, y; cv2.imwrite(O + '/textures/ui.png', A)
     with open(H + '/../src/atlas.inc', 'w') as f:
         f.write('// made by royale/tools/assets.py\nstruct Glyph { uint32_t code; float x, y, w, advance; };\ninline constexpr float kAtlasW=%d, kAtlasH=%d, kGlyphH=%d, kGlyphPx=%d, kGlyphBase=40, kSpace=%.2ff, kIconPx=96;\n' % (W, HH, L, PX, F.getlength(' ')))
-        f.write('inline constexpr Glyph kGlyphs[]={' + ','.join('{%d,%d,%d,%d,%.2ff}' % g for g in out) + '};\nenum class Icon { ' + ', '.join(n.capitalize() for n, *_ in ic) + ' };\ninline constexpr float kIcons[][2]={' + ','.join('{%d,%d}' % (a, b) for _, a, b in ic) + '};\n')
+        f.write('inline constexpr Glyph kGlyphs[]={' + ','.join('{%d,%d,%d,%d,%.2ff}' % g for g in out) + '};\nenum class Icon { ' + ', '.join(n.capitalize() for n, *_ in ic) + ' };\ninline constexpr float kIcons[][2]={' + ','.join('{%d,%d}' % (a, b) for _, a, b in ic) + '};\ninline constexpr float kArmW=%d, kArmH=%d, kArmAt[][2]={' % (AW, AH) + ','.join('{%d,%d}' % q for q in ar) + '};      // side views, in the order of rules/Items.cs\n')
 if __name__ == '__main__': only = set(sys.argv[1:]); [f() for n, f in (('telas', surfaces), ('isla', island), ('hojas', leaves), ('ui', atlas)) if not only or n in only]; os.system(f'du -sh {O}')

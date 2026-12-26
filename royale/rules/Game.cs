@@ -1,6 +1,6 @@
 // One call per picture: what the body did goes in, what it may do and the lines for the screen come out.
 // Two stages share it: the training ground, where death lasts 2.5 s, and the match (Match.cs), where it is the end.
-// Lines: "kind|text". Kinds: goal, note, big; slot|n|name|rounds|1 if in hand; near|uid|name|note; row|item|name|note|verb (the bag); play|text; end|1 if won|title; stat|name|value.
+// Lines: "kind|text". Kinds: goal, note, big; slot|n|name|rounds|0 on the back, 1 in hand, 2 in hand and nearly empty|item|size of the magazine|AUTO or UNO; near|uid|name|note; row|item|name|note|verb (the bag); play|text; end|1 if won|title; stat|name|value.
 using System.Globalization;
 
 namespace Royale;
@@ -166,7 +166,7 @@ public sealed class Game
         }
         if (match is null && body.Alive) lines.Append("play|JUGAR\n");
         if (!body.Alive) return Goal(i) + "\nbig|Eliminada"; lines.Append(Goal(i)); if (noteLeft > 0) lines.Append("\nnote|").Append(note);
-        for (var s = 0; s < Fighter.Slots; s++) if (me.Hands[s] is { } h && !(h.W.Melee && me.Hands.Count(q => q is not null) == 1)) lines.Append("\nslot|").Append(s).Append('|').Append(Items.All[h.W.Item].Name).Append('|').Append(h.W.Melee ? "" : $"{h.Mag}/{me.Count(h.W.Ammo)}").Append('|').Append(s != me.Slot ? 0 : !h.W.Melee && h.Mag * 5 <= h.W.Mag ? 2 : 1);
+        for (var s = 0; s < Fighter.Slots; s++) if (me.Hands[s] is { } h && !(h.W.Melee && me.Hands.Count(q => q is not null) == 1)) lines.Append("\nslot|").Append(s).Append('|').Append(Items.All[h.W.Item].Name).Append('|').Append(h.W.Melee ? "" : $"{h.Mag}/{me.Count(h.W.Ammo)}").Append('|').Append(s != me.Slot ? 0 : !h.W.Melee && h.Mag * 5 <= h.W.Mag ? 2 : 1).Append('|').Append(h.W.Item).Append('|').Append(h.W.Mag).Append('|').Append(h.W.Melee ? "" : h.W.Auto ? "AUTO" : "UNO");
         var shown = 0; foreach (var g in Range.Near(i.X, i.Y, i.Z)) { if (shown++ == 4) break; var t = Items.All[g.Item]; lines.Append("\nnear|").Append(g.Uid).Append('|').Append(t.Name).Append('|').Append(t.Kind is Kind.Weapon or Kind.Vest or Kind.Helmet or Kind.Pack ? "" : "x" + g.Count); }
         lines.Append($"\nbag|{me.Load:0}/{me.Room:0}"); foreach (var (item, n) in me.Bag) lines.Append("\nrow|").Append(item).Append('|').Append(Items.All[item].Name).Append("|x").Append(n).Append('|').Append(Items.All[item].Kind == Kind.Heal ? "Usar" : "");
         return lines.ToString();
