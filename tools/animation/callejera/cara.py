@@ -34,8 +34,17 @@ for lo in range(0,96,8):
     k=(az>=lo)&(az<lo+8)&(P0[:,1]>1.462)&(P0[:,1]<1.535)&(n0[:,1]<-.30)&(n0[:,1]>-.62)&(np.hypot(P0[:,0],P0[:,2])>.045)
     if k.sum()>2:K.append([lo+4,np.median(P0[k][:,1])])
 K=np.array(K);jy=np.interp(az,K[:,0],cv2.GaussianBlur(K[:,1:].astype(np.float32),(1,3),1,borderType=cv2.BORDER_REPLICATE).ravel());side=sm(az,8,22)*(1-sm(az,84,100))*(np.hypot(P0[:,0],P0[:,2])>.045)*(P0[:,1]>1.45);dy=P0[:,1]-jy
-P+=n0*((.0010*g(dy-.004,.007)-.0016*g(dy+.010,.008))*side)[:,None];print('jaw',K.round(3).tolist(),'moved at most %.1f mm'%(np.linalg.norm(P-P0,axis=1).max()*1000))
-n1=smooth(P,H['F']);N=H['NORMAL']+(n1-n0);N/=np.linalg.norm(N,axis=1,keepdims=True);E=G['calle_ojos'];E['POSITION']=eyes(E['POSITION'])
+P+=n0*((.0014*g(dy-.004,.007)-.0022*g(dy+.010,.008))*side)[:,None]
+for s in(-1,1):          # a grown woman's bones: cheekbone out, the cheek under it in; the chin a touch longer
+    q=P0-np.array([s*.053,1.5545,.066]);P+=n0*(.0016*np.exp(-(q[:,0]/.016)**2-(q[:,1]/.009)**2-(q[:,2]/.024)**2))[:,None];q=P0-np.array([s*.050,1.5265,.062]);P-=n0*(.0024*np.exp(-(q[:,0]/.016)**2-(q[:,1]/.013)**2-(q[:,2]/.022)**2))[:,None]
+d=np.hypot(P0[:,0]/.022,(P0[:,1]-1.489)/.016);P+=np.array([0,-.0026,.0008])*(np.exp(-d**2)*sm(P0[:,2],.045,.07))[:,None]
+print('jaw',K.round(3).tolist(),'moved at most %.1f mm'%(np.linalg.norm(P-P0,axis=1).max()*1000))
+n1=smooth(P,H['F']);N=H['NORMAL']+(n1-n0);N/=np.linalg.norm(N,axis=1,keepdims=True)
+# the lower rim of the head lies down on the neck of the body: no step, no ring of light
+import trimesh
+_F=H['F'];_,w_=np.unique(P0.round(5),axis=0,return_inverse=True);w_=w_.ravel();e_=np.sort(np.r_[w_[_F[:,:2]],w_[_F[:,1:]],w_[_F[:,[0,2]]]],axis=1);u_,c_=np.unique(e_,axis=0,return_counts=True);rim=np.isin(w_,np.unique(u_[c_==1]))&(P0[:,1]<1.455);BB=G['calle_piel'];tm=trimesh.Trimesh(BB['POSITION'],BB['F'],process=False)
+near=np.where(P0[:,1]<1.50)[0];dr=np.sqrt(((P0[near][:,None]-P0[rim][None])**2).sum(2)).min(1);wt=1-sm(dr,.001,.024);cp,_,ti=trimesh.proximity.closest_point(tm,P[near]);bc=trimesh.triangles.points_to_barycentric(tm.triangles[ti],cp);bn=(BB['NORMAL'][BB['F'][ti]]*bc[...,None]).sum(1);bn/=np.linalg.norm(bn,axis=1,keepdims=True)
+P[near]=P[near]*(1-wt[:,None])+(cp+bn*.0007)*wt[:,None];N[near]=N[near]*(1-wt[:,None])+bn*wt[:,None];N/=np.linalg.norm(N,axis=1,keepdims=True);print('rim moved at most %.1f mm'%(np.linalg.norm(P[near]-P0[near],axis=1)[wt>.9].max()*1000));E=G['calle_ojos'];E['POSITION']=eyes(E['POSITION'])
 # ---- lid line and lashes. The old lashes and the band share one point of the UV: the band gets its width in v, the lashes go
 U=H['TEXCOORD_0'];F=H['F'];c=U[F].mean(1);bar=(c[:,0]>.262)&(c[:,0]<.416)&(c[:,1]>.808)&(c[:,1]<.842);_,w=np.unique(P0.round(5),axis=0,return_inverse=True);w=w.ravel()
 from scipy.sparse import coo_matrix;from scipy.sparse.csgraph import connected_components
@@ -65,7 +74,24 @@ for s in(-1,1):
     lo=np.array([P[t][P[t][:,1].argmax()] for t in lowTri if P0[t[0]][0]*s>0]);li=[t[P[t][:,1].argmax()] for t in lowTri if P0[t[0]][0]*s>0];o_=np.argsort(lo[:,0]);lo=lo[o_];li=[li[i] for i in o_]
     for x in np.linspace(lo[0,0],lo[-1,0],15):
         a=np.array([x+rng.normal(0,.0004),np.interp(x,lo[:,0],lo[:,1]),np.interp(x,lo[:,0],lo[:,2])]);k=li[np.abs(lo[:,0]-x).argmin()];D=np.array([s*.25+(x-s*.038)*9,-.75,.7]);D/=np.linalg.norm(D);ribbon(a,D,.0024*rng.uniform(.6,1.1),.00036,(H['JOINTS_0'][k],H['WEIGHTS_0'][k]),.25,np.array([1.,0,0]))
-F2=np.r_[F[keep],np.array(add['F'])];cat=lambda k,a:np.r_[a,np.array(add[k])];P=cat('P',P);N=cat('N',N);U=cat('U',U);Jn=np.r_[H['JOINTS_0'],np.array(add['J'])];Wn=np.r_[H['WEIGHTS_0'],np.array(add['W'])];print('lashes: %d hairs, head %d -> %d triangles'%(len(add['F'])//5,len(F),len(F2)))
+# eyebrows: hairs lying on the skin; the picture under them only has a soft shadow
+f0=F[(U[F][...,1]<.17).all(1)&(U[F][...,1]>.09).all(1)&(U[F][...,0]>.28).all(1)&(U[F][...,0]<.72).all(1)];hd=[jn.index('mixamorig:Head'),0,0,0]
+def onskin(u,v):
+    a=U[f0];d=(a[:,1]-a[:,0]);e=(a[:,2]-a[:,0]);q=np.array([u,v])-a[:,0];det=d[:,0]*e[:,1]-d[:,1]*e[:,0];det=np.where(abs(det)<1e-12,1e-12,det);s=(q[:,0]*e[:,1]-q[:,1]*e[:,0])/det;t=(d[:,0]*q[:,1]-d[:,1]*q[:,0])/det;i=np.maximum.reduce([-s,-t,s+t-1]).argmin();w3=np.array([1-s[i]-t[i],s[i],t[i]]);return w3@P[f0[i]],w3@N[f0[i]]
+bx=np.array([314,330,355,385,415,440,463]);bt=np.array([136,132,128.5,126.8,127.5,130.5,135]);bb=np.array([137.5,134.5,132.5,132.5,135.5,140.5,143])
+for side_ in(0,1):
+    for k_ in range(150):
+        u=315+147*((k_+rng.random())/150)**.92;t=rng.random();s_=(u-315)/147
+        if s_>.90 and rng.random()<.45:continue
+        v=np.interp(u,bx,bb)*(1-t)+np.interp(u,bx,bt)*t;ang=np.interp(s_,[0,.35,.7,.88,1],[.06,.14,.34,.80,1.25])+rng.normal(0,.09)+(.5-t)*.45;L=np.interp(s_,[0,.5,1],[6.5,9.5,8])*rng.uniform(.65,1.15);wd=np.interp(s_,[0,.75,1],[.00040,.00042,.00026])*rng.uniform(.8,1.15);b0=cnt[0];pts=[]
+        for q_ in(0,.5,1.):
+            an=ang*(1-.5*q_);uu,vv_=(u-L*q_*np.cos(an))/S,(v-L*q_*np.sin(an))/S;uu=1-uu if side_ else uu;p_,n_=onskin(uu,vv_);pts.append((p_+n_*(.00035+.0006*q_*(1.3-q_)),n_))
+        dr_=pts[2][0]-pts[0][0]
+        for q_,(p_,n_) in enumerate(pts):
+            fl=np.cross(n_,dr_);fl/=max(np.linalg.norm(fl),1e-9)
+            for sgn in((-1,1) if q_<2 else(0,)):add['P'].append(p_+fl*sgn*wd*(.5 if q_==0 else .36));add['N'].append(n_/np.linalg.norm(n_));add['U'].append([.275,.826-.008*q_]);add['J'].append(hd);add['W'].append([1,0,0,0])
+        add['F']+=[[b0,b0+1,b0+3],[b0,b0+3,b0+2],[b0+2,b0+3,b0+4]];cnt[0]+=5
+F2=np.r_[F[keep],np.array(add['F'])];cat=lambda k,a:np.r_[a,np.array(add[k])];P=cat('P',P);N=cat('N',N);U=cat('U',U);Jn=np.r_[H['JOINTS_0'],np.array(add['J'])];Wn=np.r_[H['WEIGHTS_0'],np.array(add['W'])];print('hairs added: head %d -> %d triangles'%(len(F),len(F2)))
 H.update(POSITION=P,NORMAL=N,TEXCOORD_0=U,F=F2,JOINTS_0=Jn,WEIGHTS_0=Wn)
 # ------------------------------------------------------------------------------------------------ where every texel lies on the body
 def raster(P,N,U,F,n=S):
@@ -151,14 +177,14 @@ for n,al in((210,.50),(70,.85)):
         u=314+149*rng.beta(1.25,1.05);t=rng.random();a,c_=np.interp(u,sx,top),np.interp(u,sx,bot);v=c_+(a-c_)*t;s=(u-314)/149;ang=np.interp(s,[0,.35,.7,.88,1],[.10,.20,.42,.85,1.25])+rng.normal(0,.10)+(.5-t)*.35;L=np.interp(s,[0,.5,1],[7,10,8.5])*rng.uniform(.7,1.15);fade=min(1,np.interp(s,[0,.06,.80,1],[.35,1,1,.30]));p=[]
         for q_ in np.linspace(0,1,7):an=ang*(1-.45*q_);p.append(((u-x0-L*q_*np.cos(an))*Q,(v-y0+1-L*q_*np.sin(an))*Q))
         l=np.zeros_like(br,np.uint8);cv2.polylines(l,[np.array(p,np.int32)],False,255,2 if rng.random()<.6 else 3,cv2.LINE_AA);br=np.maximum(br,0)+l/255.*al*fade*(1-br)
-br=cv2.resize(br,(190,90),interpolation=cv2.INTER_AREA);A=np.zeros((S,S),np.float32);A[95:185,290:480]=br;A=np.maximum(A,A[:,::-1]);under=blur(A,5)*.35;new=new*(1-(np.clip(under,0,.3))[...,None]*np.array([.35,.5,.45]));new=new*(1-(A*.86)[...,None])+np.array([84.,55.,49.])*(A*.86)[...,None]
+br=cv2.resize(br,(190,90),interpolation=cv2.INTER_AREA);A=np.zeros((S,S),np.float32);A[95:185,290:480]=br;A=np.maximum(A,A[:,::-1]);A=np.clip(blur(A,2.2)*.75,0,.42)*(1-.75*sm(np.abs(X-512),62,40))*sm(np.abs(X-512),46,78);under=blur(A,5)*.35;new=new*(1-(np.clip(under,0,.3))[...,None]*np.array([.35,.5,.45]));new=new*(1-(A*.86)[...,None])+np.array([84.,55.,49.])*(A*.86)[...,None]
 # the lid line and the lashes: v runs across the band; a thin soft brown line at the edge of the lid, then skin
 u0,u1,v0,v1=int(.262*S),int(.418*S),int(.806*S),int(.842*S);vv=(Y[v0:v1,u0:u1]/S-.810)/.026;kk=sm(vv,.52,.86)[...,None];sk=np.array([214.,158.,142.])*(1-.18*sm(vv,.2,.6))[...,None];new[v0:v1,u0:u1]=sk*(1-kk)+np.array([46.,31.,29.])*kk;z=X[v0:v1,u0:u1]<.300*S;t=np.clip(1-(Y[v0:v1,u0:u1]/S-.814)/.020,0,1)[...,None];new[v0:v1,u0:u1]=np.where(z[...,None],np.array([34.,24.,23.])*(1-t)+np.array([74.,52.,48.])*t,new[v0:v1,u0:u1])
 b1=(X>.262*S)&(X<.344*S)&(Y>.8445*S)&(Y<.880*S);k=sm(Y,884,889)[...,None]*.75;new=np.where(b1[...,None],np.array([228.,176.,156.])*(1-k)+np.array([60.,40.,37.])*k,new)          # the skin of the lids
 put(i,np.clip(new+.5,0,255).astype(np.uint8)[...,::-1],95);cv2.imwrite('/tmp/cara_base.png',np.clip(new,0,255).astype(np.uint8)[...,::-1])
 # ------------------------------------------------------------------------------------------------ thin strands: closed along their length, soft across, so that the cut-out does not break them into dots
 for n in('pelo_flequillo','pelo_alfa'):
-    i=image(n,'b');im=pic(i);a=im[...,3].astype(np.float32)/255;s=cv2.GaussianBlur(a,(1,0) if 0 else (3,25),sigmaX=.75,sigmaY=4.5);a2=np.maximum(s,cv2.GaussianBlur(a,(3,9),sigmaX=.6,sigmaY=1.6)*.96);t=np.quantile(a2,1-(a>.5).mean());a2=np.clip((a2-t)*1.15+.5,0,1);im[...,3]=(a2*255+.5).astype(np.uint8);put(i,im)
+    i=image(n,'b');im=pic(i);a=im[...,3].astype(np.float32)/255;s=cv2.GaussianBlur(a,(1,0) if 0 else (5,25),sigmaX=1.05,sigmaY=4.5);a2=np.maximum(s,cv2.GaussianBlur(a,(3,9),sigmaX=.6,sigmaY=1.6)*.96);t=np.quantile(a2,1-(a>.5).mean());a2=np.clip((a2-t)*1.15+.5,0,1);im[...,3]=(a2*255+.5).astype(np.uint8);put(i,im)
 # ------------------------------------------------------------------------------------------------ write
 def store(idx,arr,ty,ct):ac=j['accessors'][idx];ac['count']=len(arr);VW[ac['bufferView']]=arr.astype({5126:'<f4',5121:'u1',5123:'<u2'}[ct]).tobytes();ac['componentType']=ct;ac.pop('byteOffset',None)
 for n,D in(('calle_cabeza',H),('calle_ojos',E)):
