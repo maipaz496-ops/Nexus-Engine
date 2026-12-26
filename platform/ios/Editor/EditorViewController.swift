@@ -50,7 +50,12 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
       let r = parseJSON(bridge.perform("anim.importBundled", args: toJSON(["name": "cuerpo.glb"])))
       guard r.bool("ok"), let id = r["id"] else { report(toJSON(r)); return }
       _ = bridge.perform("wardrobe.wear", args: toJSON(["id": id, "garment": "vestido_blanco"])); _ = bridge.perform("wardrobe.wear", args: toJSON(["id": id, "garment": "zapatillas_blancas"]))
-      _ = bridge.perform("edit.focus", args: "{}"); report(bridge.perform("scene.save", args: "{}")); return
+      if let floor = parseJSON(bridge.perform("create.floor", args: "{}"))["id"] { _ = bridge.perform("object.setTransform", args: toJSON(["id": floor, "component": "position", "value": [0, 0, 0]])); _ = bridge.perform("object.setTransform", args: toJSON(["id": floor, "component": "scale", "value": [4, 1, 4]])) }
+      _ = bridge.perform("create.directionalLight", args: "{}")
+      _ = bridge.perform("select", args: toJSON(["id": id])); _ = bridge.perform("player.set", args: "{}")
+      report(bridge.perform("scene.save", args: "{}"))
+      DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in _ = self?.bridge?.perform("edit.focus", args: "{}") }      // her size is known once the model is loaded
+      return
     }
     guard let rel = ProjectStore.sceneToResume(projectURL) else { return }
     report(bridge.perform("scene.load", args: toJSON(["path": rel])))

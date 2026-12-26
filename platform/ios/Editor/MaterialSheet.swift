@@ -18,7 +18,7 @@ final class MaterialSheet: UIView, UIColorPickerViewControllerDelegate {
   private let title = UILabel(), kindRow = UIStackView(), chipRow = UIStackView(), knobRow = UIStackView()
   private let kindScroll = UIScrollView(), chipScroll = UIScrollView(), knobScroll = UIScrollView()
   private let slider = ThumbSlider(), value = UILabel(), colorButton = UIButton(type: .system), sliderRow = UIStackView()
-  private let previous = BoxButton(type: .system), next = BoxButton(type: .system), before = BoxButton(type: .system), undo = BoxButton(type: .system), done = BoxButton(type: .system)
+  private let previous = BoxButton(type: .system), following = BoxButton(type: .system), before = BoxButton(type: .system), undo = BoxButton(type: .system), done = BoxButton(type: .system)
 
   override init(frame: CGRect) { super.init(frame: frame); build() }
   required init?(coder: NSCoder) { fatalError() }
@@ -45,7 +45,7 @@ final class MaterialSheet: UIView, UIColorPickerViewControllerDelegate {
   func reload() {
     guard !path.isEmpty, let m = panel?().arr("materials").first(where: { $0.str("path") == path }) else { title.text = parts.isEmpty ? "" : parts[part].name; return }
     kind = m.str("kind"); preset = m.str("preset"); knobs = m.arr("knobs")
-    title.text = parts[part].name; previous.isHidden = parts.count < 2; next.isHidden = parts.count < 2
+    title.text = parts[part].name; previous.isHidden = parts.count < 2; following.isHidden = parts.count < 2
     fillKinds(); fillChips(); fillKnobs()
   }
 
@@ -118,14 +118,14 @@ final class MaterialSheet: UIView, UIColorPickerViewControllerDelegate {
     let bar = UIView(); bar.backgroundColor = UIColor.white.withAlphaComponent(0.4); bar.layer.cornerRadius = 2.5
     title.font = .systemFont(ofSize: 20, weight: .bold); title.textColor = .white; title.textAlignment = .center; title.adjustsFontSizeToFitWidth = true
     icon(previous, "chevron.left", "Parte anterior") { [weak self] in guard let s = self else { return }; s.show(s.part - 1) }
-    icon(next, "chevron.right", "Parte siguiente") { [weak self] in guard let s = self else { return }; s.show(s.part + 1) }
+    icon(following, "chevron.right", "Parte siguiente") { [weak self] in guard let s = self else { return }; s.show(s.part + 1) }
     icon(undo, "arrow.uturn.backward", "Deshacer") { [weak self] in _ = self?.perform?("edit.undo", [:]); self?.reload() }
     icon(done, "checkmark", "Listo") { [weak self] in self?.close() }
     before.style(onDark: true, corner: 14); before.setTitle("Antes", for: .normal); before.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold); before.widthAnchor.constraint(equalToConstant: 66).isActive = true; before.heightAnchor.constraint(equalToConstant: 48).isActive = true
     before.accessibilityHint = "Mantené apretado para ver cómo estaba"
     before.addAction(UIAction { [weak self] _ in self?.compare(true) }, for: .touchDown)
     before.addAction(UIAction { [weak self] _ in self?.compare(false) }, for: [.touchUpInside, .touchUpOutside, .touchCancel])
-    let top = UIStackView(arrangedSubviews: [previous, title, next, before, undo, done]); top.spacing = 6; top.alignment = .center; title.setContentHuggingPriority(.defaultLow, for: .horizontal); title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    let top = UIStackView(arrangedSubviews: [previous, title, following, before, undo, done]); top.spacing = 6; top.alignment = .center; title.setContentHuggingPriority(.defaultLow, for: .horizontal); title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     slider.addAction(UIAction { [weak self] _ in guard let s = self else { return }; s.showValue(); s.send("material.preview", s.knob, Double(s.slider.value)) }, for: .valueChanged)      // live
     slider.addAction(UIAction { [weak self] _ in guard let s = self else { return }; let v = Double(s.slider.value); s.send("material.setParam", s.knob, v); s.remember(NSNumber(value: v)) }, for: [.touchUpInside, .touchUpOutside, .touchCancel])      // one step to undo
     value.font = .monospacedDigitSystemFont(ofSize: 20, weight: .semibold); value.textColor = .white; value.textAlignment = .right; value.widthAnchor.constraint(equalToConstant: 46).isActive = true
