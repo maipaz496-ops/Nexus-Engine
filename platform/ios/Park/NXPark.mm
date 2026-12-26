@@ -31,7 +31,7 @@ void run(){
       nx::play::HostDesc hd; hd.assetsRoot=g.assets; hd.projectDir=g.data; hd.width=w; hd.height=h; hd.deviceMemory=g.memory; hd.quality=nx::play::Quality::Low; hd.economy=0; hd.frameMs=16.7f; hd.samples=4; host=std::make_unique<nx::play::PlayHost>(); bool ok=false;
       try{ ok=host->start(*dev,hd,&err); } catch(const std::exception& e){ err=e.what(); }
       if(!ok){ status("error: "+err+" ["+gpu+"]"); dead=true; continue; }
-      host->attachAudio(nx::audio::makeAppleAudioBackend()); last=std::chrono::steady_clock::now(); continue; }
+      if(![[NSUserDefaults standardUserDefaults] boolForKey:@"prueba"]) host->attachAudio(nx::audio::makeAppleAudioBackend());      /* the test machine has no sound: its audio service times out and closes the app */ last=std::chrono::steady_clock::now(); continue; }
     if(volume!=vol){ volume=vol; host->setVolume(vol*1.25f); }
     if(sized) host->resize(w,h);
     host->move(mx,my); host->drive(steer,gas,brake,hand); if(act) host->carAction(); if(lamps) host->carLights(); if(shift) host->carShift(shift); if(manual) host->carManual(); if(use) host->use(); if(floor>=0) host->goToFloor(floor);
