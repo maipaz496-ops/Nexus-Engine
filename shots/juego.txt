@@ -1,0 +1,2 @@
+NEXUS demo juego sheet false status Optional("{\"objects\":3,\"selected\":1,\"scene\":\"Scenes/Untitled.nxscene\",\"gpuMs\":0.241163,\"passes\":10,\"shadowViews\":2,\"shadowDrawCalls\":4,\"probeFaces\":0,\"renderScale\":0.85,\"renderWidth\":1122,\"renderHeight\":1414,\"skinnedDrawn\":9,\"textureMB\":172.02605438232422,\"dirty\":false,\"player\":true,\"playerCamera\":\"third\",\"playing\":true,\"paused\":false,\"drawCalls\":23,\"drawn\":10,\"culled\":1,\"lights\":2,\"errors\":0,\"warnings\":0,\"revision\":51}")
+com.nexus.engine.editor: 24935
