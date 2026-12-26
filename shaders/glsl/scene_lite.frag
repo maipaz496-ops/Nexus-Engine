@@ -5,6 +5,7 @@ precision highp float; precision highp int;
 //   one or two directional lights (sun / moon) with a single 4-tap shadow lookup, Lambert street lamps, analytic sky ambient (no probes, DFG table, SSAO, planar copy),
 //   textures only when the material really has them, 16-bit maths (mediump) for colours, and no `discard` in the opaque variant so tile GPUs can reject hidden pixels.
 //   Characters (-DNX_CHAR, picked by MaterialSwitch, the city never pays for it): fs_lite_char (clothes) | fs_lite_skin (+NX_SKIN) | fs_lite_hair (+NX_HAIR) | fs_lite_hair_masked (+NX_HAIR NX_MASKED).
+//   fs_lite_cloth (+NX_CLOTH, fabrics and leather) | fs_lite_eye (+NX_EYE, eyeballs). Knobs (0 = off): aoClip.z Detail, aoClip.w Sheen, flags.z Aniso, flags.w Soft, see MaterialKinds.h
 //   They add a camera-side fill and a rim (f.aoParams.w, follows the time of day) and drop windows, rooms and unlit.
 //   fs_lite_city (-DNX_CITY): walls, glass and streets of the neon city (nx_city.glsl)
 //   fs_lite_baked (-DNX_BAKED): buildings with their light worked out beforehand in UV set 1
@@ -60,6 +61,9 @@ vec3 glassSky(vec3 R) {
   s += f.sunColor.rgb * (0.10 * g + 0.45 * pow(g, 24.0)); return mix(s * 0.22, s, smoothstep(h - 0.05, h + 0.05, R.y)); }
 void main() {
   uint mi = inst[vInstance].meta.x, flags = materials[mi].flags.x, uvSets = materials[mi].flags.y;
+#if defined(NX_SKIN) || defined(NX_CLOTH) || defined(NX_EYE) || defined(NX_HAIR)
+  uvec2 flagsZW = materials[mi].flags.zw;
+#endif
 #ifdef NX_LEAVES
   uint fw = inst[vInstance].meta.w;
   if ((fw & 4u) != 0u) { float t = float(fw >> 24) * (1.0 / 255.0), n = ign(gl_FragCoord.xy); if (((fw & 8u) != 0u) ? (n < t) : (n >= t)) discard; }
@@ -105,6 +109,11 @@ void main() {
   if ((flags & kHasNormalMap) != 0u) {
     mediump vec3 nt = TEX(tNormal, UV(kSlotNormal)).xyz * 2.0 - 1.0; if ((flags & kNormalGreenDown) == 0u) nt.y = -nt.y; nt.xy *= mr.w;
     mediump vec3 T = normalize(vTangent.xyz - N * dot(N, vTangent.xyz)); N = normalize(T * nt.x + cross(N, T) * (vTangent.w * nt.y) + N * nt.z); }
+#if defined(NX_SKIN) || defined(NX_CLOTH)   // grain seen from close by: pores, threads, leather. A small tiling normal map in the emissive slot, read only where it can be seen
+  mediump float kDetail = materials[mi].aoClip.z, kSheen = materials[mi].aoClip.w, kAniso = uintBitsToFloat(flagsZW.x); mediump float grain = 1.0;
+  mediump vec3 Tg = normalize(vTangent.xyz - N * dot(N, vTangent.xyz));
+  if (kDetail > 0.0 && dist < 4.0) { mediump vec3 nd = TEX(tEmissive, vUV * (uintBitsToFloat(flagsZW.y) * 256.0)).xyz * 2.0 - 1.0; nd.xy *= kDetail * saturate(1.6 - dist * 0.4); grain = 1.0 - saturate(dot(nd.xy, nd.xy)) * 0.5; N = normalize(N + Tg * nd.x - cross(N, Tg) * (vTangent.w * nd.y)); }
+#endif
 #ifdef NX_TRANSLUCENT
   bool water = (flags & kWater) != 0u; float nearF = 1.0;
   if (water) {
@@ -157,6 +166,10 @@ void main() {
         float far = 24.0 - 15.0 * f.aoParams.y; if (rain > 0.0 && dist < far) { rings = cityDrops(q, f.cameraParams.y, 0.25 + 0.55 * rain) * ((0.35 + 0.65 * wet) * (1.0 - dist / far)); N = normalize(N + vec3(rings.x, 0.0, rings.y) * 0.45); } } }
     else bounce = cityNeon(ch1(floor(vWorldPos.xz * 0.02) + 3.0)) * (cnight * 0.20 * exp(-abs(vWorldPos.y - 5.0) * 0.22)); }
 #endif
+  mediump vec3 col; mediump float alpha = 1.0;
+#ifdef NX_EYE
+#include "nx_eye.glsl"
+#else
   rough = clamp(rough, 0.08, 1.0); metallic = saturate(metallic);
   mediump vec3 diffuse = base.rgb * (1.0 - metallic), f0 = mix(vec3(0.08 * mr.z), base.rgb, metallic);
   mediump float NoV = saturate(dot(N, V)), fr = 1.0 - NoV; fr *= fr; fr *= fr;
@@ -227,7 +240,7 @@ void main() {
 #ifdef NX_CITY
   lit += bounce;
 #endif
-  mediump vec3 col = diffuse * (lit + amb) + spec + emissive; mediump float alpha = 1.0;
+  col = diffuse * (lit + amb) + spec + emissive;
 #ifdef NX_CITY   // mirrors: puddles and the wet film; the panes of the shops (the lit pictures of the street atlas lie behind glass)
   { bool ground = vNormal.y > 0.7, pane = !ground && em.x > 0.0 && (uv0.y < 0.3125 || (uv0.y < 0.625 && uv0.x > 0.5 && uv0.x < 0.75) || (uv0.y > 0.75 && uv0.y < 0.875 && uv0.x > 0.4375 && uv0.x < 0.625)) && dist < 70.0 - 50.0 * f.aoParams.y;
     float film = ground ? max(wet, max(0.30 * cnight, 0.52 * soaked)) : 0.0; if (pane || (film > 0.02 + 0.10 * f.aoParams.y && dist < 170.0 - 100.0 * f.aoParams.y)) {
@@ -249,6 +262,7 @@ void main() {
     col = diffuse * (lit + amb) * alpha * (1.0 - 0.85 * fr) + spec + skyAt(R) * mix(0.02, 0.85, fr); }
   else col = diffuse * (lit + amb) * alpha + (col - diffuse * (lit + amb));
 #endif
+#endif   // NX_EYE
   // fog: same height integral as nx_fog.glsl
   float dens = f.fogColor.w, fd = dist - f.fogParams.z;
   if (dens > 0.0 && fd > 0.0) { float k = max(f.fogParams.x, 1e-4), h0 = f.cameraPos.y - f.fogParams.y, dh = k * (vWorldPos.y - f.cameraPos.y), e0 = exp(-k * h0);

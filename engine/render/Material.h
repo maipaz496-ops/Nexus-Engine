@@ -23,9 +23,10 @@ enum MaterialSwitch:uint32_t { kSwitchPackedORM=1u<<0,       // Metallic slot ho
                                kSwitchMetalRoughGB=1u<<3,
                                kSwitchWater=1u<<4,
                                kSwitchSplat=1u<<5, kSwitchRooms=1u<<6 /* window panes that show rooms with depth (nx_rooms.glsl, Vulkan) */,
-                               kSwitchCharacter=1u<<7, kSwitchSkin=1u<<8, kSwitchMirror=1u<<10 /* base colour = the picture of RenderSettings::mirror (car mirrors) */, kSwitchFacade=1u<<11 /* walls of the neon city: rooms, coated glass (nx_city.glsl; Metallic = share of flats, Specular = mirror coating, EmissiveIntensity = night) */, kSwitchStreet=1u<<12 /* ground and stone of the neon city: wet, lit by the shops */, kSwitchGround=1u<<13 /* open land: one colour picture of the whole map, painted grain and roads (fs_lite_ground); chooses the pipeline only */, kSwitchBaked=1u<<14 /* light worked out beforehand travels in UV set 1: x = open sky and corners, y = lamps (fs_lite_baked); chooses the pipeline only */, kSwitchHair=1u<<9 /* people in RenderSettings::lite: they choose the pipeline (Renderer::meshPipeline) and never reach the GPU flags; Skin and Hair imply Character */ };          // Stage 9.5: terrain splat: Base = RGBA layer weights, Normal / Metallic / Roughness / AO slots = layer 0..3 albedo (tiled by world XZ x UVTiling)          // Stage 9.4: water surface shading (fine ripple normals, Fresnel opacity, low roughness)   // glTF metallicRoughnessTexture in the Metallic slot (G=Roughness,
+                               kSwitchCharacter=1u<<7, kSwitchSkin=1u<<8, kSwitchMirror=1u<<10 /* base colour = the picture of RenderSettings::mirror (car mirrors) */, kSwitchFacade=1u<<11 /* walls of the neon city: rooms, coated glass (nx_city.glsl; Metallic = share of flats, Specular = mirror coating, EmissiveIntensity = night) */, kSwitchStreet=1u<<12 /* ground and stone of the neon city: wet, lit by the shops */, kSwitchGround=1u<<13 /* open land: one colour picture of the whole map, painted grain and roads (fs_lite_ground); chooses the pipeline only */, kSwitchBaked=1u<<14 /* light worked out beforehand travels in UV set 1: x = open sky and corners, y = lamps (fs_lite_baked); chooses the pipeline only */, kSwitchHair=1u<<9 /* people in RenderSettings::lite: they choose the pipeline (Renderer::meshPipeline) and never reach the GPU flags; Skin and Hair imply Character */,
+                               kSwitchCloth=1u<<15 /* fabrics and leather: grain, edge sheen, drawn-out highlight (fs_lite_cloth) */, kSwitchEye=1u<<16 /* eyeballs with a flat UV, iris in the middle (fs_lite_eye); both choose the pipeline only and imply Character */ };          // Stage 9.5: terrain splat: Base = RGBA layer weights, Normal / Metallic / Roughness / AO slots = layer 0..3 albedo (tiled by world XZ x UVTiling)          // Stage 9.4: water surface shading (fine ripple normals, Fresnel opacity, low roughness)   // glTF metallicRoughnessTexture in the Metallic slot (G=Roughness,
                                                               // B=Metallic); AO stays in its own slot (R). PackedORM wins if both set.
-constexpr uint32_t kAllMaterialSwitches=kSwitchPackedORM|kSwitchNormalGreenDown|kSwitchUnlit|kSwitchMetalRoughGB|kSwitchWater|kSwitchSplat|kSwitchRooms|kSwitchCharacter|kSwitchSkin|kSwitchHair|kSwitchMirror|kSwitchFacade|kSwitchStreet|kSwitchGround|kSwitchBaked;
+constexpr uint32_t kAllMaterialSwitches=kSwitchPackedORM|kSwitchNormalGreenDown|kSwitchUnlit|kSwitchMetalRoughGB|kSwitchWater|kSwitchSplat|kSwitchRooms|kSwitchCharacter|kSwitchSkin|kSwitchHair|kSwitchMirror|kSwitchFacade|kSwitchStreet|kSwitchGround|kSwitchBaked|kSwitchCloth|kSwitchEye;
 // Flags written to MaterialGPU::flags (switches + derived bits). Must match Shaders.metal.
 enum MaterialGpuFlags:uint32_t { kGpuPackedORM=1u<<0, kGpuNormalGreenDown=1u<<1, kGpuUnlit=1u<<2, kGpuHasNormalMap=1u<<3,
                                  kGpuMasked=1u<<4, kGpuTranslucent=1u<<5, kGpuTwoSided=1u<<6, kGpuMetalRoughGB=1u<<7, kGpuWater=1u<<8, kGpuSplat=1u<<9, kGpuRooms=1u<<10, kGpuFacade=1u<<11, kGpuStreet=1u<<12 };
@@ -35,14 +36,14 @@ struct MaterialGPU {
   float baseColor[4];    // linear RGB, a = Opacity
   float emissive[4];     // linear RGB colour, a = EmissiveIntensity
   float metallic, roughness, specular, normalStrength;
-  float aoStrength, alphaCutoff, reserved0, reserved1;
+  float aoStrength, alphaCutoff, detail, sheen;   // detail, sheen, aniso and soft are the knobs of skin, eyes, hair and cloth in the lite shaders: what each one means is in MaterialKinds.h; 0 = off
   float uvTransform[4];  // tiling.xy, offset.xy
   uint32_t flags;
   uint32_t uvSets;       // bit n set -> texture slot n samples UV set 1 (u1,v1) instead of set 0
-  uint32_t reserved2[2];
+  float aniso, soft;     // read with uintBitsToFloat(flags.zw)
 };
 static_assert(sizeof(MaterialGPU)==96,"must match MaterialParams in Shaders.metal");
-constexpr uint32_t kMaterialValueCount=20;   // float slots before `flags`
+constexpr uint32_t kMaterialValueCount=24;   // float slots; 20 and 21 are `flags` and `uvSets`, written after the values
 
 enum class ParamType:uint8_t { Scalar, Vector };
 struct MaterialParameterInfo { const char* name; ParamType type; uint8_t offset, components; float minValue, maxValue; float defaultValue[3]; };

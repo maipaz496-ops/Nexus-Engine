@@ -115,7 +115,7 @@ static void testTextureManager(){
 
 static void testMaterials(){
   MockDevice dev; TextureManager tm(dev); MaterialLibrary ml(dev,tm,4);
-  CHECK(materialParameters().size()==12&&findMaterialParameter("Roughness")&&!findMaterialParameter("Shininess"));
+  CHECK(materialParameters().size()==16&&findMaterialParameter("Roughness")&&!findMaterialParameter("Shininess"));
   MaterialHandle def=ml.defaultMaterial(); CHECK(ml.alive(def)&&ml.name(def)=="M_Default");
   MaterialHandle base=ml.createMaterial("M_Metal"); CHECK(base.valid()&&!ml.isInstance(base));
   CHECK(!ml.createMaterial("M_Metal").valid());                // unique names
