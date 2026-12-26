@@ -1,5 +1,5 @@
 """prenda.py model.glb out.glb material [material...] : takes the parts with those materials out of a fitted character and writes them as a garment (same skeleton, only the pictures they use).
-material@cu,cv takes only the triangles whose UVs lie in that quarter of a 2x2 atlas (one garment per cell); the pictures are cut to it. material@cu,cv,lo,hi: and only the pieces whose middle is between those heights (m).
+material@cu,cv takes only the triangles whose UVs lie in that quarter of a 2x2 atlas (one garment per cell); the pictures are cut to it. material@cu,cv,lo,hi: and only the pieces whose middle is between those heights (m); cu,cv = -1,-1: the whole picture, only the heights count.
 With --body the listed materials are left OUT: what remains is the body to put garments on."""
 import sys,json,struct
 def load(f):
@@ -69,7 +69,7 @@ def split(src,out,mats,body=False):
     for p in P:
         q=cell.get(j['materials'][p['material']]['name'])
         if q:          # part of an atlas: only those triangles and their vertices
-            at=p['attributes'];U=raw(at['TEXCOORD_0'],'<f4',2);ia=j['accessors'][p['indices']];F=raw(p['indices'],CT[ia['componentType']],1).reshape(-1,3).astype(int);c=np.clip((U[F].mean(1)*2).astype(int),0,1);F=F[(c[:,0]==q[0])&(c[:,1]==q[1])]
+            at=p['attributes'];U=raw(at['TEXCOORD_0'],'<f4',2);ia=j['accessors'][p['indices']];F=raw(p['indices'],CT[ia['componentType']],1).reshape(-1,3).astype(int);c=np.clip((U[F].mean(1)*2).astype(int),0,1);F=F if q[0]<0 else F[(c[:,0]==q[0])&(c[:,1]==q[1])]
             if len(q)>2:      # whole pieces, by the height of their middle
                 Y=raw(at['POSITION'],'<f4',3);w={};par=list(range(len(Y)));ky=[w.setdefault(tuple(np.round(y,4)),i) for i,y in enumerate(Y)]
                 def f(x):
@@ -79,8 +79,8 @@ def split(src,out,mats,body=False):
                     a_,b_,c_=(f(ky[k]) for k in t);par[b_]=a_;par[f(c_)]=f(a_)
                 g=np.array([f(ky[t[0]]) for t in F]);mid={r:(Y[np.unique(F[g==r]),1].min()+Y[np.unique(F[g==r]),1].max())/2 for r in np.unique(g)};F=F[[q[2]<=mid[r]<q[3] for r in g]]
             v,inv=np.unique(F,return_inverse=True)
-            D={k:raw(i,CT[j['accessors'][i]['componentType']],C[j['accessors'][i]['type']])[v] for k,i in at.items()};D['TEXCOORD_0']=(D['TEXCOORD_0']*2-np.array(q[:2])).astype('<f4');p['attributes']={k:put(D[k],j['accessors'][i],k=='POSITION') for k,i in at.items()}
-            for r in refs(j['materials'][p['material']]):cut[j['textures'][r['index']]['source']]=q[:2]
+            D={k:raw(i,CT[j['accessors'][i]['componentType']],C[j['accessors'][i]['type']])[v] for k,i in at.items()};D['TEXCOORD_0']=D['TEXCOORD_0'] if q[0]<0 else (D['TEXCOORD_0']*2-np.array(q[:2])).astype('<f4');p['attributes']={k:put(D[k],j['accessors'][i],k=='POSITION') for k,i in at.items()}
+            for r in (refs(j['materials'][p['material']]) if q[0]>=0 else ()):cut[j['textures'][r['index']]['source']]=q[:2]
             p['indices']=put(inv.reshape(-1).astype(CT[ia['componentType']]),ia);continue
         p['attributes']={k:A(v) for k,v in p['attributes'].items()}
         if 'indices' in p:p['indices']=A(p['indices'])

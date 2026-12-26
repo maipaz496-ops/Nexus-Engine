@@ -178,7 +178,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
   private func setPlayMode(_ on: Bool) {
     if playMode == on { return }
-    if on, materialSheet != nil { closeMaterials() }
+    if on, materialSheet != nil || wardrobeSheet != nil { closeMaterials() }
     playMode = on; mtk.preferredFramesPerSecond = on ? 60 : 30   // editing at 30 fps halves GPU load / heat; Play runs at 60
     dock.isHidden = on; toolsPill.isHidden = on; actionsPill.isHidden = on; status.isHidden = on; overlay.isHidden = !on; gameHud.isHidden = !on
     if on { view.endEditing(true) } else { bridge.playerMoveX(0, y: 0); if hudOn { hudOn = false; _ = bridge.perform("profiler.configure", args: toJSON(["enabled": false])); overlay.setHUD(nil) } }
@@ -203,7 +203,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     switch d { case 0: return 76 + b; case 1: return max(260, h * 0.42); default: return h * 0.84 }
   }
   private func updateDetent(animated: Bool) {
-    guard landscape == false, materialSheet == nil else { return }
+    guard landscape == false, materialSheet == nil, wardrobeSheet == nil else { return }
     dockHeight.constant = detentHeight(detent)
     viewportInset.constant = playMode ? 0 : -detentHeight(detent == 2 ? 1 : detent)   // full detent overlays the viewport instead of shrinking it to nothing
     if animated { UIView.animate(withDuration: 0.25) { self.view.layoutIfNeeded() } } else { view.layoutIfNeeded() }
@@ -281,6 +281,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     spaceButton = globe; toolsBar.addArrangedSubview(globe)
     let play = iconButton("play.fill") { [weak self] in self?.togglePlay() }
     playButton = play; actionsBar.addArrangedSubview(play)
+    actionsBar.addArrangedSubview(iconButton("tshirt.fill") { [weak self] in self?.openWardrobe() })   // Vestidor: tap a garment and she wears it
     actionsBar.addArrangedSubview(iconButton("paintbrush.fill") { [weak self] in self?.openMaterials() })   // dress the selected object: sheet over the live view
     actionsBar.addArrangedSubview(iconButton("arrow.uturn.backward") { [weak self] in _ = self?.bridge.perform("edit.undo", args: "{}") })
     actionsBar.addArrangedSubview(iconButton("arrow.uturn.forward") { [weak self] in _ = self?.bridge.perform("edit.redo", args: "{}") })
@@ -295,8 +296,18 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
   // MARK: material sheet (MaterialSheet.swift): the dock leaves, the 3D view takes the room above the sheet
   private var materialSheet: MaterialSheet?; private var materialHeight: NSLayoutConstraint?
+  private var wardrobeSheet: WardrobeSheet?
+  private func openWardrobe() {
+    if wardrobeSheet != nil { return }; if materialSheet != nil { closeMaterials() }
+    let s = WardrobeSheet()
+    s.perform = { [weak self] a, args in let r = parseJSON(self?.bridge.perform(a, args: toJSON(args)) ?? ""); if a == "wardrobe.wear", !r.bool("ok") { self?.report(toJSON(r)) }; return r }
+    s.panel = { [weak self] in parseJSON(self?.bridge.panelJSON("wardrobe") ?? "") }
+    s.onClose = { [weak self] in self?.closeMaterials() }
+    guard s.open() else { report(toJSON(["ok": false, "error": "Agregá primero un personaje a la escena."])); return }
+    wardrobeSheet = s; attach(s, WardrobeSheet.openHeight)
+  }
   private func openMaterials() {
-    if materialSheet != nil { return }
+    if materialSheet != nil { return }; if wardrobeSheet != nil { closeMaterials() }
     let s = MaterialSheet()
     s.perform = { [weak self] a, args in let r = parseJSON(self?.bridge.perform(a, args: toJSON(args)) ?? ""); if a == "material.edit" || a == "material.preset" { if !r.bool("ok") { self?.report(toJSON(r)) } }; return r }
     s.panel = { [weak self] in parseJSON(self?.bridge.panelJSON("materials") ?? "") }
@@ -306,11 +317,14 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     s.onClose = { [weak self] in self?.closeMaterials() }
     s.onHeight = { [weak self] h in self?.setMaterialHeight(h) }
     guard s.open() else { report(toJSON(["ok": false, "error": "Tocá primero el objeto o el personaje que querés pintar."])); return }
-    materialSheet = s; s.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(s)
-    let h = s.heightAnchor.constraint(equalToConstant: MaterialSheet.openHeight + view.safeAreaInsets.bottom); materialHeight = h
+    materialSheet = s; attach(s, MaterialSheet.openHeight)
+  }
+  private func attach(_ s: UIView, _ height: CGFloat) {
+    s.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(s)
+    let h = s.heightAnchor.constraint(equalToConstant: height + view.safeAreaInsets.bottom); materialHeight = h
     let full = s.widthAnchor.constraint(equalTo: view.widthAnchor); full.priority = .defaultHigh
     NSLayoutConstraint.activate([h, full, s.widthAnchor.constraint(lessThanOrEqualToConstant: 560), s.centerXAnchor.constraint(equalTo: view.centerXAnchor), s.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
-    dock.isHidden = true; toolsPill.isHidden = true; status.isHidden = true; setMaterialHeight(MaterialSheet.openHeight)
+    dock.isHidden = true; toolsPill.isHidden = true; status.isHidden = true; setMaterialHeight(height)
     _ = bridge.perform("tool.set", args: toJSON(["tool": "select"])); _ = bridge.perform("edit.focus", args: "{}")
   }
   private func setMaterialHeight(_ h: CGFloat) {
@@ -319,7 +333,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     UIView.animate(withDuration: 0.25) { self.view.layoutIfNeeded() }
   }
   private func closeMaterials() {
-    materialSheet?.removeFromSuperview(); materialSheet = nil; materialHeight = nil
+    materialSheet?.removeFromSuperview(); materialSheet = nil; wardrobeSheet?.removeFromSuperview(); wardrobeSheet = nil; materialHeight = nil
     dock.isHidden = false; toolsPill.isHidden = false; status.isHidden = false; updateDetent(animated: true); lastPanel = ""
   }
   private func iconButton(_ symbol: String, _ action: @escaping () -> Void) -> BoxButton {

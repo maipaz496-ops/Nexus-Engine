@@ -25,5 +25,7 @@ bool loadLook(const std::string& path,Look& out,std::string* err=nullptr); bool 
 struct DressStats { uint32_t bodyTriangles=0, hiddenTriangles=0, addedBones=0, addedTriangles=0; };
 // Adds one garment to a body that is already loaded. false (body unchanged) when they do not share a skeleton.
 bool dress(ModelData& body,const ModelData& garment,const Garment& g,std::string* err=nullptr,DressStats* stats=nullptr);
+// Picture of a garment for a button (transparent background), drawn on the processor from its own mesh and textures. Images must be decoded.
+Image garmentPicture(const ModelData& garment,uint32_t size);
 bool importLook(const std::string& path,ModelData& out,std::string* err=nullptr,const ModelImportOptions& opt={});   // called by importModel for .nxlook
 }
