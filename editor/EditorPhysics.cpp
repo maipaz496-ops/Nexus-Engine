@@ -115,7 +115,7 @@ void Editor::runFrame(float dt){
   PhaseTimer pt; NX_PHASE(pt,"sim.game");
   natureTime_+=dt; updateGovernor(dt); autoBuildTick(dt);
   const bool run=playing_&&!paused_, sc=run&&scripts_&&scripts_->running(); if(sc) scripts_->update(dt);
-  if(playing_&&!hudRun_){ hudRun_=true; const std::string f=hud_.faction; hud_=HudStats(); hud_.faction=f; hud_.drawn=false; kagT_=0.f; combatStart(); /* investigators start with the Quinque in the briefcase */ } else if(!playing_) hudRun_=false;   // every Play starts a fresh character
+  if(playing_&&!hudRun_){ hudRun_=true; if(plainPlay) hudLoadLayout(); const std::string f=hud_.faction; hud_=HudStats(); hud_.faction=f; hud_.drawn=false; kagT_=0.f; combatStart(); /* investigators start with the Quinque in the briefcase */ } else if(!playing_) hudRun_=false;   // every Play starts a fresh character
   if(run){ hudTick(dt); combatTick(dt); }
   maderoFrame(dt,run);   // gameplay first: advances the shift clock
   ambientTick(dt,run);   // then the living world reads it

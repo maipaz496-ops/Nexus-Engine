@@ -86,7 +86,7 @@ void Editor::focusSelection(){
 static void circle(DebugDraw& dd,Vec3 c,Vec3 u,Vec3 v,float r,Vec3 col,float a=1.f,float w=1.f){
   const int N=24; Vec3 prev=c+u*r; for(int i=1;i<=N;i++){ float t=2.f*kPi*i/N; Vec3 p=c+(u*std::cos(t)+v*std::sin(t))*r; dd.line(prev,p,col,a,w); prev=p; } }
 void Editor::buildOverlay(){
-  dd_.clear(); if(playing_&&!showColliders&&!showSkeletons){ w_.refreshTransforms(); return; } DebugDraw& dd=dd_; Camera cam=viewCamera();      // a running game shows none of it
+  dd_.clear(); if(bareView||(playing_&&!showColliders&&!showSkeletons)){ w_.refreshTransforms(); return; } DebugDraw& dd=dd_; Camera cam=viewCamera();      // a running game shows none of it
   // grid / axes lie in the plane y=0: depth-tested lines exactly on a flat terrain, road or slab at y=0 z-fight (flicker, 'tilting' ground). They are lifted a little (more when far) and hidden while playing.
   const float gy=std::max(.03f,camera.distance*.003f);
   if(showGrid&&!playing_){

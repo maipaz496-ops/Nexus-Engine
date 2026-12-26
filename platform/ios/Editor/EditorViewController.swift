@@ -12,7 +12,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     ("hierarchy", "Hierarchy"), ("inspector", "Inspector"), ("assets", "Assets"), ("materials", "Materials"), ("scene", "Scene"), ("physics", "Physics"),
     ("animation", "Animation"), ("scripting", "Scripting"), ("navigation", "Navigation"), ("audio", "Audio"), ("particles", "Particles"),
     ("terrain", "Terrain"), ("vegetation", "Vegetation"), ("water", "Water"), ("environment", "Environment"),
-    ("hud", "HUD"), ("modeler", "Modeler"), ("optimization", "Optimization"), ("performance", "Performance"), ("profiler", "Profiler"), ("console", "Console")]
+    ("modeler", "Modeler"), ("optimization", "Optimization"), ("performance", "Performance"), ("profiler", "Profiler"), ("console", "Console")]
   private let tabIds = EditorViewController.allTabs.map { $0.id }
   private let scroll = UIScrollView(); private let form = PropertyForm()
   private let status = UILabel()
@@ -47,11 +47,16 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     }
     if ProjectStore.meta(projectURL)["template"] as? String == "personaje" {   // her character on the floor, dressed: the Vestidor and the materials are one tap away
       ProjectStore.updateMeta(projectURL, ["template": ""])
-      let r = parseJSON(bridge.perform("anim.importBundled", args: toJSON(["name": "cuerpo.glb"])))
+      let r = parseJSON(bridge.perform("anim.importBundled", args: toJSON(["name": "callejera_cuerpo.glb"])))
       guard r.bool("ok"), let id = r["id"] else { report(toJSON(r)); return }
       _ = bridge.perform("wardrobe.wear", args: toJSON(["id": id, "garment": "vestido_blanco"])); _ = bridge.perform("wardrobe.wear", args: toJSON(["id": id, "garment": "zapatillas_blancas"]))
       if let floor = parseJSON(bridge.perform("create.floor", args: "{}"))["id"] { _ = bridge.perform("object.setTransform", args: toJSON(["id": floor, "component": "position", "value": [0, 0, 0]])); _ = bridge.perform("object.setTransform", args: toJSON(["id": floor, "component": "scale", "value": [4, 1, 4]])) }
-      _ = bridge.perform("create.directionalLight", args: "{}")
+      let grey = parseJSON(bridge.perform("material.create", args: toJSON(["name": "Piso"]))).str("path")
+      if !grey.isEmpty, let floor = parseJSON(bridge.panelJSON("inspector"))["id"] {
+        _ = bridge.perform("material.setParam", args: toJSON(["path": grey, "key": "baseColor", "value": [0.36, 0.37, 0.40]])); _ = bridge.perform("material.setParam", args: toJSON(["path": grey, "key": "roughness", "value": 0.9]))
+        _ = bridge.perform("material.assign", args: toJSON(["id": floor, "path": grey])); _ = bridge.perform("material.save", args: toJSON(["path": grey]))
+      }
+      if let sun = parseJSON(bridge.perform("create.directionalLight", args: "{}"))["id"] { _ = bridge.perform("component.setProperty", args: toJSON(["id": sun, "component": "Light", "key": "intensity", "value": 1.7])) }
       _ = bridge.perform("select", args: toJSON(["id": id])); _ = bridge.perform("player.set", args: "{}")
       report(bridge.perform("scene.save", args: "{}"))
       DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in _ = self?.bridge?.perform("edit.focus", args: "{}") }      // her size is known once the model is loaded
@@ -118,8 +123,8 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     let scrollBottomP = scroll.bottomAnchor.constraint(equalTo: g.bottomAnchor); scrollBottomP.priority = .defaultHigh
     NSLayoutConstraint.activate([   // common
       mtk.topAnchor.constraint(equalTo: view.topAnchor), mtk.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-      toolsPill.topAnchor.constraint(equalTo: g.topAnchor, constant: 6), toolsPill.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8),
-      actionsPill.topAnchor.constraint(equalTo: g.topAnchor, constant: 6), actionsPill.trailingAnchor.constraint(equalTo: mtk.trailingAnchor, constant: -8),
+      toolsPill.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8),
+      actionsPill.trailingAnchor.constraint(equalTo: mtk.trailingAnchor, constant: -8),
       status.leadingAnchor.constraint(equalTo: g.leadingAnchor, constant: 8), status.bottomAnchor.constraint(equalTo: mtk.bottomAnchor, constant: -6),
       status.trailingAnchor.constraint(lessThanOrEqualTo: mtk.trailingAnchor, constant: -8),
       railStack.topAnchor.constraint(equalTo: rail.contentLayoutGuide.topAnchor), railStack.bottomAnchor.constraint(equalTo: rail.contentLayoutGuide.bottomAnchor),
@@ -130,6 +135,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
       grabberBar.centerXAnchor.constraint(equalTo: grabber.centerXAnchor), grabberBar.centerYAnchor.constraint(equalTo: grabber.centerYAnchor),
       grabberBar.widthAnchor.constraint(equalToConstant: 40), grabberBar.heightAnchor.constraint(equalToConstant: 4)])
     portraitC = [
+      actionsPill.topAnchor.constraint(equalTo: g.topAnchor, constant: 6), toolsPill.topAnchor.constraint(equalTo: actionsPill.bottomAnchor, constant: 6),
       mtk.trailingAnchor.constraint(equalTo: view.trailingAnchor), viewportInset,
       dock.leadingAnchor.constraint(equalTo: view.leadingAnchor), dock.trailingAnchor.constraint(equalTo: view.trailingAnchor), dock.bottomAnchor.constraint(equalTo: view.bottomAnchor), dockHeight,
       grabber.topAnchor.constraint(equalTo: dock.topAnchor), grabber.centerXAnchor.constraint(equalTo: dock.centerXAnchor), grabber.widthAnchor.constraint(equalToConstant: 140), grabber.heightAnchor.constraint(equalToConstant: 14),
@@ -143,6 +149,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     let scrollBottomL = scroll.bottomAnchor.constraint(equalTo: g.bottomAnchor, constant: -4); scrollBottomL.priority = .defaultHigh
     mtkTrailingL = mtk.trailingAnchor.constraint(equalTo: dock.leadingAnchor); mtkTrailingPlay = mtk.trailingAnchor.constraint(equalTo: view.trailingAnchor)
     landscapeC = [
+      actionsPill.topAnchor.constraint(equalTo: g.topAnchor, constant: 6), toolsPill.topAnchor.constraint(equalTo: actionsPill.bottomAnchor, constant: 6),
       dock.topAnchor.constraint(equalTo: view.topAnchor), dock.bottomAnchor.constraint(equalTo: view.bottomAnchor), dock.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       dock.widthAnchor.constraint(equalTo: view.widthAnchor, multiplier: 0.5),
       mtkTrailingL, mtk.bottomAnchor.constraint(equalTo: view.bottomAnchor),
@@ -249,7 +256,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     for (i, t) in EditorViewController.allTabs.enumerated() {
       let b = BoxButton(type: .system); b.style(onDark: false, corner: 10)
       b.setImage(UIImage(systemName: EditorViewController.symbols[t.id] ?? "square") ?? UIImage(systemName: "square"), for: .normal)
-      b.accessibilityLabel = t.title
+      b.accessibilityLabel = L(t.title)
       b.widthAnchor.constraint(equalToConstant: 42).isActive = true; b.heightAnchor.constraint(equalToConstant: 38).isActive = true
       b.addAction(UIAction { [weak self] _ in self?.tapTab(i) }, for: .touchUpInside)
       railButtons.append(b); railStack.addArrangedSubview(b)
@@ -266,7 +273,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private func selectTab(_ i: Int) {
     selectedTab = i
     for (k, b) in railButtons.enumerated() { b.isOn = k == i }
-    titleLabel.text = EditorViewController.allTabs[i].title.uppercased()
+    titleLabel.text = L(EditorViewController.allTabs[i].title).uppercased()
     trashButton.isHidden = !EditorViewController.trashTabs.contains(EditorViewController.allTabs[i].id)
     if railButtons.indices.contains(i) { rail.scrollRectToVisible(railButtons[i].frame.insetBy(dx: -30, dy: -30), animated: true) }
     lastPanel = ""; scroll.setContentOffset(.zero, animated: false); refreshPanel(force: true)
@@ -342,7 +349,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     let full = s.widthAnchor.constraint(equalTo: view.widthAnchor); full.priority = .defaultHigh
     NSLayoutConstraint.activate([h, full, s.widthAnchor.constraint(lessThanOrEqualToConstant: 560), s.centerXAnchor.constraint(equalTo: view.centerXAnchor), s.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
     dock.isHidden = true; toolsPill.isHidden = true; status.isHidden = true; setMaterialHeight(height)
-    _ = bridge.perform("tool.set", args: toJSON(["tool": "select"])); _ = bridge.perform("edit.focus", args: "{}")
+    _ = bridge.perform("view.bare", args: toJSON(["on": true])); _ = bridge.perform("tool.set", args: toJSON(["tool": "select"])); _ = bridge.perform("edit.focus", args: "{}")
   }
   private func setMaterialHeight(_ h: CGFloat) {
     let b = view.safeAreaInsets.bottom; materialHeight?.constant = h + b
@@ -351,7 +358,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   }
   private func closeMaterials() {
     materialSheet?.removeFromSuperview(); materialSheet = nil; wardrobeSheet?.removeFromSuperview(); wardrobeSheet = nil; materialHeight = nil
-    dock.isHidden = false; toolsPill.isHidden = false; status.isHidden = false; updateDetent(animated: true); lastPanel = ""
+    _ = bridge.perform("view.bare", args: toJSON(["on": false])); dock.isHidden = false; toolsPill.isHidden = false; status.isHidden = false; updateDetent(animated: true); lastPanel = ""
   }
   private func iconButton(_ symbol: String, _ action: @escaping () -> Void) -> BoxButton {
     let b = BoxButton(type: .system); b.style(onDark: true); b.setImage(UIImage(systemName: symbol), for: .normal)
@@ -359,11 +366,13 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     b.addAction(UIAction { _ in action() }, for: .touchUpInside); return b
   }
   /// Menus come from Editor::menus() (File/Edit/Create/Play/View); actions that need a file picker are intercepted here.
+  /// Commands whose files are not in this app: the starters of the first games and the old city blocks.
+  static func left(_ id: String) -> Bool { id.hasPrefix("template.") || id.hasPrefix("city.") || id.hasPrefix("sign.") || id == "terrain.autoBuild" }
   private func buildMenus() -> [UIMenuElement] {
     guard let arr = try? JSONSerialization.jsonObject(with: Data(bridge.menusJSON().utf8)) as? [JSONObject] else { return [] }
     return arr.map { m in
-      UIMenu(title: m.str("menu"), children: m.arr("items").map { it in
-        let id = it.str("id"); let a = UIAction(title: it.str("label"), attributes: it.bool("enabled") ? [] : .disabled) { [weak self] _ in self?.run(id) }; return a })
+      UIMenu(title: L(m.str("menu")), children: m.arr("items").filter { !EditorViewController.left($0.str("id")) }.map { it in
+        let id = it.str("id"); let a = UIAction(title: L(it.str("label")), attributes: it.bool("enabled") ? [] : .disabled) { [weak self] _ in self?.run(id) }; return a })
     }
   }
   /// FBX export of the selected model (mesh + skeleton + skin + every clip incl. the shared library) -> share sheet (Files / AirDrop / other apps).
@@ -382,11 +391,11 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     report(bridge.perform(action, args: "{}"))
   }
   private func report(_ result: String) {   // surface failures instead of swallowing them (details are also in the Console tab)
-    let r = parseJSON(result); if !r.bool("ok"), !r.str("error").isEmpty { let a = UIAlertController(title: "Editor", message: r.str("error"), preferredStyle: .alert); a.addAction(UIAlertAction(title: "OK", style: .default)); present(a, animated: true) }
+    let r = parseJSON(result); if !r.bool("ok"), !r.str("error").isEmpty { let a = UIAlertController(title: "Editor", message: r.str("error"), preferredStyle: .alert); a.addAction(UIAlertAction(title: L("OK"), style: .default)); present(a, animated: true) }
   }
   private func promptName(_ title: String, _ placeholder: String, _ done: @escaping (String) -> Void) {
-    let a = UIAlertController(title: title, message: nil, preferredStyle: .alert); a.addTextField { $0.text = placeholder; $0.autocapitalizationType = .none }
-    a.addAction(UIAlertAction(title: "Cancel", style: .cancel)); a.addAction(UIAlertAction(title: "OK", style: .default) { _ in done(a.textFields?.first?.text ?? "") }); present(a, animated: true)
+    let a = UIAlertController(title: L(title), message: nil, preferredStyle: .alert); a.addTextField { $0.text = placeholder; $0.autocapitalizationType = .none }
+    a.addAction(UIAlertAction(title: L("Cancel"), style: .cancel)); a.addAction(UIAlertAction(title: L("OK"), style: .default) { _ in done(a.textFields?.first?.text ?? "") }); present(a, animated: true)
   }
 
   // MARK: import (file picker -> core copies into <project>/Assets/Models, validates, adds to the scene)
@@ -447,7 +456,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
   private var isEditingField: Bool { form.arrangedSubviews.contains { ($0 as? UIStackView)?.arrangedSubviews.contains { $0.isFirstResponder } ?? false } }
   private func refreshPanel(force: Bool) {
     let st = parseJSON(bridge.panelJSON("status"))
-    status.text = " \(projectURL.lastPathComponent) · objects \(Int(st.num("objects"))) · selected \(Int(st.num("selected"))) · \(st.str("scene"))\(st.bool("dirty") ? " •" : "") · draws \(Int(st.num("drawCalls"))) · errors \(Int(st.num("errors"))) warnings \(Int(st.num("warnings"))) "
+    status.text = " \(projectURL.lastPathComponent) · objetos \(Int(st.num("objects"))) · elegidos \(Int(st.num("selected"))) · \(st.str("scene"))\(st.bool("dirty") ? " •" : "") · draws \(Int(st.num("drawCalls"))) · errors \(Int(st.num("errors"))) warnings \(Int(st.num("warnings"))) "
     let tb = parseJSON(bridge.panelJSON("toolbar")); let curTool = tb.str("tool"); for (t, b) in toolButtons { b.isOn = t == curTool }
     spaceButton?.isOn = tb.str("space") == "global"; playButton?.isOn = st.bool("playing")
     setPlayMode(st.bool("playing"))
@@ -484,7 +493,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
       form.clear(); liveId = id; liveButtons = []
       let graphed = id == "performance" || id == "profiler"
       if graphed { liveSummary.font = .monospacedDigitSystemFont(ofSize: 12, weight: .medium); liveSummary.numberOfLines = 0; form.addArrangedSubview(liveSummary); form.addArrangedSubview(liveGraph) }
-      for q in GenericPanels.quick(id) {
+      for q in GenericPanels.quick(id) where !EditorViewController.left(q.action) {
         let b = form.button(q.title) { [weak self] in
           guard let self = self else { return }
           if let key = q.askKey { self.promptName(q.title, q.placeholder) { v in var a = q.args; a[key] = q.askNumber ? (Double(v) ?? 0) : v; self.act(q.action, a) } }
@@ -523,20 +532,20 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     let rows = p.arr("rows"); if rows.isEmpty { form.note("Empty scene. Use the menu → Create.") }
     for r in rows {
       let id = r["id"] as? NSNumber ?? 0; let sel = r.bool("selected")
-      let title = String(repeating: "   ", count: Int(r.num("depth"))) + (r.bool("locked") ? "🔒 " : "") + (r.bool("visible") ? "" : "🚫 ") + r.str("name")
+      let title = String(repeating: "   ", count: Int(r.num("depth"))) + (r.bool("locked") ? "🔒 " : "") + (r.bool("visible") ? "" : "🚫 ") + L(r.str("name"))
       let row = UIStackView(); row.axis = .horizontal
       let b = UIButton(type: .system); b.setTitle(title, for: .normal); b.contentHorizontalAlignment = .leading; b.titleLabel?.font = .systemFont(ofSize: 14, weight: sel ? .bold : .regular)
       b.addAction(UIAction { [weak self] _ in self?.act("select", ["id": id]) }, for: .touchUpInside)
       row.addArrangedSubview(b)
       let more = UIButton(type: .system); more.setImage(UIImage(systemName: "ellipsis.circle"), for: .normal); more.showsMenuAsPrimaryAction = true
       more.menu = UIMenu(children: [
-        UIAction(title: "Rename") { [weak self] _ in self?.promptName("Rename", r.str("name")) { n in self?.act("object.rename", ["id": id, "name": n]) } },
-        UIAction(title: r.bool("visible") ? "Hide" : "Show") { [weak self] _ in self?.act("object.setVisible", ["id": id, "value": !r.bool("visible")]) },
-        UIAction(title: r.bool("locked") ? "Unlock" : "Lock") { [weak self] _ in self?.act("object.setLocked", ["id": id, "value": !r.bool("locked")]) },
-        UIAction(title: "Make child of selection") { [weak self] _ in
+        UIAction(title: L("Rename")) { [weak self] _ in self?.promptName("Rename", r.str("name")) { n in self?.act("object.rename", ["id": id, "name": n]) } },
+        UIAction(title: L(r.bool("visible") ? "Hide" : "Show")) { [weak self] _ in self?.act("object.setVisible", ["id": id, "value": !r.bool("visible")]) },
+        UIAction(title: L(r.bool("locked") ? "Unlock" : "Lock")) { [weak self] _ in self?.act("object.setLocked", ["id": id, "value": !r.bool("locked")]) },
+        UIAction(title: L("Make child of selection")) { [weak self] _ in
           if let pid = (parseJSON(self?.bridge.panelJSON("inspector") ?? "")["id"] as? NSNumber), pid != id { self?.act("object.reparent", ["id": id, "parent": pid]) } },
-        UIAction(title: "Unparent") { [weak self] _ in self?.act("object.reparent", ["id": id, "parent": 0]) },
-        UIAction(title: "Delete", attributes: .destructive) { [weak self] _ in self?.act("object.delete", ["id": id]) }])
+        UIAction(title: L("Unparent")) { [weak self] _ in self?.act("object.reparent", ["id": id, "parent": 0]) },
+        UIAction(title: L("Delete"), attributes: .destructive) { [weak self] _ in self?.act("object.delete", ["id": id]) }])
       row.addArrangedSubview(more); form.addArrangedSubview(row)
     }
   }
@@ -570,7 +579,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     form.note("Applies to models loaded from now on: after changing it, reopen the project so models already loaded are decoded again.")
     for m in p.arr("missing") { form.note("MISSING \(m.str("kind")): \(m.str("path")) (used by \(m.str("usedByName")))", color: .systemRed) }
     // Grouped by kind (models, scenes, materials, the rest) and sorted by file name; one line per asset (name truncated in the middle) so rows never overlap.
-    let order = ["model", "scene", "material"]; let titles = ["model": "Models", "scene": "Scenes", "material": "Materials"]; let icons = ["model": "🧊", "scene": "🎬", "material": "🎨"]
+    let order = ["model", "scene", "material"]; let titles = ["model": "Modelos", "scene": "Escenas", "material": "Materiales"]; let icons = ["model": "🧊", "scene": "🎬", "material": "🎨"]
     let assets = p.arr("assets"); let kinds = Set(assets.map { $0.str("kind") })
     for kind in order + kinds.subtracting(order).sorted() where kinds.contains(kind) {
       let items = assets.filter { $0.str("kind") == kind }.sorted { ($0.str("path") as NSString).lastPathComponent.localizedCaseInsensitiveCompare(($1.str("path") as NSString).lastPathComponent) == .orderedAscending }
@@ -606,7 +615,7 @@ final class EditorViewController: UIViewController, MTKViewDelegate, UIDocumentP
     }
   }
   private func buildScene(_ p: JSONObject) {
-    form.header("Scene: \(p.str("name"))")
+    form.header("Escena: \(p.str("name"))")
     for pr in p.arr("settings") { var q = pr; q["key"] = "scn|" + pr.str("key"); form.addProperty(q) }
     form.header("Cameras")
     _ = form.button(p.bool("viewThroughActiveCamera") ? "View: through active camera ✓" : "View: editor camera ✓") { [weak self] in self?.act("view.throughCamera") }

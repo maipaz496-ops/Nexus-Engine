@@ -7,22 +7,22 @@ final class PropertyForm: UIStackView {
   override init(frame: CGRect) { super.init(frame: frame); axis = .vertical; spacing = 6 }
   required init(coder: NSCoder) { fatalError() }
 
-  func header(_ text: String) { let l = UILabel(); l.text = text; l.font = .boldSystemFont(ofSize: 14); addArrangedSubview(l) }
+  func header(_ text: String) { let l = UILabel(); l.text = L(text); l.font = .boldSystemFont(ofSize: 14); addArrangedSubview(l) }
   func button(_ title: String, _ action: @escaping () -> Void) -> UIButton {
-    let b = BoxButton(type: .system); b.style(onDark: false, corner: 10); b.setTitle(title, for: .normal); b.contentHorizontalAlignment = .leading
+    let b = BoxButton(type: .system); b.style(onDark: false, corner: 10); b.setTitle(L(title), for: .normal); b.contentHorizontalAlignment = .leading
     b.contentEdgeInsets = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12); b.heightAnchor.constraint(greaterThanOrEqualToConstant: 38).isActive = true
     b.isOn = title.hasPrefix("● ")   // "● name" rows are the active item of a list
     b.addAction(UIAction { _ in action() }, for: .touchUpInside); addArrangedSubview(b); return b
   }
   func note(_ text: String, color: UIColor = .secondaryLabel) {
-    let l = UILabel(); l.text = text; l.font = .systemFont(ofSize: 12); l.textColor = color; l.numberOfLines = 0; addArrangedSubview(l)
+    let l = UILabel(); l.text = L(text); l.font = .systemFont(ofSize: 12); l.textColor = color; l.numberOfLines = 0; addArrangedSubview(l)
   }
   func clear() { arrangedSubviews.forEach { $0.removeFromSuperview() }; handlers.removeAll() }
 
   func addProperty(_ p: JSONObject) {
     let key = p.str("key"), type = p.str("type"), label = p.str("label").isEmpty ? key : p.str("label")
     let row = UIStackView(); row.axis = .horizontal; row.spacing = 8
-    let l = UILabel(); l.text = label; l.font = .systemFont(ofSize: 13); l.setContentHuggingPriority(.required, for: .horizontal)
+    let l = UILabel(); l.text = L(label); l.font = .systemFont(ofSize: 13); l.setContentHuggingPriority(.required, for: .horizontal)
     l.widthAnchor.constraint(equalToConstant: 100).isActive = true; row.addArrangedSubview(l)
     let emit: (Any) -> Void = { [weak self] v in self?.onChange?(key, v) }
     switch type {

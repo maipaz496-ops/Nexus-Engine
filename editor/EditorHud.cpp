@@ -87,6 +87,7 @@ void Editor::hudDefaultLayout(){
 }
 bool Editor::hudLoadLayout(std::string* err){
   if(hudLoaded_) return true; hudLoaded_=true; hudDefaultLayout();
+  if(std::error_code pe; plainPlay&&!std::filesystem::is_regular_file(project_.abs("Scenes/GhoulWard.nxscene"),pe)){ hudScreens_=Json::array(); hud_.faction="explorer"; }
   if(project_.root().empty()) return true;
   std::ifstream in(project_.abs("Hud/hud.json")); if(!in) return true;
   std::stringstream ss; ss<<in.rdbuf(); Json j; std::string pe; if(!Json::parse(ss.str(),j,&pe)||!j["screens"].isArray()||j["screens"].size()==0){ if(err)*err="Hud/hud.json is not valid: "+pe; return false; }

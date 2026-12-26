@@ -365,6 +365,7 @@ void Editor::registerBuiltinActions(){
   reg("audio.play","Play Audio Source","Audio","",[this,id](const Json& a){ ObjectId o=a["id"].isNumber()?id(a,"id"):primary(); if(!playing_) return fail("audio sources play in Play mode"); return audioSystem().play(o)?ok():fail("no AudioSource or clip failed to load"); });
   reg("audio.stop","Stop Audio Source","Audio","",[this,id](const Json& a){ ObjectId o=a["id"].isNumber()?id(a,"id"):primary(); return audioSystem().stopSource(o)?ok():fail("not playing"); });
   reg("anim.preview","Animation Preview","Animation","",[this](const Json&){ animPreview=!animPreview; w_.touch(); return ok(); });
+  reg("view.bare","Bare View","","",[this](const Json& a){ bareView=a["on"].asBool(true); w_.touch(); return ok(); });
   reg("anim.skeletons","Toggle Skeleton Overlay","View","",[this](const Json&){ showSkeletons=!showSkeletons; w_.touch(); return ok(); });
   reg("anim.allSkeletons","Show All Skeletons","View","",[this](const Json&){ showAllSkeletons=!showAllSkeletons; w_.touch(); return ok(); });
   reg("anim.logEvents","Log Animation Events","Animation","",[this](const Json&){ logAnimationEvents=!logAnimationEvents; w_.touch(); return ok(); });

@@ -36,6 +36,7 @@ static NSString* NS(const std::string& s) { return [NSString stringWithUTF8Strin
     _scene = std::make_unique<nx::Scene>();
     _world = std::make_unique<nx::World>(*_scene, *_renderer, *_assets);
     _editor = std::make_unique<nx::editor::Editor>(*_world);
+    _editor->showSkeletons = false; _editor->animPreview = true; _editor->plainPlay = true;
     _editor->phoneLook = true;   // the shaders of the phone games (platform/ios/Shaders, made by tools/shaders/build_metal.py): skin, eyes, hair and cloth look as in the game
     _editor->bundledAssetsRoot = std::string([[[NSBundle mainBundle] resourcePath] UTF8String]) + "/assets";   // bundled characters (assets/models) listed in the Animation tab
     _editor->bundledAnimationLibrary = std::string([[[NSBundle mainBundle] resourcePath] UTF8String]) + "/assets/animations";   // shared clips (Idle/Walk/Run/Jump...) for every Mixamo-skeleton character

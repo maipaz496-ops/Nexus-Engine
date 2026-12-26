@@ -61,7 +61,7 @@ public:
     sem_=dispatch_semaphore_create(kFramesInFlight);
     if(!view_&&!layer_) ensureOffscreen();
   }
-  ~MetalDevice() override{ for(uint32_t i=0;i<kFramesInFlight;i++) dispatch_semaphore_wait(sem_,DISPATCH_TIME_FOREVER); }   // drain in-flight frames
+  ~MetalDevice() override{ for(uint32_t i=0;i<kFramesInFlight;i++) dispatch_semaphore_wait(sem_,DISPATCH_TIME_FOREVER); for(uint32_t i=0;i<kFramesInFlight;i++) dispatch_semaphore_signal(sem_); }   // drain in-flight frames; a semaphore may only go away with the count it was made with
   bool ok()const{ return dev_&&queue_&&lib_; }
   const char* backendName()const override{ return "Metal"; }
   std::string name()const{ return dev_.name.UTF8String?dev_.name.UTF8String:"Metal"; }

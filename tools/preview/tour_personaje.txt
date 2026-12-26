@@ -19,6 +19,15 @@ run 60
 shot ella-noche
 hour 15
 car 1688 306 90
+tp 1682 .3 311
+run 20
+look -330 -40
+run 30
+shot auto-dia
+hour 22
+run 60
+shot auto-noche
+hour 15
 tp 1686.5 .3 308
 run 20
 action

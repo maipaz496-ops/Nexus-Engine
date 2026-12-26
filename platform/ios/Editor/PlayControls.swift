@@ -43,14 +43,14 @@ final class PlayOverlay: PassthroughView {
     super.init(frame: frame)
     joystick.onChange = { [weak self] x, y in self?.onMove?(x, y) }
     style(jump, title: "JUMP", size: 76); jump.addAction(UIAction { [weak self] _ in self?.onJump?() }, for: .touchDown)
-    style(cam, title: "CAM 3rd", size: 0); cam.addAction(UIAction { [weak self] _ in self?.onCamera?() }, for: .touchUpInside)
+    style(cam, title: "CÁMARA", size: 0); cam.addAction(UIAction { [weak self] _ in self?.onCamera?() }, for: .touchUpInside)
     style(stop, title: "", size: 0); stop.setImage(UIImage(systemName: "stop.fill"), for: .normal); stop.tintColor = .systemRed; stop.accessibilityLabel = "Stop"
     stop.addAction(UIAction { [weak self] _ in self?.onStop?() }, for: .touchUpInside)
     style(hud, title: "", size: 0); hud.setImage(UIImage(systemName: "chart.xyaxis.line"), for: .normal); hud.accessibilityLabel = "Performance overlay"
     hud.addAction(UIAction { [weak self] _ in self?.onHUD?() }, for: .touchUpInside)
     hudLabel.font = .monospacedSystemFont(ofSize: 11, weight: .regular); hudLabel.textColor = .white; hudLabel.numberOfLines = 0; hudLabel.backgroundColor = UIColor.black.withAlphaComponent(0.5)
     hudLabel.layer.cornerRadius = 8; hudLabel.clipsToBounds = true; hudLabel.isHidden = true
-    hint.text = "  No Player object. Stop, select your character, Inspector → Add component → Player, then press Play.  "; hint.numberOfLines = 0; hint.textAlignment = .center
+    hint.text = L("  No Player object. Stop, select your character, Inspector → Add component → Player, then press Play.  "); hint.numberOfLines = 0; hint.textAlignment = .center
     hint.font = .systemFont(ofSize: 13, weight: .medium); hint.textColor = .white; hint.backgroundColor = UIColor.black.withAlphaComponent(0.55); hint.layer.cornerRadius = 8; hint.clipsToBounds = true; hint.isHidden = true
     for v in [joystick, jump, cam, stop, hud, hudLabel, hint] as [UIView] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
     let g = safeAreaLayoutGuide
@@ -73,12 +73,12 @@ final class PlayOverlay: PassthroughView {
   required init?(coder: NSCoder) { fatalError() }
   private func style(_ b: UIButton, title: String, size: CGFloat) {
     b.backgroundColor = UIColor.black.withAlphaComponent(0.45); b.tintColor = .white; b.setTitleColor(.white, for: .normal)
-    b.titleLabel?.font = .systemFont(ofSize: 13, weight: .bold); b.setTitle(title, for: .normal); b.layer.cornerRadius = size > 0 ? size / 2 : 10
+    b.titleLabel?.font = .systemFont(ofSize: 13, weight: .bold); b.setTitle(L(title), for: .normal); b.layer.cornerRadius = size > 0 ? size / 2 : 10
   }
   /// `hasPlayer`: a Player object is being driven (joystick, jump and camera button are shown); otherwise only stop / performance + a hint.
   func configure(hasPlayer: Bool, camera: String) {
     joystick.isHidden = !hasPlayer; jump.isHidden = !hasPlayer; cam.isHidden = !hasPlayer; hint.isHidden = hasPlayer
-    let names = ["first": "1st", "second": "2nd", "third": "3rd"]; cam.setTitle("CAM \(names[camera] ?? camera)", for: .normal)
+    let names = ["first": "1ª", "second": "2ª", "third": "3ª"]; cam.setTitle("CÁMARA \(names[camera] ?? camera)", for: .normal)
   }
   func setHUD(_ text: String?) { hudLabel.isHidden = text == nil; if let t = text { hudLabel.text = " " + t.replacingOccurrences(of: "\n", with: " \n ") + " " } }
 }

@@ -46,7 +46,7 @@ bool Editor::addToAnimationLibrary(const std::string& glb,std::string* err){
   if(ec){ if(err)*err="cannot copy: "+ec.message(); return false; } logInfo("editor","animation library: added "+glb); return true; }
 void Editor::advanceAnimation(float dt){
   anim::AnimationSystem& a=animationSystem(); a.settings.applyRootMotion=playing_;
-  const bool run=playing_?!paused_:animPreview; Camera cam=viewCamera();
+  const bool run=playing_?!paused_:animPreview||bareView; Camera cam=viewCamera();
   a.update(run?dt:0.f,&cam); }
 ObjectId Editor::createTestCharacter(std::string* err){
   auto fail=[&](const std::string& m)->ObjectId{ if(err)*err=m; logError("editor",m); return 0; };
@@ -70,8 +70,9 @@ ObjectId Editor::importCharacter(const std::string& glb,std::string* err){
   { std::vector<std::string> dirs; dirs.push_back(project_.abs("Assets/Animations")); if(!bundledAnimationLibrary.empty()) dirs.push_back(bundledAnimationLibrary);
     for(const std::string& n:anim::libraryClipNames(dirs)) if(std::find(names.begin(),names.end(),n)==names.end()) names.push_back(n); }   // clips the shared library will add
   HumanoidClipNames hn=matchHumanoidClips(names); AnimationController c=makeHumanoidController(hn,1.5f,4.f);
-  if(!bundledAnimationLibrary.empty()){ std::string pack="NX_"+fs::path(rel).stem().string(); if(pack.size()>3) pack[3]=(char)std::toupper((unsigned char)pack[3]); std::error_code pec;   // foo.glb + animations/NX_Foo.glb: a character with its own clips
-    if(const std::string f=bundledAnimationLibrary+"/"+pack+".glb"; fs::is_regular_file(f,pec)&&fs::is_regular_file(bundledAnimationLibrary+"/"+pack+".json",pec)){ AnimationController pc; std::string pe; if(makePackController(f,pc,&pe)) c=std::move(pc); else logWarn("editor","clip pack "+pack+": "+pe); } }
+  if(!bundledAnimationLibrary.empty()){ std::error_code pec; const std::string whole=fs::path(rel).stem().string();   // foo.glb or foo_anything.glb + animations/NX_Foo.glb: a character with its own clips
+    for(const std::string& stem:{whole,whole.substr(0,whole.find('_'))}){ std::string pack="NX_"+stem; if(pack.size()>3) pack[3]=(char)std::toupper((unsigned char)pack[3]);
+    if(const std::string f=bundledAnimationLibrary+"/"+pack+".glb"; fs::is_regular_file(f,pec)&&fs::is_regular_file(bundledAnimationLibrary+"/"+pack+".json",pec)){ AnimationController pc; std::string pe; if(makePackController(f,pc,&pe)) c=std::move(pc); else logWarn("editor","clip pack "+pack+": "+pe); break; } } }
   std::string stem=fs::path(rel).stem().string(), ctl=fs::path(rel).parent_path().generic_string()+"/"+stem+".nxcontroller"; c.name=stem;
   std::string se; if(!c.save(project_.abs(ctl),&se)){ if(err)*err=se; return 0; }
   ObjectId id=addModel(rel); if(!id) return 0;

@@ -35,9 +35,9 @@ jobs:
           U=$(xcrun simctl list devices available | grep -E "iPhone .*Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -1
           xcrun simctl install $U $(find $RUNNER_TEMP/sim/Build/Products -name "NexusEditor.app" -maxdepth 2)
           xcrun simctl launch --terminate-running-process $U com.nexus.engine.editor; sleep 20; xcrun simctl io $U screenshot shots/proyectos.png
-          for w in vestidor material juego; do
-            xcrun simctl launch --console-pty --terminate-running-process $U com.nexus.engine.editor -prueba $w > shots/$w.txt 2>&1 & P=$!
-            sleep 40; xcrun simctl io $U screenshot shots/$w-1.png; sleep 45; xcrun simctl io $U screenshot shots/$w-2.png; kill $P || true
+          for r in vestidor material juego material-b; do w=${r%-b}
+            xcrun simctl launch --console-pty --terminate-running-process $U com.nexus.engine.editor -prueba $w > shots/$r.txt 2>&1 & P=$!
+            sleep 22; xcrun simctl io $U screenshot shots/$r-1.png; sleep 40; xcrun simctl io $U screenshot shots/$r-2.png; kill $P || true
           done
           for f in ~/Library/Logs/DiagnosticReports/NexusEditor*; do [ -f "$f" ] && head -c 60000 "$f" > "shots/crash-$(basename "$f").txt"; done; true
       - name: Test pictures

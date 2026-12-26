@@ -138,6 +138,8 @@ public:
 
   // ---------------------------------------------------------------- viewport
   Tool tool=Tool::Move; Space space=Space::Global; SnapSettings snap;
+  bool bareView=false;      // no grid, boxes, bones or arrows and the character breathes: while the Vestidor or the material sheet is open
+  bool plainPlay=false;     // Play without the life bars and buttons of the old starter game, unless the project came from its template (the phone editor)
   bool showSkeletons=true, showAllSkeletons=false, animPreview=false, logAnimationEvents=false;   // Stage 7: bone overlay (selected / all animated objects), preview playback outside play mode
   bool showColliders=false, logPhysicsEvents=false;              // collider gizmos (View menu), print physics events to the console
   bool showGrid=true, showAxes=true, showIcons=true, showSelectionBounds=true, viewThroughActiveCamera=false;

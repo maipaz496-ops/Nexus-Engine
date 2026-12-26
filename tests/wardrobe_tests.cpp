@@ -11,7 +11,7 @@ int fails=0;
 #undef CHECK
 #define CHECK(x) do{ if(!(x)){ std::printf("FAIL %d: %s\n",__LINE__,#x); fails++; } }while(0)
 int main(){
-  std::string A=std::string(NX_SOURCE_DIR)+"/assets", body=A+"/models/cuerpo.glb"; if(const char* v=std::getenv("NX_VESTIDOR")){ const std::string s=std::string(NX_TEST_TMP)+"/vestidor_app"; fs::remove_all(s); fs::create_directories(s); fs::copy(std::string(v)+"/ropa",s+"/wardrobe",fs::copy_options::recursive); A=s; body=std::string(v)+"/cuerpo.glb"; }
+  std::string A=std::string(NX_SOURCE_DIR)+"/assets", body=A+"/models/callejera_cuerpo.glb"; if(const char* v=std::getenv("NX_VESTIDOR")){ const std::string s=std::string(NX_TEST_TMP)+"/vestidor_app"; fs::remove_all(s); fs::create_directories(s); fs::copy(std::string(v)+"/ropa",s+"/wardrobe",fs::copy_options::recursive); A=s; body=std::string(v)+"/cuerpo.glb"; }
   if(!fs::is_regular_file(body)||!fs::is_directory(A+"/wardrobe")){ std::printf("wardrobe_tests: skipped (no body or wardrobe)\n"); return 0; }
   MockDevice dev; Renderer r{dev}; AssetManagerDesc d{false,false,4,{}}; AssetManager am{r,d}; Scene sc; World w{sc,r,am}; Editor ed{w}; const std::string P=std::string(NX_TEST_TMP)+"/vestidor"; fs::remove_all(P); std::string e; CHECK(ed.openProject(P,&e)); ed.bundledAssetsRoot=A; ed.bundledAnimationLibrary=std::string(NX_SOURCE_DIR)+"/assets/animations";
   auto settle=[&]{ ed.update(); am.waitIdle(); ed.update(); };

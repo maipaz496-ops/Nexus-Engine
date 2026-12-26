@@ -9,7 +9,7 @@ class EditorAppDelegate: UIResponder, UIApplicationDelegate {
       ProjectStore.prepare()
       if let u = try? ProjectStore.create("Prueba") {
         ProjectStore.updateMeta(u, ["template": "personaje"]); let vc = EditorViewController(projectURL: u); window?.rootViewController = vc; window?.makeKeyAndVisible()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 25) { vc.demo(what) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { vc.demo(what) }
         return true
       }
     }
