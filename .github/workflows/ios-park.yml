@@ -32,6 +32,8 @@ jobs:
           A=$PWD/platform/android/app/build/nexus-assets/nexus; mkdir -p shots; system_profiler SPDisplaysDataType > shots/gpu.txt 2>&1 || true
           tools/preview/metal_preview.sh build-metal > shots/build.log 2>&1 || { tail -60 shots/build.log; exit 1; }
           ./build-metal/play_metal build-metal/nexus.metallib $A $RUNNER_TEMP/prj shots/metal- 1128x504 low < tools/preview/tour.txt > shots/metal.log 2>&1 || true; tail -40 shots/metal.log
+          MTL_DEBUG_LAYER=1 MTL_DEBUG_LAYER_ERROR_MODE=nslog MTL_DEBUG_LAYER_WARNING_MODE=nslog ./build-metal/play_metal build-metal/nexus.metallib $A $RUNNER_TEMP/prj2 shots/metal- 1128x504 low < tools/preview/tour_personaje.txt > shots/validacion.log 2>&1 || echo "exit $?" >> shots/validacion.log     # the character up close, with Apple's checker of the Metal calls
+          grep -c . shots/validacion.log; sort shots/validacion.log | uniq -c | sort -rn | head -40
           sleep 5; for f in ~/Library/Logs/DiagnosticReports/play_metal*; do [ -f "$f" ] && head -c 60000 "$f" > "shots/crash-$(basename "$f").txt"; done; true
       - name: Open the app on a simulated iPhone
         continue-on-error: true
