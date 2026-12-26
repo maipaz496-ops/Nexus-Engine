@@ -20,6 +20,7 @@ const MaterialPreset* findMaterialPreset(std::string_view id);
 Image grainImage(Grain g,uint32_t size=128);                                      // tiling normal map
 bool bindGrain(MaterialLibrary& L,MaterialHandle h,Grain g);                      // into the emissive slot, which these kinds do not use otherwise
 bool applyMaterialPreset(MaterialLibrary& L,MaterialHandle h,std::string_view preset);        // live material: switches, numbers, grain; keeps its textures and, unless the preset is tinted, its colour
+const char* characterPreset(std::string_view name);                                // the preset our characters use for a part of that name, nullptr = none
 bool applyCharacterMaterial(MaterialLibrary& L,MaterialHandle h,std::string_view name);      // by the names our characters use: calle_cabeza, calle_piel*, calle_ojos, calle_vestido, calle_ropa, pelo*; false = plain clothes
 Image materialChip(const MaterialPreset& p,uint32_t size=96);                     // a small ball of the material on a transparent ground, for menus
 }

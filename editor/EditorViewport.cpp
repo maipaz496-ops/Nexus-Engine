@@ -136,6 +136,7 @@ void Editor::buildOverlay(){
     gizmo_.draw(dd_,cam.position,cam.fovY,dragging_!=Handle::None?dragging_:hover_); }
 }
 void Editor::update(){
+  if(phoneLook){ bool land=false; for(ObjectId i:w_.allIds()){ const Object* o=w_.find(i); if(o&&(o->terrain||o->vegetation||o->water)){ land=true; break; } } w_.renderer().settings.lite=!land; }
   PhaseTimer pt; NX_PHASE(pt,"up.assets"); w_.assets().update(); NX_PHASE(pt,"up.world"); w_.sync(); NX_PHASE(pt,"up.nature"); updateNature(viewCamera()); NX_PHASE(pt,"up.overlay");
   sel_.erase(std::remove_if(sel_.begin(),sel_.end(),[&](ObjectId i){ return !w_.contains(i); }),sel_.end());
   buildOverlay(); }

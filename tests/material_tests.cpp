@@ -1,6 +1,7 @@
 // Stage 3.1 tests: image decoders (PNG/JPEG), mip chains, TextureManager, MaterialLibrary, BRDF reference, tangents.
 // Fixtures in tests/data are produced by tools/gen_assets.py; expected PNG pixels are exact, JPEG references come
 // from libjpeg (via Pillow) so they are an independent decoder.
+#include "render/MaterialKinds.h"
 #include "MockDevice.h"
 #include "../engine/render/Material.h"
 #include "../engine/render/BRDF.h"
@@ -215,7 +216,19 @@ static void testTangentsAndNormalMaps(){
   CHECK(near(pl.vertices[0].tw,-1,0));
 }
 
+static void testKinds(){
+  std::printf("material kinds, presets, grain and their pictures\n"); MockDevice dev; TextureManager tm(dev); MaterialLibrary L(dev,tm);
+  CHECK(materialKinds().size()>=9&&materialPresets().size()>=20&&!findMaterialKind("nope")&&!findMaterialPreset("nope"));
+  for(const MaterialKind& k:materialKinds()){ int n=0, main=0; for(const auto& p:materialPresets()) if(std::string(p.kind)==k.id) n++; for(const auto& q:k.knobs) main+=q.main; CHECK(n>=1&&main>=2&&main<=6&&(k.switches&~kAllMaterialSwitches)==0); }
+  for(const MaterialPreset& p:materialPresets()){ const MaterialKind* k=findMaterialKind(p.kind); CHECK(k!=nullptr); MaterialHandle h=L.createMaterial(p.id,BlendMode::Opaque,false,kSwitchMetalRoughGB); CHECK(applyMaterialPreset(L,h,p.id)); float v=-1; CHECK(L.getScalar(h,"Sheen",v)&&near(v,p.sheen,1e-5f)&&L.getScalar(h,"Soft",v)&&near(v,p.soft,1e-5f));
+    CHECK((L.switches(h)&kPersonSwitches)==k->switches&&(L.switches(h)&kSwitchMetalRoughGB)); const MaterialGPU& g=L.gpuData(h); CHECK(near(g.detail,p.detail,1e-5f)&&near(g.aniso,p.aniso,1e-5f)&&(g.flags&kGpuMetalRoughGB)&&g.uvSets==0);      // the knobs share a row with the flags
+    CHECK((p.grain!=Grain::None)==(L.texture(h,TextureSlot::Emissive)!=tm.defaultTexture(TextureUsage::Emissive))); const Image im=materialChip(p,48); CHECK(im.width==48&&im.pixels.size()==48u*48*4&&im.pixels[3]==0&&im.pixels[(24*48+24)*4+3]==255); }
+  { MaterialHandle a=L.find("oro"), b=L.createInstance("oro2",a); float v=0; CHECK(L.getScalar(b,"Metallic",v)&&near(v,1,1e-5f)&&L.setScalar(b,"Soft",.25f)&&L.getScalar(b,"Soft",v)&&near(v,.25f,1e-5f)&&L.getScalar(a,"Soft",v)&&near(v,0,1e-5f)); }
+  for(Grain g:{Grain::Pores,Grain::Weave,Grain::Twill,Grain::Knit,Grain::Leather}){ const Image im=grainImage(g,64); double x=0,y=0,dev2=0; for(size_t i=0;i<im.pixels.size();i+=4){ x+=im.pixels[i]-127.5; y+=im.pixels[i+1]-127.5; dev2+=std::fabs(im.pixels[i]-127.5); CHECK(im.pixels[i+2]>100); } CHECK(std::fabs(x)/4096<4&&std::fabs(y)/4096<4&&dev2/4096>1); }      // no lean, some relief
+  MaterialHandle h=L.createMaterial("m:calle_ojos"); CHECK(applyCharacterMaterial(L,h,"calle_ojos")&&(L.switches(h)&kSwitchEye)&&applyCharacterMaterial(L,h,"pelo_alfa")&&(L.switches(h)&kPersonSwitches)==kSwitchHair&&!applyCharacterMaterial(L,h,"calle_ropa")&&(L.switches(h)&kPersonSwitches)==kSwitchCharacter);
+}
+
 int main(){
-  testImages(); testMips(); testTextureManager(); testMaterials(); testBRDF(); testTangentsAndNormalMaps();
+  testKinds(); testImages(); testMips(); testTextureManager(); testMaterials(); testBRDF(); testTangentsAndNormalMaps();
   std::printf(fails?"%d FAILED\n":"MATERIAL TESTS PASSED\n",fails); return fails?1:0;
 }

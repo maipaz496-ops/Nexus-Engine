@@ -61,12 +61,7 @@ targets:
       - { path: App/ImageIODecoder.h }
       - { path: App/AppleAudioBackend.mm }
       - { path: App/AppleAudioBackend.h }
-      - { path: App/ShaderCommon.h }
-      - { path: App/Shaders.metal }
-      - { path: App/Sky.metal }
-      - { path: App/PostFX.metal }
-      - { path: App/Overlay.metal }
-      - { path: App/Particles.metal }
+      - { path: Shaders }                          # generated from shaders/glsl: has the phone shaders (fs_lite_*) that App/*.metal lacks
       - { path: ../../assets, type: folder }
     dependencies:
       - sdk: Metal.framework

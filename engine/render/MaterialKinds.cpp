@@ -77,13 +77,11 @@ bool applyMaterialPreset(MaterialLibrary& L,MaterialHandle h,std::string_view id
   L.setScalar(h,"Detail",p->detail); L.setScalar(h,"Sheen",p->sheen); L.setScalar(h,"Aniso",p->aniso); L.setScalar(h,"Soft",p->soft); if(p->tint) L.setColorSRGB(h,"BaseColor",p->color[0],p->color[1],p->color[2]);
   if(k->switches) L.setScalar(h,"EmissiveIntensity",0.f); if(k->switches==kSwitchHair) L.setColorSRGB(h,"EmissiveColor",.54f,.47f,.53f);      // hair keeps the tint of its roots there; nothing shines
   bindGrain(L,h,p->grain); return true; }
+const char* characterPreset(std::string_view n){ return n=="calle_ojos"?"ojos_naturales":n.rfind("calle_piel",0)==0||n=="calle_cabeza"?"piel_natural":n=="calle_vestido"?"algodon":n.rfind("pelo",0)==0?"pelo_natural":nullptr; }
 bool applyCharacterMaterial(MaterialLibrary& L,MaterialHandle h,std::string_view n){
-  const auto starts=[&](const char* s){ return n.rfind(s,0)==0; };
-  if(n=="calle_ojos") return applyMaterialPreset(L,h,"ojos_naturales");
-  if(n=="calle_cabeza") return applyMaterialPreset(L,h,"piel_natural");
-  if(starts("calle_piel")){ applyMaterialPreset(L,h,"piel_natural"); L.setScalar(h,"Soft",.53f); L.setScalar(h,"Detail",.2f); return true; }      // the body has 1.5 m to the UV unit, the head 0.55
-  if(n=="calle_vestido") return applyMaterialPreset(L,h,"algodon");
-  if(starts("pelo")) return applyMaterialPreset(L,h,"pelo_natural");
+  const char* p=characterPreset(n);
+  if(n.rfind("calle_piel",0)==0){ applyMaterialPreset(L,h,p); L.setScalar(h,"Soft",.53f); L.setScalar(h,"Detail",.2f); return true; }      // the body has 1.5 m to the UV unit, the head 0.55
+  if(p) return applyMaterialPreset(L,h,p);
   L.setSwitches(h,(L.switches(h)&~kPersonSwitches)|kSwitchCharacter); return false; }
 
 // ------------------------------------------------------------------------------------------------ pictures for menus: the same ideas as the shaders, on a ball, in plain C++
