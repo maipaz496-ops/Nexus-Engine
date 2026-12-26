@@ -1,6 +1,6 @@
 """cara.py in.glb out.glb : the face of the character, same person, less of a doll. Runs after ojos.py and piel.py (needs trimesh and embreex for the shade).
 Mesh:     eyes 6 % smaller, tip and wings of the nose a little fuller, jaw line slightly drawn, the thick lashes replaced by fine separate hairs.
-Pictures: skin repainted without painted light (real tone changes, faint freckles), eyebrows as hairs, lips with a natural edge, thin soft lid line, fringe without dotted strands;
+Pictures: skin repainted without painted light (real tone changes, faint freckles), eyebrows with a soft start, hairs inside, lips with a natural edge, thin soft lid line, fringe without dotted strands;
           tendons, hollow of the throat and neck lines in the normal maps of head and body; B of the metal-rough pictures of the skin = how shut in a place is (under the chin, behind the jaw, under the hair).
 Bones, weights and UVs of everything that was there stay as they were."""
 import sys,json,struct,os,numpy as np,cv2
@@ -51,7 +51,7 @@ keep=np.ones(len(F),bool);keep[np.where(bar)[0][~band]]=False;add=dict(P=[],N=[]
 def ribbon(root,dirs,length,width,like,curl,flat):          # root, first direction, bend; 4 rings that end in a point
     t=np.array([0,.36,.70,1.]);up=np.array([0,1,0]);pts=[root+dirs*length*s+up*curl*length*s*s for s in t];b0=cnt[0]
     for i,(p,s) in enumerate(zip(pts,t)):
-        h=width*(1-s**1.5)*.5
+        h=width*(1-s**2.6)*.5
         for sgn in((-1,1) if i<3 else (0,)):
             add['P'].append(p+flat*h*sgn);nrm=np.cross(flat,dirs);nrm*=np.sign(nrm[2]) or 1;nrm=nrm/max(np.linalg.norm(nrm),1e-9)*.3+np.array([0,.25,.9]);add['N'].append(nrm/np.linalg.norm(nrm));add['U'].append([.275,.834-.020*s]);add['J'].append(like[0]);add['W'].append(like[1])
     add['F']+=[[b0,b0+1,b0+3],[b0,b0+3,b0+2],[b0+2,b0+3,b0+5],[b0+2,b0+5,b0+4],[b0+4,b0+5,b0+6]];cnt[0]+=7
@@ -66,29 +66,12 @@ for s in(-1,1):
         if th[i]-last<5 or len(k)<3:continue
         last=th[i];fr=k[P0[k][:,2].argmax()];lo=k[np.hypot(*(P0[k][:,:2]-o).T).argmin()];cols.append((th[i],np.array([P[lo][0]*.6+P[fr][0]*.4,P[lo][1]*.75+P[fr][1]*.25,P[fr][2]*.8+P[lo][2]*.2]),H['JOINTS_0'][fr],H['WEIGHTS_0'][fr]))
     cols=[q for q in cols if q[0]<176];T=np.array([q[0] for q in cols]);R=np.array([q[1] for q in cols]);mid=np.array([s*.0385,1.5795])
-    for t in np.linspace(max(T.min(),20)+2,152,60):
+    for t in np.linspace(max(T.min(),20)+2,152,40):
         t=t+rng.normal(0,.9);a=np.array([np.interp(t,T,R[:,k]) for k in range(3)]);n_=np.abs(T-t).argmin();out=np.clip((90-t)/75,-1,1);tan=np.array([np.interp(t+4,T,R[:,k])-np.interp(t-4,T,R[:,k]) for k in range(3)]);tan/=max(np.linalg.norm(tan),1e-9)
-        L=(.0050+.0036*sm(out,-.6,.75)-.0012*sm(out,.85,1))*rng.uniform(.72,1.12);D=np.array([s*(.55*out+.10)+rng.normal(0,.09),.22+.10*rng.normal(),.95]);D/=np.linalg.norm(D);ribbon(a,D,L,.00070,(cols[n_][2],cols[n_][3]),.62,tan)
+        L=(.0050+.0036*sm(out,-.6,.75)-.0012*sm(out,.85,1))*rng.uniform(.72,1.12);D=np.array([s*(.55*out+.10)+rng.normal(0,.09),.22+.10*rng.normal(),.95]);D/=np.linalg.norm(D);ribbon(a,D,L,.00088*(.7+.5*sm(out,-.5,.9)),(cols[n_][2],cols[n_][3]),.62,tan)
     lo=np.array([P[t][P[t][:,1].argmax()] for t in lowTri if P0[t[0]][0]*s>0]);li=[t[P[t][:,1].argmax()] for t in lowTri if P0[t[0]][0]*s>0];o_=np.argsort(lo[:,0]);lo=lo[o_];li=[li[i] for i in o_]
     for x in np.linspace(lo[0,0],lo[-1,0],15):
         a=np.array([x+rng.normal(0,.0004),np.interp(x,lo[:,0],lo[:,1]),np.interp(x,lo[:,0],lo[:,2])]);k=li[np.abs(lo[:,0]-x).argmin()];D=np.array([s*.25+(x-s*.038)*9,-.75,.7]);D/=np.linalg.norm(D);ribbon(a,D,.0024*rng.uniform(.6,1.1),.00036,(H['JOINTS_0'][k],H['WEIGHTS_0'][k]),.25,np.array([1.,0,0]))
-# eyebrows: hairs lying on the skin; the picture under them only has a soft shadow
-f0=F[(U[F][...,1]<.17).all(1)&(U[F][...,1]>.09).all(1)&(U[F][...,0]>.28).all(1)&(U[F][...,0]<.72).all(1)];hd=[jn.index('mixamorig:Head'),0,0,0]
-def onskin(u,v):
-    a=U[f0];d=(a[:,1]-a[:,0]);e=(a[:,2]-a[:,0]);q=np.array([u,v])-a[:,0];det=d[:,0]*e[:,1]-d[:,1]*e[:,0];det=np.where(abs(det)<1e-12,1e-12,det);s=(q[:,0]*e[:,1]-q[:,1]*e[:,0])/det;t=(d[:,0]*q[:,1]-d[:,1]*q[:,0])/det;i=np.maximum.reduce([-s,-t,s+t-1]).argmin();w3=np.array([1-s[i]-t[i],s[i],t[i]]);return w3@P[f0[i]],w3@N[f0[i]]
-bx=np.array([314,330,355,385,415,440,463]);bt=np.array([136,132,128.5,126.8,127.5,130.5,135]);bb=np.array([137.5,134.5,132.5,132.5,135.5,140.5,143])
-for side_ in(0,1):
-    for k_ in range(230):
-        u=315+147*((k_+rng.random())/150)**.92;t=rng.random();s_=(u-315)/147
-        if s_>.90 and rng.random()<.45:continue
-        v=np.interp(u,bx,bb)*(1-t)+np.interp(u,bx,bt)*t;ang=np.interp(s_,[0,.35,.7,.88,1],[.06,.14,.34,.80,1.25])+rng.normal(0,.09)+(.5-t)*.45;L=np.interp(s_,[0,.5,1],[6.5,9.5,8])*rng.uniform(.65,1.15);wd=np.interp(s_,[0,.12,.75,1],[.00030,.00046,.00050,.00034])*rng.uniform(.8,1.15);b0=cnt[0];pts=[]
-        for q_ in(0,.5,1.):
-            an=ang*(1-.5*q_);uu,vv_=(u-L*q_*np.cos(an))/S,(v-L*q_*np.sin(an))/S;uu=1-uu if side_ else uu;p_,n_=onskin(uu,vv_);pts.append((p_+n_*(.00055+.0006*q_*(1.3-q_)),n_))
-        dr_=pts[2][0]-pts[0][0]
-        for q_,(p_,n_) in enumerate(pts):
-            fl=np.cross(n_,dr_);fl/=max(np.linalg.norm(fl),1e-9)
-            for sgn in((-1,1) if q_<2 else(0,)):add['P'].append(p_+fl*sgn*wd*(.5 if q_==0 else .36));add['N'].append(n_/np.linalg.norm(n_));add['U'].append([.275,.826-.008*q_]);add['J'].append(hd);add['W'].append([1,0,0,0])
-        add['F']+=[[b0,b0+1,b0+3],[b0,b0+3,b0+2],[b0+2,b0+3,b0+4]];cnt[0]+=5
 F2=np.r_[F[keep],np.array(add['F'])];cat=lambda k,a:np.r_[a,np.array(add[k])];P=cat('P',P);N=cat('N',N);U=cat('U',U);Jn=np.r_[H['JOINTS_0'],np.array(add['J'])];Wn=np.r_[H['WEIGHTS_0'],np.array(add['W'])];print('hairs added: head %d -> %d triangles'%(len(F),len(F2)))
 H.update(POSITION=P,NORMAL=N,TEXCOORD_0=U,F=F2,JOINTS_0=Jn,WEIGHTS_0=Wn)
 # ------------------------------------------------------------------------------------------------ where every texel lies on the body
@@ -178,7 +161,7 @@ for n,al in((210,.50),(70,.85)):
         u=314+149*rng.beta(1.25,1.05);t=rng.random();a,c_=np.interp(u,sx,top),np.interp(u,sx,bot);v=c_+(a-c_)*t;s=(u-314)/149;ang=np.interp(s,[0,.35,.7,.88,1],[.10,.20,.42,.85,1.25])+rng.normal(0,.10)+(.5-t)*.35;L=np.interp(s,[0,.5,1],[7,10,8.5])*rng.uniform(.7,1.15);fade=min(1,np.interp(s,[0,.06,.80,1],[.35,1,1,.30]));p=[]
         for q_ in np.linspace(0,1,7):an=ang*(1-.45*q_);p.append(((u-x0-L*q_*np.cos(an))*Q,(v-y0+1-L*q_*np.sin(an))*Q))
         l=np.zeros_like(br,np.uint8);cv2.polylines(l,[np.array(p,np.int32)],False,255,2 if rng.random()<.6 else 3,cv2.LINE_AA);br=np.maximum(br,0)+l/255.*al*fade*(1-br)
-br=cv2.resize(br,(190,90),interpolation=cv2.INTER_AREA);A=np.zeros((S,S),np.float32);A[95:185,290:480]=br;A=np.maximum(A,A[:,::-1]);A=np.clip(blur(A,2.0)*1.6,0,.66)*sm(np.abs(X-512),38,56);under=blur(A,5)*.35;new=new*(1-(np.clip(under,0,.3))[...,None]*np.array([.35,.5,.45]));new=new*(1-(A*.86)[...,None])+np.array([84.,55.,49.])*(A*.86)[...,None]
+br=cv2.resize(br,(190,90),interpolation=cv2.INTER_AREA);A=np.zeros((S,S),np.float32);A[95:185,290:480]=br;A=np.maximum(A,A[:,::-1]);A=(np.clip(blur(A,1.5)*1.7,0,.62)+.36*A)*sm(np.abs(X-512),54,80);under=blur(A,5)*.35;new=new*(1-(np.clip(under,0,.3))[...,None]*np.array([.35,.5,.45]));new=new*(1-(A*.86)[...,None])+np.array([84.,55.,49.])*(A*.86)[...,None]
 # the lid line and the lashes: v runs across the band; a thin soft brown line at the edge of the lid, then skin
 u0,u1,v0,v1=int(.262*S),int(.418*S),int(.806*S),int(.842*S);vv=(Y[v0:v1,u0:u1]/S-.810)/.026;kk=sm(vv,.26,.60)[...,None];sk=np.array([214.,158.,142.])*(1-.18*sm(vv,.2,.6))[...,None];new[v0:v1,u0:u1]=sk*(1-kk)+np.array([46.,31.,29.])*kk;z=X[v0:v1,u0:u1]<.300*S;t=np.clip(1-(Y[v0:v1,u0:u1]/S-.814)/.020,0,1)[...,None];new[v0:v1,u0:u1]=np.where(z[...,None],np.array([34.,24.,23.])*(1-t)+np.array([74.,52.,48.])*t,new[v0:v1,u0:u1])
 b1=(X>.262*S)&(X<.344*S)&(Y>.8445*S)&(Y<.880*S);k=sm(Y,884,889)[...,None]*.75;new=np.where(b1[...,None],np.array([228.,176.,156.])*(1-k)+np.array([60.,40.,37.])*k,new)          # the skin of the lids
