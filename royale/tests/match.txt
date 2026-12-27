@@ -1,3 +1,4 @@
+crowd 0
 run 2
 press play0
 run 3

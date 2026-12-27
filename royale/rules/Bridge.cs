@@ -16,7 +16,7 @@ public struct Out
     public float MaxSpeed, JumpSpeed, Health, Stamina; public int CanSprint, Alive, Respawn, Checkpoint;
     public float SpawnX, SpawnY, SpawnZ, MarkX, MarkY, MarkZ; public int HasMark;
     public int Weapon, Mag, Reserve, Slot, Rays, Thrown, Busy, Heard, VestLevel, HelmetLevel, PackLevel, Grenades, Heals, ThingsRevision; public float BusyT, Spread, KickUp, KickSide, Fov, Reach, Vest, Helmet;
-    public Air Air; public Stage Stage; public int Left, RingStep, Closing, Doors, PlaneThere; public float PlaneX, PlaneY, PlaneZ, PlaneYaw, PathX0, PathZ0, PathX1, PathZ1, ZoneX, ZoneZ, ZoneR, NextX, NextZ, NextR, RingLeft, Outside;
+    public Air Air; public Stage Stage; public int Left, RingStep, Closing, Doors, PlaneThere; public float PlaneX, PlaneY, PlaneZ, PlaneYaw, PathX0, PathZ0, PathX1, PathZ1, ZoneX, ZoneZ, ZoneR, NextX, NextZ, NextR, RingLeft, Outside, HurtX, HurtZ, HurtAge;
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -33,7 +33,7 @@ public struct HitOut { public float Damage; public int Head, Fell, Plate; }
 
 public static unsafe class Bridge
 {
-    const int Version = 4;
+    const int Version = 5;
     static delegate* unmanaged[Cdecl]<byte*, void> log;
     static Game? game;
     static int errors;
@@ -85,6 +85,13 @@ public static unsafe class Bridge
 
     [UnmanagedCallersOnly(EntryPoint = "rules_targets", CallConvs = [typeof(CallConvCdecl)])]
     static int Targets(TargetOut* o, int room) { var n = 0; if (game is not null) foreach (var t in game.Range.Targets) { if (n == room) break; o[n++] = new() { X = t.X, Z = t.Z, Health = t.Health, Plates = t.Plates, Down = t.Down ? 1 : 0 }; } return n; }
+    /// <summary>One step of the other people of the match: what their bodies did goes in, what they want comes out. Returns how many there are.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rules_others", CallConvs = [typeof(CallConvCdecl)])]
+    static int Others(float dt, BotIn* given, BotOut* told, int room) { try { return game?.Others(dt, new(given, room), new(told, room)) ?? 0; } catch (Exception e) { Complain(e); return 0; } }
+
+    /// <summary>A ray of one of them reached somebody (100: the player).</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rules_bot_hit", CallConvs = [typeof(CallConvCdecl)])]
+    static int BotHit(int by, int who, int zone, float distance, HitOut* o) { try { if (game is null) return 0; *o = game.BotHit(by, who, zone == 1, distance); return 1; } catch (Exception e) { Complain(e); return 0; } }
     static void Complain(Exception e) { if (errors++ < 5) Log("rules: ERROR " + e); }
 
     [UnmanagedCallersOnly(EntryPoint = "rules_end", CallConvs = [typeof(CallConvCdecl)])]

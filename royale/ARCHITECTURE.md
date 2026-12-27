@@ -35,7 +35,14 @@ C++20 moves bodies and draws; C# 14 decides. The bridge is two plain structs per
 | AI (5), Vehicles (6) | not started: no empty files stand in for them |
 
 ## Phases
-1 done: character, stances, camera, collisions, training ground, touch controls. 2 done: eight weapons, aim, damage, vest and helmet, inventory, healing, grenade, sounds, shooting range. 3 done: island of 1 x 1 km, seven regions, 31 kinds of building that can be entered, loot, minimap and map. Missing regions of the brief (Skyport, Red Canyon, Nexus Labs, Paradise Island, special places), doors that open and close, lifts and glass that breaks: when the island grows. 4 done: plane, jump, free fall, parachute, six rings, storm, victory and defeat, play again; alone she wins by outliving the last ring (`Game.Rivals` waits for the bots). 5 bots, in steps 5, 10, 20, 35, 49, measuring each. 6 vehicles, shields, clothes, weather, sound. 7 menus. 8 optimisation. 9 closed beta.
+1 done: character, stances, camera, collisions, training ground, touch controls. 2 done: eight weapons, aim, damage, vest and helmet, inventory, healing, grenade, sounds, shooting range. 3 done: island of 1 x 1 km, seven regions, 31 kinds of building that can be entered, loot, minimap and map. Missing regions of the brief (Skyport, Red Canyon, Nexus Labs, Paradise Island, special places), doors that open and close, lifts and glass that breaks: when the island grows. 4 done: plane, jump, free fall, parachute, six rings, storm, victory and defeat, play again; alone she wins by outliving the last ring. 5 done: 49 bots (below). 6 vehicles, shields, clothes, weather, sound. 7 menus. 8 optimisation. 9 closed beta.
+
+## The other people
+- `rules/Bots.cs` decides, 20 times a second: where to come down, what to take, whom to look for, when to shoot, heal, run from the storm. They use the same `Fighter`, `Body` and bag as the player and know only what they see or hear. A director keeps the pace: while there are fewer alive than `Plan` says, they notice each other less. At most three go for the player at once.
+- `src/nav.*`: the ground floor of the island in squares of half a metre, made at the start from the solids (knee to head height). Straight lines first; otherwise A* in a window of 192 m, a slice per picture, one search at a time. They do not climb stairs yet.
+- `src/bots.*`: bodies without a physics controller (grid + a ray for the floor when near), lines of sight, shots as rays with their own error, two solids each to be hit (`userData` from 1000 + 2 * 100).
+- `src/folk.*`: 8 bodies of 28 joints and 3 levels from the city (`tools/gente.py` copies them and closes their hands), clips of hers baked at the start, arms by reaching. The nearest 8 to 18 are drawn, by level of the phone.
+- preview: `crowd n` (0 nobody), `men`, `meet i metres angle` (-2 the nearest with a weapon), `who i angle metres height look`, `pose ...`.
 
 ## Picture
 - `scene_lite.frag` in variants: ground (one colour picture of the map + four grains + roads as distances), baked (buildings), leaves, person.
