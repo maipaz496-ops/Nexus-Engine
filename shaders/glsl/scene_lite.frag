@@ -119,7 +119,11 @@ void main() {
   mediump float thin = 0.0, shut = 0.0;       // the metal-rough picture of skin: R 1 = thick, less = light comes through (ears, wings of the nose); B = how shut in (under the chin, behind the jaw, under the hair)
   if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec3 rgb = TEX(tMetal, UV(kSlotMetal)).rgb; rough *= rgb.g; shut = rgb.b * materials[mi].aoClip.x; metallic = 0.0; thin = (1.0 - rgb.r) * uintBitsToFloat(flagsZW.x); }
 #elif !defined(NX_EYE) && !defined(NX_HAIR)
+#ifdef NX_ARM
+  mediump float shutIn; { mediump vec3 orm = TEX(tMetal, UV(kSlotMetal)).rgb; shutIn = 1.0 - orm.r; rough *= orm.g; metallic *= orm.b; }
+#else
   if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec2 gb = TEX(tMetal, UV(kSlotMetal)).gb; rough *= gb.x; metallic *= gb.y; }
+#endif
 #endif
   mediump vec3 emissive = vec3(0.0); vec4 em = materials[mi].emissive; if (em.w * (em.x + em.y + em.z) > 0.0) emissive = TEX(tEmissive, UV(kSlotEmissive)).rgb * em.rgb * em.w;
 #endif
@@ -309,8 +313,15 @@ void main() {
 #ifdef NX_CHAR
   col += rim * (0.35 + 0.65 * base.rgb);
 #endif
+#ifdef NX_ARM   // weapons: the metal mirrors a whole landscape (sky, the dark line of trees and houses, the ground, the glow round the sun), blurred by its roughness; corners see little of it
+  { vec3 R = reflect(-V, N); mediump float open_ = 1.0 - shutIn, so = saturate(open_ * open_ * 1.25 - 0.12 + 0.5 * NoV * open_); mediump vec4 q = rough * vec4(-1.0, -0.0275, -0.572, 0.022) + vec4(1.0, 0.0425, 1.04, -0.04); mediump float a4 = min(q.x * q.x, exp2(-9.28 * NoV)) * q.x + q.y; mediump vec2 ab = vec2(-1.04, 1.04) * a4 + q.zw; mediump vec3 F = f0 * ab.x + ab.y;
+    mediump float soft = 0.03 + 0.55 * rough, line = 1.0 - smoothstep(0.02, 0.10 + soft, abs(R.y - 0.05)); mediump vec3 env = skyAt(R) * (1.0 - 0.62 * line * (1.0 - 0.6 * rough)); env += env * smoothstep(0.35 - soft, 0.55 + soft, R.y) * 0.55 * (1.0 - rough);
+    mediump float sun = saturate(dot(R, -f.sunDir.xyz)); sun *= sun; sun *= sun; env += f.sunColor.rgb * (sun * (0.020 + 0.10 * (1.0 - rough) * sun)); env = mix(env, amb, rough * rough * 0.75);
+    col -= diffuse * amb * (shutIn * 0.75); col += env * F * so; if (rough < 0.10) col += skyAt(R) * mix(vec3(0.10, 0.05, 0.30), vec3(0.05, 0.22, 0.20), saturate(NoV * 1.4 - 0.3)) * (0.35 + fr); }
+#else
   if (rough >= 0.6) col += amb * (f0 * 0.8 + fr * (1.0 - rough) * 0.5 * (1.0 - f0));   // rough surfaces: blurred sky
   else { vec3 R = reflect(-V, N); col += (glass ? glassSky(R) : vec3(skyAt(R))) * (f0 + (1.0 - f0) * fr * (1.0 - rough)); }
+#endif
 #ifdef NX_TRANSLUCENT
   alpha = base.a;
   if (water) { alpha = mix(alpha, 1.0, fr); mediump vec3 R = reflect(-V, N); R.y = abs(R.y);

@@ -111,7 +111,7 @@ ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=
 AW, AH = 336, 112
 def arms():      # side views of our own arms (armas.bin): white, with the joints of the pieces drawn in
     import struct
-    b = open(O + '/models/armas.bin', 'rb').read(); o = 8; out = []; K = 4
+    b = open(O + '/models/armas3d.bin', 'rb').read(); o = 8; out = []; K = 4
     for n in range(7):
         nv, ni = struct.unpack_from('<II', b, o); o += 8; v = np.frombuffer(b, '<f4', nv * 8, o).reshape(-1, 8); o += nv * 32; i = np.frombuffer(b, '<u4', ni, o).reshape(-1, 3); o += ni * 4
         p = v[:, :3]; lo, hi = p.min(0), p.max(0); k = min((AW - 10) / (hi[2] - lo[2]), (AH - 10) / (hi[1] - lo[1])) * K; X = (p[:, 2] - (lo[2] + hi[2]) / 2) * k + AW * K / 2; Y = AH * K / 2 - (p[:, 1] - (lo[1] + hi[1]) / 2) * k
