@@ -55,7 +55,7 @@ final class Entrada extends FrameLayout {
     private final Runnable watch = new Runnable() {
         @Override public void run() {
             if (gone) return;
-            if (!filmOver && !paused && (film.failed || film.ended || !film.begun && System.nanoTime() - born > 6_000_000_000L)) endFilm();
+            if (!filmOver && !paused && (film.failed || film.ended || System.nanoTime() - film.since > 9_000_000_000L && film.begun || !film.begun && System.nanoTime() - born > 6_000_000_000L)) endFilm();
             if (filmOver && carga.full() && !paused) { leave(); return; }
             postDelayed(this, 30);
         }
@@ -69,7 +69,7 @@ final class Entrada extends FrameLayout {
 
     // ---- the mark
     private final class Film extends TextureView implements TextureView.SurfaceTextureListener {
-        private MediaPlayer mp; private Surface out; private boolean prepared; boolean begun, ended, failed;
+        private MediaPlayer mp; private Surface out; private boolean prepared; boolean begun, ended, failed; long since;
         Film(Context c) { super(c); setOpaque(false); setSurfaceTextureListener(this); }
         @Override public void onSurfaceTextureAvailable(SurfaceTexture s, int w, int h) {
             fit(w, h); if (failed || filmOver) return;
@@ -88,7 +88,7 @@ final class Entrada extends FrameLayout {
         @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { if (mp != null) mp.setSurface(null); if (out != null) { out.release(); out = null; } return true; }
         @Override public void onSurfaceTextureUpdated(SurfaceTexture s) {}
         private void fit(int w, int h) { float k = Math.min(w / (float) SAFE, h / (float) VH); Matrix m = new Matrix(); m.setScale(k * VW / w, k * VH / h, w / 2f, h / 2f); setTransform(m); }
-        void resume() { if (mp != null && prepared && !ended) try { mp.start(); begun = true; } catch (IllegalStateException e) { failed = true; } }
+        void resume() { if (mp != null && prepared && !ended) try { mp.start(); begun = true; since = System.nanoTime();      /* a film that hangs never keeps her out */ } catch (IllegalStateException e) { failed = true; } }
         void pause() { if (mp != null && begun && !ended) try { mp.pause(); } catch (IllegalStateException ignored) {} }
         void release() { if (mp != null) { mp.release(); mp = null; } if (out != null) { out.release(); out = null; } }
     }
