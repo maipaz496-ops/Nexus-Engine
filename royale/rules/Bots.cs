@@ -35,7 +35,7 @@ public sealed class Bots
     static readonly int[] Worth = [2, 5, 9, 9, 7, 5, 10, 0];                                              // of each weapon, to them
 
     // Fifty who fought each other in earnest would be three in two minutes, so among themselves they notice less, shoot worse and hurt less than with her; and less still while there are fewer of them than there should be by now.
-    const float Notice = 12, NoticeMore = 44, Worse = 1.7f, Worst = 4.5f, Softer = .55f, First = 50, Last = 540; float push = 1;
+    const float Notice = 12, NoticeMore = 44, Worse = 1.7f, Worst = 4.5f, Softer = .55f, Kinder = .8f, First = 50, Last = 540; float push = 1;
     float Plan => 1 + all.Count * MathF.Pow(1 - Math.Clamp((match.Seconds - First) / (Last - First), 0, 1), 1.15f);
 
     readonly Range range; readonly Match match; readonly Place[] places; readonly Random dice; readonly List<Bot> all = [];
@@ -209,7 +209,7 @@ public sealed class Bots
     public HitOut Hit(int by, int who, bool head, float distance)
     {
         if (by < 0 || by >= all.Count) return default; var w = all[by].Me.Hand.W; var damage = w.At(distance) * (head ? w.Head : 1);
-        if (who == Player) { if (HurtHer is null) return default; var fell = HurtHer(damage, head, by); if (fell) { all[by].Kills++; Killer = all[by].Name; } return new() { Damage = damage, Head = head ? 1 : 0, Fell = fell ? 1 : 0 }; }
+        if (who == Player) { if (HurtHer is null) return default; damage *= Kinder; var fell = HurtHer(damage, head, by); if (fell) { all[by].Kills++; Killer = all[by].Name; } return new() { Damage = damage, Head = head ? 1 : 0, Fell = fell ? 1 : 0 }; }
         return who >= 0 && who < all.Count && who != by ? Wound(all[who], damage * Softer, head, by, w.Item) : default;
     }
     /// <summary>by: a bot, or the player.</summary>
