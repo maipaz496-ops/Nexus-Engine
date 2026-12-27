@@ -27,8 +27,9 @@ public:
   ~Rules(){ close(); }
   bool open(const std::string& library,const std::string& saveDir,Log log,std::string& err); void close(); bool on()const{ return step_!=nullptr; }
   RulesOut step(const RulesIn& in,std::string& text);       // text: lines for the screen, see rules/Game.cs
-  HitResult hit(int target,int zone,float distance); HitResult blast(int target,float distance); int places(const Place* p,int n,int seed){ return places_?places_(p,n,seed):0; } int things(float x,float z,float reach,Thing* o,int room)const{ return things_?things_(x,z,reach,o,room):0; } int others(float dt,const BotIn* in,BotOut* out,int room){ return others_?others_(dt,in,out,room):0; } HitResult botHit(int by,int who,int zone,float d){ HitResult h; if(botHit_) botHit_(by,who,zone,d,&h); return h; } int targets(TargetState* o,int room)const{ return targets_?targets_(o,room):0; }
+  HitResult hit(int target,int zone,float distance); HitResult blast(int target,float distance); int places(const Place* p,int n,int seed){ return places_?places_(p,n,seed):0; } int things(float x,float z,float reach,Thing* o,int room)const{ return things_?things_(x,z,reach,o,room):0; } int others(float dt,const BotIn* in,BotOut* out,int room){ return others_?others_(dt,in,out,room):0; } void name(const char* s){ if(name_) name_(s); } HitResult botHit(int by,int who,int zone,float d){ HitResult h; if(botHit_) botHit_(by,who,zone,d,&h); return h; } int targets(TargetState* o,int room)const{ return targets_?targets_(o,room):0; }
 private:
+  void (*name_)(const char*)=nullptr;
   int32_t (*others_)(float,const BotIn*,BotOut*,int32_t)=nullptr; int32_t (*botHit_)(int32_t,int32_t,int32_t,float,HitResult*)=nullptr;
   int32_t (*hit_)(int32_t,int32_t,float,HitResult*)=nullptr; int32_t (*blast_)(int32_t,float,HitResult*)=nullptr; int32_t (*things_)(float,float,float,Thing*,int32_t)=nullptr; int32_t (*places_)(const Place*,int32_t,int32_t)=nullptr; int32_t (*targets_)(TargetState*,int32_t)=nullptr;
   int32_t (*step_)(const RulesIn*,RulesOut*,char*,int32_t)=nullptr; void (*end_)()=nullptr;

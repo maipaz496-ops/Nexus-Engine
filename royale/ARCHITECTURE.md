@@ -44,6 +44,9 @@ C++20 moves bodies and draws; C# 14 decides. The bridge is two plain structs per
 - `src/folk.*`: 8 bodies of 28 joints and 3 levels from the city (`tools/gente.py` copies them and closes their hands), clips of hers baked at the start, arms by reaching. The nearest 8 to 18 are drawn, by level of the phone.
 - preview: `crowd n` (0 nobody), `men`, `meet i metres angle` (-2 the nearest with a weapon), `who i angle metres height look`, `pose ...`.
 
+## The way in and the lobby
+The game is called LOODLINE 2027. `Entrada.java` plays the film of the studio (`res/raw/apertura.mp4`) and the loading screen (pieces of the picture that move, a bar that follows the real work); the engine loads behind it. `src/front.cpp` draws the lobby and its pages; `Game::lobby` puts her on the bridge at dusk with the board of arms. While it is up the colour picture of the screen is `textures/lobby.png` (icons, a photograph per section, worn steel; `tools/arte/lobby.py`, icons from `tools/arte/iconos.py`), otherwise the chart of the island. `rules/Career.cs` keeps name, coins, level, missions and paints in `perfil.txt`: coins are only won by playing.
+
 ## Picture
 - `scene_lite.frag` in variants: ground (one colour picture of the map + four grains + roads as distances), baked (buildings), leaves, person.
 - Light of the buildings is worked out beforehand: `echo "bake royale/assets/models/luz.bin" | royale_preview ...` after every change in `kit.cpp` or `houses.cpp` (2 minutes). Without it they are drawn flat and a warning says so.

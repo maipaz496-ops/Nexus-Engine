@@ -12,7 +12,7 @@ public:
    // one physics step
   // in the air the rules say how (falling, under the parachute); dive: 0 flat, 1 head down; bank: into the turn
   struct Flight { Air air=Air::Ground; float dive=0, bank=0, pitch=0, sink=0, open=0; }; const Flight& flight()const{ return fly_; }
-  void teleport(Vec3 feet,float heading);
+  void teleport(Vec3 feet,float heading); void face(float heading){ heading_=heading; }
   Vec3 feet()const{ return cc_->position(); } Vec3 feet(float alpha)const{ return before_+(cc_->position()-before_)*alpha; }     // alpha: between the last two steps
   float heading()const{ return heading_; } Stance stance()const{ return stance_; } bool grounded()const{ return cc_->grounded(); } float speed()const{ return speed_; } Vec3 velocity()const{ return {moved_.x,cc_->state().velocity.y,moved_.z}; }
   float height()const{ return cc_->desc().height; } phys::BodyHandle body()const{ return cc_->body(); } float landed(){ const float v=landed_; landed_=0; return v; } bool sprinting()const{ return sprinting_; } bool facing()const{ return facing_; }

@@ -1,0 +1,20 @@
+"""The second picture of the screen while the lobby is up: colour icons (iconos.py), a photograph for each section (taken in the game), worn steel for the plates.  python3 royale/tools/arte/lobby.py [folder with b1..b6.png]"""
+import cv2, numpy as np, os, sys
+D = os.path.dirname(os.path.abspath(__file__)); I = ['tienda', 'misiones', 'carrera', 'entrenar', 'ajustes', 'almacen', 'armas', 'personaje', 'ficha', 'medalla', 'reloj']; S = 1024; A = np.zeros((S, S, 4), 'f4'); at = {}
+for i, n in enumerate(I):
+    a = cv2.imread(f'{D}/lobby/i_{n}.png', -1).astype('f4') / 255; k = a[..., 3]; r = np.nonzero(k.max(1) > .05)[0]; c = np.nonzero(k.max(0) > .05)[0]; a = a[r[0]:r[-1] + 1, c[0]:c[-1] + 1]; a[..., :3] = np.clip(a[..., :3] ** .86 * 1.12, 0, 1); q = 160 / max(a.shape[:2]); b = a.copy(); b[..., :3] *= b[..., 3:]; b = cv2.resize(b, (round(a.shape[1] * q), round(a.shape[0] * q)), interpolation=cv2.INTER_AREA); b[..., :3] /= np.maximum(b[..., 3:], 1e-3)
+    x, y = i % 6 * 168 + 4 + (160 - b.shape[1]) // 2, i // 6 * 168 + 4 + (160 - b.shape[0]) // 2; A[y:y + b.shape[0], x:x + b.shape[1]] = b
+W, H = 508, 112; CUT = dict(b1=(480, 20, 800), b2=(700, 300, 836), b3=(0, 150, 1200), b4b=(60, 250, 1150), b5=(300, 330, 700), b6=(420, 170, 760))      # x, y, width of the piece taken from each photograph
+for i, n in enumerate(('b1', 'b2', 'b3', 'b4b', 'b5', 'b6')):
+    f = f'{D}/lobby/{n}.jpg'
+    if len(sys.argv) > 1: a = cv2.imread(f'{sys.argv[1]}/{n}.png'); x, y, w = CUT[n]; w = min(w, a.shape[1] - x); h = round(w * H / W); cv2.imwrite(f, cv2.resize(a[y:y + h, x:x + w], (W * 2, H * 2), interpolation=cv2.INTER_CUBIC), [cv2.IMWRITE_JPEG_QUALITY, 92])
+    a = cv2.resize(cv2.imread(f), (W, H), interpolation=cv2.INTER_AREA).astype('f4') / 255; g = a.mean(2, keepdims=True); a = g + (a - g) * 1.12; a = np.clip((a - .5) * 1.12 + .5, 0, 1); X = np.linspace(0, 1, W)[None, :, None]; Y = np.linspace(0, 1, H)[:, None, None]; a *= .18 + .82 * np.clip((X - .02) / .55, 0, 1) ** 1.2; a *= 1 - .45 * np.clip((Y - .55) / .45, 0, 1); a[..., 2:] += .10 * (1 - X) * .6; y, x = 340 + i // 2 * 114, i % 2 * 512; A[y:y + H, x:x + W, :3] = np.clip(a, 0, 1); A[y:y + H, x:x + W, 3] = 1
+r = np.random.default_rng(8)
+def steel(w, h, base, amp, scratches, seed):
+    r = np.random.default_rng(seed); n = cv2.GaussianBlur(r.normal(size=(h, w)).astype('f4'), (0, 0), sigmaX=26, sigmaY=.6); n /= n.std(); big = cv2.resize(r.normal(size=(h // 24 + 2, w // 24 + 2)).astype('f4'), (w, h), interpolation=cv2.INTER_CUBIC); s = np.zeros((h, w), 'f4')
+    for _ in range(scratches): x, y, a, l = r.uniform(0, w), r.uniform(0, h), r.normal(0, .5), r.uniform(8, 70); cv2.line(s, (int(x), int(y)), (int(x + l * np.cos(a)), int(y + l * np.sin(a))), float(r.uniform(.15, 1)), 1, cv2.LINE_AA)
+    v = 1 + amp * (.55 * n + .5 * big) + .55 * s * amp * 3; Y = np.linspace(0, 1, h)[:, None]; v *= 1.12 - .30 * Y; return np.clip(np.array(base, 'f4')[None, None] * v[..., None], 0, 1)
+p = steel(508, 336, (.115, .098, .092), .13, 90, 1); X, Y = np.meshgrid(np.linspace(-1, 1, 508), np.linspace(-1, 1, 336)); p *= (1 - .28 * np.clip(np.hypot(X, Y) - .5, 0, 1))[..., None]; A[684:1020, 0:508, :3] = p; A[684:1020, 0:508, 3] = 1
+b = steel(508, 132, (.060, .042, .74), .10, 70, 2); e = np.minimum(np.minimum(np.arange(508), np.arange(508)[::-1])[None] / 60, np.minimum(np.arange(132), np.arange(132)[::-1])[:, None] / 26); g = cv2.GaussianBlur(r.normal(size=(132, 508)).astype('f4'), (0, 0), 3); g /= g.std(); worn = np.clip(1 - e * 1.6 + g * .16 - .42, 0, 1); b *= (1 - .6 * worn)[..., None]; b += (np.exp(-((np.linspace(0, 1, 132)[:, None] - .10) / .05) ** 2) * .16)[..., None]; A[684:816, 512:1020, :3] = np.clip(b, 0, 1); A[684:816, 512:1020, 3] = 1
+d = steel(508, 84, (.150, .128, .120), .16, 60, 3); d += (np.exp(-((np.linspace(0, 1, 84)[:, None] - .05) / .04) ** 2) * .14)[..., None]; A[820:904, 512:1020, :3] = np.clip(d, 0, 1); A[820:904, 512:1020, 3] = 1
+cv2.imwrite(D + '/../../assets/textures/lobby.png', (np.clip(A, 0, 1) * 255 + .5).astype('u1')); print(os.path.getsize(D + '/../../assets/textures/lobby.png'))

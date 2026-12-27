@@ -16,14 +16,14 @@ public sealed class Game
     public Range Range { get; } = new();
     readonly System.Text.StringBuilder lines = new();
     readonly Random dice = new(7);
-    readonly string record;
+    readonly string record; public Career Career { get; } bool counted;
     float best = float.PositiveInfinity, noteLeft, deadFor;
     string note = "";
 
     public Game(string saveDir)
     {
         me = new(body);
-        record = Path.Combine(saveDir, "training.txt");
+        record = Path.Combine(saveDir, "training.txt"); Career = new(saveDir);
         if (File.Exists(record) && float.TryParse(File.ReadAllText(record), CultureInfo.InvariantCulture, out var t) && t > 0) best = t;
     }
 
@@ -33,8 +33,13 @@ public sealed class Game
 
     void Begin(ref Out o, int rivals)
     {
-        kills = 0; killer = ""; feed.Clear(); hurtAge = 9;
+        counted = false; kills = 0; killer = ""; feed.Clear(); hurtAge = 9;
         round++; Scatter(); me = new(body); body.Heal(); match = new(seed * 31 + round); stage = Stage.Playing; air = Air.Plane; bots = rivals > 0 ? new(rivals, Range, match, places, seed * 17 + round) { Told = Tell, HurtHer = Shot } : null; against = Rivals; ending = lived = burn = 0; noteLeft = 0; o.Respawn = 1; (o.SpawnX, o.SpawnY, o.SpawnZ) = match.Plane;
+    }
+    /// <summary>A match that ended goes to her record, once.</summary>
+    void Count()
+    {
+        counted = true; Career.Played(stage == Stage.Won ? 1 : Rivals + 1, against + 1, kills, passed, stage == Stage.Won);
     }
     void Leave(ref Out o) { match = null; bots = null; stage = Stage.Training; air = Air.Ground; me = new(body); round++; Scatter(); course.Restart(); Respawn(ref o); }
 
@@ -47,7 +52,7 @@ public sealed class Game
     {
         if (!body.Alive || stage != Stage.Playing || air == Air.Plane) return false; var p = bots!.Of(by); (hurtX, hurtZ, hurtAge) = (p.X, p.Z, 0); var fell = me.Hurt(damage, head); stung = true; if (fell) { killer = bots.All[by].Name; feed.Add(($"feed|{killer}|Vos|{bots.All[by].Me.Hand.W.Item}|2", 6)); } return fell;
     }
-    bool stung;
+    bool stung, lobby;
     public int Others(float dt, ReadOnlySpan<BotIn> given, Span<BotOut> told) => bots is null || match is null ? 0 : bots.Step(dt, given, told);
     public HitOut BotHit(int by, int who, bool head, float distance) => bots?.Hit(by, who, head, distance) ?? default;
 
@@ -69,7 +74,8 @@ public sealed class Game
     public string Step(in In i, out Out o)
     {
         o = default; noteLeft -= i.Dt; Range.Step(i.Dt); me.Heard = stung ? Heard.Hurt : Heard.None; stung = false; hurtAge += i.Dt; for (var k = feed.Count; k-- > 0;) { feed[k] = (feed[k].Line, feed[k].Left - i.Dt); if (feed[k].Left <= 0) feed.RemoveAt(k); }
-        if (i.Restart != 0 && match is null) { course.Restart(); Respawn(ref o); Say("De nuevo desde el principio"); }
+        if (i.Restart == 1 && match is null) { course.Restart(); Respawn(ref o); Say("De nuevo desde el principio"); }
+        Career.Step(i.Dt); lobby = match is null && i.Restart == 2; if (lobby && i.Action is >= 20 and < 30) o.Thrown = Career.Do(i.Action, i.Arg) ? 1 : 0;
         if (i.Action == 7 && stage != Stage.Playing) Begin(ref o, i.Arg == 0 ? Bots.Most : Math.Max(0, i.Arg)); else if (i.Action == 8 && match is not null) Leave(ref o);
         if (match is not null) Play(i, ref o);
         if (body.Alive)
@@ -82,6 +88,7 @@ public sealed class Game
 
         bots?.See(new(i.X, i.Y, i.Z, i.Speed, body.Alive && air != Air.Plane && stage == Stage.Playing, air), o.Rays > 0 && !me.Hand.W.Melee); (o.HurtX, o.HurtZ, o.HurtAge) = (hurtX, hurtZ, hurtAge);
         if (!body.Alive && stage == Stage.Playing) { stage = Stage.Lost; ending = 0; }
+        if (!counted && match is not null && stage is (Stage.Won or Stage.Lost)) Count();
         var m = Moves.Of(i.Stance); var sprint = body.CanSprint(i.Stance);
         o.CanSprint = sprint ? 1 : 0; o.MaxSpeed = !body.Alive ? 0 : (sprint && i.WantsSprint != 0 && i.Aim == 0 && i.Fire == 0 && me.Busy != Busy.Heal ? m.Sprint : m.Run) * me.Hand.W.Pace * (me.Busy == Busy.Heal ? .35f : i.Aim != 0 ? .55f : 1) * (1 - .5f * Math.Clamp(i.Wet / .9f, 0, 1)); o.JumpSpeed = body.Alive ? m.Jump : 0;
         o.Health = body.Health; o.Stamina = 1; o.Alive = body.Alive ? 1 : 0; o.Checkpoint = course.Next;
@@ -173,7 +180,7 @@ public sealed class Game
 
     string Screen(in In i)
     {
-        lines.Clear(); if (match is not null && stage != Stage.Playing) return End();
+        lines.Clear(); if (lobby) { Career.Write(lines); return lines.ToString(); } if (match is not null && stage != Stage.Playing) return End();
         if (match is { } m && air != Air.Ground)
         {
             foreach (var (line, _) in feed) lines.Append(line).Append('\n'); if (air == Air.Plane) lines.Append(m.DoorsOpen ? "goal|Puertas abiertas: saltá donde quieras" : m.Seconds < 10 ? "goal|Llegando a la isla" : "goal|La isla terminó");
@@ -192,7 +199,7 @@ public sealed class Game
     string End()
     {
         if (ending < 1.2f) return stage == Stage.Won ? "" : "big|Eliminada"; var place = stage == Stage.Won ? 1 : Rivals + 1;
-        return $"end|{(stage == Stage.Won ? 1 : 0)}|{(stage == Stage.Won ? "¡VICTORIA!" : "ELIMINADA")}{(against == 0 ? "" : $"\nstat|Puesto|{place} de {against + 1}")}\nstat|Tiempo con vida|{(int)lived / 60}:{(int)lived % 60:00}\nstat|Derribos|{kills}{(killer == "" || stage == Stage.Won ? "" : $"\nstat|Te eliminó|{killer}")}\nstat|Zonas superadas|{passed} de {Match.Rings.Length}";
+        return $"end|{(stage == Stage.Won ? 1 : 0)}|{(stage == Stage.Won ? "¡VICTORIA!" : "ELIMINADA")}{(against == 0 ? "" : $"\nstat|Puesto|{place} de {against + 1}")}\nstat|Tiempo con vida|{(int)lived / 60}:{(int)lived % 60:00}\nstat|Derribos|{kills}{(killer == "" || stage == Stage.Won ? "" : $"\nstat|Te eliminó|{killer}")}\nstat|Zonas superadas|{passed} de {Match.Rings.Length}\nstat|Ganaste|{Career.Earned} fichas";
     }
 
     static bool InYard(in In i) => MathF.Abs(i.X) < 25 && i.Z is > -43 and < 34;

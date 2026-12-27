@@ -126,7 +126,12 @@ void main() {
   if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec2 gb = TEX(tMetal, UV(kSlotMetal)).gb; rough *= gb.x; metallic *= gb.y; }
 #endif
 #endif
-  mediump vec3 emissive = vec3(0.0); vec4 em = materials[mi].emissive; if (em.w * (em.x + em.y + em.z) > 0.0) emissive = TEX(tEmissive, UV(kSlotEmissive)).rgb * em.rgb * em.w;
+  mediump vec3 emissive = vec3(0.0); vec4 em = materials[mi].emissive;
+#ifdef NX_ARM   // a coat of paint keeps the light and shade of what is under it; bare edges stay bare
+  if (em.w > 0.0) { mediump float g = dot(base.rgb, vec3(0.3, 0.55, 0.15)), on = 0.90 * smoothstep(0.62, 0.30, metallic * (1.0 - rough)); base.rgb = mix(base.rgb, em.rgb * (0.30 + 2.6 * sqrt(g)), on); metallic = mix(metallic, em.w - 1.0, on); rough = mix(rough, rough * 0.62, on); }
+#else
+  if (em.w * (em.x + em.y + em.z) > 0.0) emissive = TEX(tEmissive, UV(kSlotEmissive)).rgb * em.rgb * em.w;
+#endif
 #endif
   mediump vec3 N = normalize(vNormal); if (!gl_FrontFacing) N = -N;
 #ifdef NX_CHAR

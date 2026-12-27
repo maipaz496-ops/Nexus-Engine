@@ -92,6 +92,9 @@ public static unsafe class Bridge
     /// <summary>A ray of one of them reached somebody (100: the player).</summary>
     [UnmanagedCallersOnly(EntryPoint = "rules_bot_hit", CallConvs = [typeof(CallConvCdecl)])]
     static int BotHit(int by, int who, int zone, float distance, HitOut* o) { try { if (game is null) return 0; *o = game.BotHit(by, who, zone == 1, distance); return 1; } catch (Exception e) { Complain(e); return 0; } }
+    /// <summary>Her name, as she wrote it.</summary>
+    [UnmanagedCallersOnly(EntryPoint = "rules_name", CallConvs = [typeof(CallConvCdecl)])]
+    static void Name(byte* s) { try { game?.Career.Rename(Marshal.PtrToStringUTF8((nint)s) ?? ""); } catch (Exception e) { Complain(e); } }
     static void Complain(Exception e) { if (errors++ < 5) Log("rules: ERROR " + e); }
 
     [UnmanagedCallersOnly(EntryPoint = "rules_end", CallConvs = [typeof(CallConvCdecl)])]

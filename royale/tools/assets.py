@@ -78,7 +78,7 @@ def island():
     sheet('hojas_pino', 512, 256, pine); sheet('hojas_palma', 512, 128, palm); sheet('hojas_pasto', 256, 256, tuft)
     r = cv2.imread(f'{R}/assets/textures/terrain/proc_rock_1k.jpg'); ktx('roca', r[..., ::-1])
 # ---------------------------------------------------------------- atlas: 1024 x 512, ink only
-W, HH, PX = 1024, 1024, 44
+W, HH, PX = 1024, 1040, 44
 def icon(draw, n=96):
     a = np.zeros((n, n), 'u1'); s = ca.ImageSurface.create_for_data(memoryview(np.zeros((n, n, 4), 'u1')).cast('B'), ca.FORMAT_ARGB32, n, n); c = ca.Context(s); c.scale(n / 96, n / 96); c.set_source_rgba(1, 1, 1, 1); c.set_line_cap(1); c.set_line_join(1); draw(c); s.flush(); return np.frombuffer(s.get_data(), 'u1').reshape(n, n, 4)[..., 3].copy()
 def limb(c, w, *p):
@@ -107,7 +107,14 @@ def chute(c): c.move_to(8, 46); c.curve_to(12, 8, 84, 8, 88, 46); c.curve_to(76,
 def people(c): head(c, 48, 26, 12); c.move_to(24, 78); c.curve_to(24, 50, 34, 44, 48, 44); c.curve_to(62, 44, 72, 50, 72, 78); c.close_path(); c.fill()
 def clock(c): c.set_line_width(8); c.arc(48, 48, 32, 0, 2 * math.pi); c.stroke(); limb(c, 7, (48, 28), (48, 50), (62, 58))
 def skull(c): c.arc(48, 40, 27, 0, 2 * math.pi); c.fill(); c.rectangle(33, 58, 30, 22); c.fill(); c.set_operator(ca.OPERATOR_CLEAR); c.arc(37, 43, 7.5, 0, 2 * math.pi); c.fill(); c.arc(59, 43, 7.5, 0, 2 * math.pi); c.fill(); limb(c, 4, (43, 70), (43, 82)); limb(c, 4, (53, 70), (53, 82)); c.move_to(48, 51); c.line_to(43, 59); c.line_to(53, 59); c.close_path(); c.fill()
-ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=again, heart=heart, bolt=bolt, mark=mark, shot=shot, aim=aim, reload=reload, nade=nade, heal=heal, bag=bag, take=take, knife=knife, plane=arrow, map=chart, chute=chute, people=people, clock=clock, skull=skull)
+def shop(c): limb(c, 7, (8, 18), (20, 18), (32, 60), (74, 60)); c.move_to(24, 28); c.line_to(88, 28); c.line_to(78, 54); c.line_to(31, 54); c.close_path(); c.fill(); head(c, 38, 76, 7.5); head(c, 68, 76, 7.5)
+def list(c): c.rectangle(18, 14, 60, 72); c.fill(); c.set_operator(ca.OPERATOR_CLEAR); [(limb(c, 5, (28, y), (33, y + 5), (41, y - 5)), limb(c, 5, (48, y), (68, y))) for y in (32, 50, 68)]; c.set_operator(ca.OPERATOR_OVER)
+def gear(c): c.translate(48, 48); [(c.rectangle(-8, -42, 16, 20), c.fill(), c.rotate(math.pi / 4)) for _ in range(8)]; c.arc(0, 0, 29, 0, 2 * math.pi); c.fill(); c.set_operator(ca.OPERATOR_CLEAR); c.arc(0, 0, 12, 0, 2 * math.pi); c.fill(); c.set_operator(ca.OPERATOR_OVER)
+def coin(c): [c.line_to(48 + 40 * math.sin(k * math.pi / 3), 48 - 40 * math.cos(k * math.pi / 3)) for k in range(6)]; c.close_path(); c.fill(); c.set_operator(ca.OPERATOR_CLEAR); c.set_line_width(4); [c.line_to(48 + 31 * math.sin(k * math.pi / 3), 48 - 31 * math.cos(k * math.pi / 3)) for k in range(6)]; c.close_path(); c.stroke(); limb(c, 9, (40, 30), (40, 64), (60, 64)); c.set_operator(ca.OPERATOR_OVER)
+def vault(c): c.rectangle(12, 34, 72, 48); c.fill(); c.move_to(18, 28); c.line_to(28, 14); c.line_to(68, 14); c.line_to(78, 28); c.close_path(); c.fill(); c.set_operator(ca.OPERATOR_CLEAR); c.rectangle(38, 44, 20, 14); c.fill(); c.set_operator(ca.OPERATOR_OVER)
+def trophy(c): c.move_to(28, 12); c.line_to(68, 12); c.curve_to(68, 42, 62, 54, 48, 56); c.curve_to(34, 54, 28, 42, 28, 12); c.fill(); c.rectangle(44, 54, 8, 16); c.fill(); c.rectangle(30, 70, 36, 12); c.fill(); c.set_line_width(6); c.arc(27, 26, 12, math.pi * .5, math.pi * 1.5); c.stroke(); c.arc(69, 26, 12, -math.pi * .5, math.pi * .5); c.stroke()
+def tick(c): limb(c, 13, (18, 50), (40, 72), (80, 26))
+ICONS = dict(jump=jump, crouch=crouch, prone=prone, stand=stand, run=run, again=again, heart=heart, bolt=bolt, mark=mark, shot=shot, aim=aim, reload=reload, nade=nade, heal=heal, bag=bag, take=take, knife=knife, plane=arrow, map=chart, chute=chute, people=people, clock=clock, skull=skull, shop=shop, list=list, gear=gear, coin=coin, vault=vault, trophy=trophy, tick=tick)
 AW, AH = 336, 112
 def arms():      # side views of our own arms (armas.bin): white, with the joints of the pieces drawn in
     import struct
@@ -122,9 +129,14 @@ def arms():      # side views of our own arms (armas.bin): white, with the joint
         for ax in (0, 1): g = np.abs(np.roll(d, 2, ax) - np.roll(d, -2, ax)) > .0035; e = np.maximum(e, g & (cv2.erode(ink, np.ones((9, 9))) > 0))
         a = ink * (.80 + .20 * S) * (1 - .72 * cv2.GaussianBlur(e.astype('f4'), (0, 0), 1.6)); out.append((cv2.resize(a, (AW, AH), interpolation=cv2.INTER_AREA) * 255).clip(0, 255).astype('u1'))
     return out
+def title():      # the name of the game, cut from the picture of the way in (tools/arte): letters and red apart
+    a = cv2.imread(H + '/arte/carga.png')[14:334, 60:856].astype('f4'); b, g, r = a[..., 0], a[..., 1], a[..., 2]; Y, X = np.mgrid[:a.shape[0], :a.shape[1]].astype('f4')
+    lo, hi = a.min(2), a.max(2); near = cv2.GaussianBlur((np.clip((r - np.maximum(g, b) - 60) / 60, 0, 1) + (hi < 40)).astype('f4'), (0, 0), 22); white = np.clip((lo - 70) / 90, 0, 1) * np.clip(1 - (hi - lo - 40) / 40, 0, 1) * np.clip(near * 5 - .7, 0, 1); white *= .62 + .38 * lo / 255
+    up = np.array([[18, 262], [175, 34], [330, 82], [500, 28], [742, 72], [742, 150], [640, 190], [470, 205], [300, 218], [18, 278]], 'i4'); m = np.zeros(a.shape[:2], 'u1'); cv2.fillPoly(m, [up], 1); white *= cv2.GaussianBlur(m.astype('f4'), (0, 0), 2)
+    red = np.clip((r - np.maximum(g, b) * 1.15 - 55) / 90, 0, 1) * (.55 + .45 * r / 255); w = 500; h = round(w * a.shape[0] / a.shape[1]); f = lambda q: (cv2.resize(q, (w, h), interpolation=cv2.INTER_AREA) * 255).clip(0, 255).astype('u1'); return f(white), f(red), 0
 def atlas():
     F = ImageFont.truetype(R + '/platform/android/app/src/main/res/font/rajdhani_bold.ttf', PX); im = Image.new('L', (W, HH), 0); d = ImageDraw.Draw(im); x, y, L = 2, 2, 56; out = []
-    for ch in [chr(c) for c in range(33, 127)] + list('áéíóúüñÁÉÍÓÚÑ¡¿·'):
+    for ch in [chr(c) for c in range(33, 127)] + [*'áéíóúüñÁÉÍÓÚÑ¡¿·']:
         w = math.ceil(F.getlength(ch)) + 4
         if x + w > W: x, y = 2, y + L + 2
         d.text((x + 2, y + 40), ch, font=F, fill=255, anchor='ls'); out.append((ord(ch), x, y, w, F.getlength(ch))); x += w + 2
@@ -136,8 +148,9 @@ def atlas():
     for a in arms():
         if x + AW > W: x, y = 2, y + AH + 2
         A[y:y + AH, x:x + AW] = a; ar.append((x, y)); x += AW + 2
-    assert y + AH <= HH, y; cv2.imwrite(O + '/textures/ui.png', A)
+    y += AH + 6; tw, th, tx = title(); assert y + th.shape[0] <= HH, y; A[y:y + tw.shape[0], 4:4 + tw.shape[1]] = tw; A[y:y + th.shape[0], 8 + tw.shape[1]:8 + 2 * tw.shape[1]] = th
+    cv2.imwrite(O + '/textures/ui.png', A)
     with open(H + '/../src/atlas.inc', 'w') as f:
         f.write('// made by royale/tools/assets.py\nstruct Glyph { uint32_t code; float x, y, w, advance; };\ninline constexpr float kAtlasW=%d, kAtlasH=%d, kGlyphH=%d, kGlyphPx=%d, kGlyphBase=40, kSpace=%.2ff, kIconPx=96;\n' % (W, HH, L, PX, F.getlength(' ')))
-        f.write('inline constexpr Glyph kGlyphs[]={' + ','.join('{%d,%d,%d,%d,%.2ff}' % g for g in out) + '};\nenum class Icon { ' + ', '.join(n.capitalize() for n, *_ in ic) + ' };\ninline constexpr float kIcons[][2]={' + ','.join('{%d,%d}' % (a, b) for _, a, b in ic) + '};\ninline constexpr float kArmW=%d, kArmH=%d, kArmAt[][2]={' % (AW, AH) + ','.join('{%d,%d}' % q for q in ar) + '};      // side views, in the order of rules/Items.cs\n')
+        f.write('inline constexpr Glyph kGlyphs[]={' + ','.join('{%d,%d,%d,%d,%.2ff}' % g for g in out) + '};\nenum class Icon { ' + ', '.join(n.capitalize() for n, *_ in ic) + ' };\ninline constexpr float kIcons[][2]={' + ','.join('{%d,%d}' % (a, b) for _, a, b in ic) + '};\ninline constexpr float kArmW=%d, kArmH=%d, kArmAt[][2]={' % (AW, AH) + ','.join('{%d,%d}' % q for q in ar) + '};      // side views, in the order of rules/Items.cs\ninline constexpr float kTitleX=4, kTitleY=%d, kTitleW=%d, kTitleH=%d;      // the name of the game: letters, and beside them its red\n' % (y, tw.shape[1], tw.shape[0]))
 if __name__ == '__main__': only = set(sys.argv[1:]); [f() for n, f in (('telas', surfaces), ('isla', island), ('hojas', leaves), ('ui', atlas)) if not only or n in only]; os.system(f'du -sh {O}')
