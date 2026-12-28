@@ -1,9 +1,10 @@
 name: IXA iPhone
 on: { workflow_dispatch: {}, push: { branches: ["ixa-anime"] } }
-permissions: { contents: write }      # only to leave the unsigned IPA and the test pictures on the branch ixa-build-ios
+permissions: { contents: write }      # only to leave the unsigned IPA and the test pictures on the branch ixa-build-<mac>
 jobs:
   iphone:
-    runs-on: macos-26-intel
+    strategy: { fail-fast: false, matrix: { mac: [macos-15-intel, macos-26-intel] } }      # whichever Mac GitHub gives first
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
@@ -16,7 +17,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 35
         run: bash tests/simulador.sh
-      - name: Leave the IPA and the pictures on the branch ixa-build-ios
+      - name: Leave the IPA and the pictures on the branch ixa-build-<mac>
         if: always()
         run: |
-          mkdir -p pub; for f in sim-*.png; do [ -f "$f" ] && sips -s format jpeg -s formatOptions 90 "$f" --out "pub/${f%.png}.jpg" > /dev/null; done; cp sim-*.txt pub/ 2>/dev/null || true; [ -f ios/build/IXAAnime.ipa ] && split -b 90m ios/build/IXAAnime.ipa pub/IXAAnime.ipa.; cd pub; echo "Built from $GITHUB_SHA" > README.md; git init -q -b ixa-build-ios && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "IXA Anime (unsigned) from $GITHUB_SHA"; git -c http.postBuffer=157286400 push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" ixa-build-ios
+          mkdir -p pub; for f in sim-*.png; do [ -f "$f" ] && sips -s format jpeg -s formatOptions 90 "$f" --out "pub/${f%.png}.jpg" > /dev/null; done; cp sim-*.txt pub/ 2>/dev/null || true; [ -f ios/build/IXAAnime.ipa ] && split -b 90m ios/build/IXAAnime.ipa pub/IXAAnime.ipa.; cd pub; echo "Built from $GITHUB_SHA" > README.md; git init -q -b ixa-build-${{ matrix.mac }} && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "IXA Anime (unsigned) from $GITHUB_SHA"; git -c http.postBuffer=157286400 push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" ixa-build-${{ matrix.mac }}

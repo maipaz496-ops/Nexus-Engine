@@ -1,5 +1,5 @@
 name: IXA Android
-on: { workflow_dispatch: {}, push: { branches: ["ixa-anime"] } }
+on: { workflow_dispatch: {}, push: { branches: ["ixa-anime"], paths-ignore: ["ios/**", "**/ixa-ios.yml", "tests/simulador.sh", "core/backend_metal.mm"] } }
 permissions: { contents: write }      # only to leave the unsigned APK and the test pictures on the branch ixa-build
 jobs:
   android:
