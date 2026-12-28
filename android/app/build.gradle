@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+def abis = project.hasProperty('emu') ? ['x86_64'] : ['arm64-v8a']
+android {
+    namespace 'com.ixa.anime'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.ixa.anime'
+        minSdk 28            // ImageDecoder
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        ndk { abiFilters(*abis) }
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_static', '-DCMAKE_BUILD_TYPE=Release' } }
+    }
+    externalNativeBuild { cmake { path file('src/main/cpp/CMakeLists.txt'); version '3.22.1' } }
+    sourceSets { main { assets.srcDirs = ['../../assets'] } }
+    buildTypes { release { minifyEnabled false } }
+    packagingOptions { jniLibs { useLegacyPackaging true } }      // the libraries travel compressed: half the download
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    lint { checkReleaseBuilds false }
+}
+dependencies { implementation 'org.videolan.android:libvlc-all:3.6.5' }      // LGPL 2.1, used as a library as it comes

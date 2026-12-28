@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework><LangVersion>14</LangVersion><AssemblyName>ixaapp</AssemblyName><RootNamespace>Ixa</RootNamespace>
+    <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AllowUnsafeBlocks>true</AllowUnsafeBlocks><TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PublishAot>true</PublishAot><NativeLib>Shared</NativeLib><InvariantGlobalization>true</InvariantGlobalization><OptimizationPreference>Speed</OptimizationPreference><StripSymbols>true</StripSymbols>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux-bionic'))"><DisableUnsupportedError>true</DisableUnsupportedError><PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack><RemoveSections>true</RemoveSections></PropertyGroup>
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('ios'))"><PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack></PropertyGroup>
+</Project>

@@ -1,0 +1,34 @@
+event 40 0 0 content://c/anime	Anime
+event 40 1 0 content://c/musica	Música
+wait 14
+tap 85 870
+tap 100 400
+wait 0.2
+tap 200 425
+wait 1
+event 20 610 1440 sigue
+event 20 612 1440 sigue
+wait 0.3
+size 1612 720 1.75 56 0 0 0
+wait 0.3
+tap 300 100
+wait 0.3
+shot /tmp/p1.png
+tap 800 36
+shot /tmp/p2.png
+back
+size 720 1612 1.75 0 56 0 24
+wait 0.5
+back
+tap 360 880
+wait 0.4
+shot /tmp/s1.png
+tap 200 230
+wait 0.8
+shot /tmp/s2.png
+tap 200 800
+wait .6
+shot /tmp/s3.png
+back
+tap 250 870
+shot /tmp/s4.png

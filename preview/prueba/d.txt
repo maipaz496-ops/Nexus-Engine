@@ -1,0 +1,35 @@
+wait 14
+drag 200 600 200 260
+tap 180 440
+wait .5
+tap 205 371
+wait .5
+event 20 610 1440 sigue
+event 20 612 1440 sigue
+size 1612 720 1.75 56 0 0 0
+wait 0.3
+tap 460 200
+wait 0.4
+shot /tmp/p1.png
+tap 790 36
+wait .3
+shot /tmp/p2.png
+tap 460 200
+event 20 1420 1440 sigue
+wait 4
+shot /tmp/p3.png
+back
+size 720 1612 1.75 0 56 0 24
+wait 0.5
+drag 200 700 200 300
+shot /tmp/s4.png
+back
+drag 200 260 200 700
+wait .5
+shot /tmp/s1.png
+tap 350 860
+wait .5
+shot /tmp/s2.png
+tap 315 215
+wait .5
+shot /tmp/s3.png

@@ -1,0 +1,56 @@
+event 40 0 0 content://c/anime	Anime
+event 40 1 0 content://c/musica	Música
+wait 14
+event 12 0 0 avatar	avatar.jpg
+tap 255 860
+wait .3
+tap 200 380
+event 30 63 213 sigue
+wait .5
+shot /tmp/s1.png
+tap 150 800
+wait .8
+shot /tmp/s2.png
+back
+tap 65 860
+wait .3
+tap 180 440
+wait .3
+tap 205 371
+event 20 610 1440 sigue
+event 20 700 1440 sigue
+back
+back
+tap 65 860
+drag 200 600 200 300
+tap 315 250
+wait .3
+tap 205 371
+event 20 200 1440 sigue
+event 20 1000 1440 sigue
+back
+wait .3
+tap 345 60
+back
+drag 200 400 200 800
+wait .5
+shot /tmp/s3.png
+tap 350 860
+wait .4
+shot /tmp/s4.png
+tap 315 215
+wait .3
+tap 340 645
+wait .4
+shot /tmp/s5.png
+back
+back
+shot /tmp/s6.png
+tap 160 860
+wait .4
+shot /tmp/s7.png
+tap 90 280
+wait .3
+tap 390 60
+wait .5
+shot /tmp/s8.png

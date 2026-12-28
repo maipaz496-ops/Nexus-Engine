@@ -1,0 +1,46 @@
+name: IXAAnime
+options: { deploymentTarget: { iOS: "16.0" }, createIntermediateGroups: true }
+settings: { base: { CLANG_CXX_LANGUAGE_STANDARD: c++20, CLANG_CXX_LIBRARY: libc++, CLANG_ENABLE_OBJC_ARC: YES, ENABLE_BITCODE: NO, GCC_OPTIMIZATION_LEVEL: "2" } }
+targets:
+  IXAAnime:
+    type: application
+    platform: iOS
+    sources:
+      - { path: main.mm }
+      - { path: Assets.xcassets }
+      - { path: ../core, excludes: ["backend_gl.cpp"] }
+      - { path: ../assets, type: folder }
+    dependencies:
+      - { framework: build/MobileVLCKit.xcframework, embed: VLC_EMBED }
+      - sdk: Metal.framework
+      - sdk: QuartzCore.framework
+      - sdk: AVFoundation.framework
+      - sdk: MediaPlayer.framework
+      - sdk: PhotosUI.framework
+      - sdk: UniformTypeIdentifiers.framework
+      - sdk: AudioToolbox.framework
+      - sdk: VideoToolbox.framework
+      - sdk: CoreMedia.framework
+      - sdk: Security.framework
+      - sdk: CFNetwork.framework
+      - sdk: libbz2.tbd
+      - sdk: libiconv.tbd
+      - sdk: libxml2.tbd
+      - sdk: libz.tbd
+      - sdk: libc++.tbd
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: com.ixa.anime, PRODUCT_NAME: IXAAnime, TARGETED_DEVICE_FAMILY: "1,2", ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon, LD_RUNPATH_SEARCH_PATHS: "@executable_path/Frameworks", INFOPLIST_FILE: Info.plist, MARKETING_VERSION: "1.0", CURRENT_PROJECT_VERSION: "1" } }
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: IXA Anime
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen: { UIColorName: Tinta }
+        CADisableMinimumFrameDurationOnPhone: true
+        UIRequiredDeviceCapabilities: [arm64, metal]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UIBackgroundModes: [audio]
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true

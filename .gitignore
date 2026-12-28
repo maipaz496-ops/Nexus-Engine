@@ -1,0 +1,10 @@
+bin/
+obj/
+build/
+.gradle/
+.cxx/
+jniLibs/
+*.xcodeproj
+ios/Info.plist
+out/
+*.jks

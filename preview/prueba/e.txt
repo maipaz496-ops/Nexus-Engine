@@ -1,0 +1,38 @@
+wait 14
+tap 350 860
+wait .3
+tap 315 215
+tap 200 325
+wait .5
+shot /tmp/s1.png
+back
+shot /tmp/s2.png
+tap 65 860
+wait .3
+shot /tmp/s3.png
+tap 315 215
+tap 160 860
+wait .3
+shot /tmp/s4.png
+tap 255 860
+wait .3
+tap 100 390
+wait .3
+shot /tmp/s5.png
+tap 100 780
+wait .3
+shot /tmp/s6.png
+back
+tap 350 860
+wait .3
+tap 315 215
+tap 250 255
+shot /tmp/s7.png
+tap 100 480
+tap 160 860
+tap 70 255
+tap 110 420
+tap 250 560
+tap 345 255
+wait .4
+shot /tmp/s8.png

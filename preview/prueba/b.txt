@@ -1,0 +1,11 @@
+wait 0.4
+event 40 0 0 content://c/anime	Anime
+wait 14
+shot /tmp/s1.png
+drag 200 700 200 250
+shot /tmp/s2.png
+tap 155 910
+shot /tmp/s3.png
+tap 100 400
+shot /tmp/s4.png
+time

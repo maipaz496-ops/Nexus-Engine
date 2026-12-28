@@ -1,0 +1,22 @@
+name: IXA iPhone
+on: { workflow_dispatch: {}, push: { branches: ["ixa-anime"] } }
+permissions: { contents: write }      # only to leave the unsigned IPA and the test pictures on the branch ixa-build-ios
+jobs:
+  iphone:
+    runs-on: macos-26-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: brew install xcodegen ffmpeg > /dev/null 2>&1 || brew install xcodegen; which xcodegen ffmpeg
+      - run: bash ios/armar.sh phone
+      - run: bash ios/armar.sh sim
+      - name: Open it on a simulated iPhone, play a chapter
+        continue-on-error: true
+        timeout-minutes: 35
+        run: bash tests/simulador.sh
+      - name: Leave the IPA and the pictures on the branch ixa-build-ios
+        if: always()
+        run: |
+          mkdir -p pub; for f in sim-*.png; do [ -f "$f" ] && sips -s format jpeg -s formatOptions 90 "$f" --out "pub/${f%.png}.jpg" > /dev/null; done; cp sim-*.txt pub/ 2>/dev/null || true; [ -f ios/build/IXAAnime.ipa ] && split -b 90m ios/build/IXAAnime.ipa pub/IXAAnime.ipa.; cd pub; echo "Built from $GITHUB_SHA" > README.md; git init -q -b ixa-build-ios && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "IXA Anime (unsigned) from $GITHUB_SHA"; git -c http.postBuffer=157286400 push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" ixa-build-ios

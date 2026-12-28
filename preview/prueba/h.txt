@@ -1,0 +1,26 @@
+event 12 0 0 fondo	fondo.jpg
+event 12 0 0 avatar	avatar.jpg
+wait 14
+tap 65 860
+wait .4
+shot /tmp/k/f1.png
+tap 350 860
+wait .4
+tap 315 215
+wait .4
+shot /tmp/k/f2.png
+back
+tap 160 860
+wait .3
+tap 90 280
+wait .6
+shot /tmp/k/f3.png
+tap 200 371
+event 20 610 1440 sigue
+size 1612 720 1.75 56 0 0 0
+wait .3
+tap 460 200
+wait .4
+tap 834 36
+wait .4
+shot /tmp/k/f4.png

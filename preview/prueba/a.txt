@@ -1,0 +1,4 @@
+wait 0.4
+shot /tmp/s0.png
+tap 200 340
+shot /tmp/s0b.png
