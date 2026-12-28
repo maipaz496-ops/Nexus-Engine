@@ -12,7 +12,7 @@ adb shell input tap 620 1500; sleep 3; shoot 9; adb shell dumpsys gfxinfo $P | h
 # the real way in: the folder picker of Android, then the 10 bit chapter from that folder
 text(){ for i in 1 2 3 4 5 6; do adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; b=$(adb exec-out cat /sdcard/u.xml | tr '>' '\n' | grep -iE "text=\"$1\"" | head -1 | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' '); if [ -n "$b" ]; then set -- "$1" $b; adb shell input tap $((($2+$4)/2)) $((($3+$5)/2)); echo "tap $1"; return 0; fi; sleep 2; done; echo "no $1"; return 1; }
 adb shell mkdir -p /sdcard/Movies/Anime/Beta; for f in /tmp/lib/videos/*; do n=$(basename "$f"); adb push "$f" "/sdcard/Movies/Anime/Beta/Beta de prueba - ${n#*- }" >/dev/null; done
-adb shell input tap 100 1493; sleep 3; adb shell input tap 570 115; sleep 3; shoot a; adb shell input tap 300 1330; sleep 6; shoot b
+adb shell input tap 100 1493; sleep 3; adb shell input tap 570 115; sleep 3; shoot a; adb shell input tap 300 1240; sleep 6; shoot b
 adb exec-out uiautomator dump /dev/tty | tr '>' '\n' | grep -oE 'text="[^"]+"' | tr '\n' ' '; text "Movies" || { adb shell input tap 50 130; sleep 3; shoot b2; text "(Android SDK|sdk).*"; sleep 2; text "Movies"; }; sleep 3; text "Anime"; sleep 3; shoot c; text "use this folder"; sleep 3; text "allow"; sleep 9; shoot d
 adb shell input tap 200 766; sleep 8; shoot e; adb shell input tap 806 200; sleep 1; adb shell input tap 1088 360; sleep 9; shoot f; adb shell input keyevent BACK; sleep 3
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 5; shoot g      # opened again: everything must still be there
