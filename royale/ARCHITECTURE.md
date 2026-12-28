@@ -82,3 +82,7 @@ The iPhone version must run on **native Metal**. The city game went through Molt
 ## Windows, rooms and slopes (stage 3 of ETAPAS.md)
 
 `Kit::window()` dresses every window by a hash of its place: planks (solid), curtains or a blind; `Kit::litter()` leaves papers, bottles and pictures in the rooms. Neither touches the dice of the kit, so furniture and loot do not move. `ivy()` and the domed `bush()` are in `src/country.cpp`; reeds grow in `Island::follow()`. Rooms have a colour for each paint (`kInner`, picture `pared`). The ground shader takes the slopes from two sides and bends its normal by the height of the grain (not on the economy level). Changes in the kit need a new `bake`.
+
+## The sun over the whole island (stage 4 of ETAPAS.md)
+
+The shadow maps end 12 to 32 m away and at Entrada only people are in them. Beyond that `Renderer::setSunMap` takes over: `Land::sunlight()` works out once, when the game starts, how high the shade reaches over every half metre of ground (`Land::shadow` = solid pieces, `Land::crown` = trees and roofs on posts, under which the light passes), and `sunFar()` in `scene_lite.frag` reads it for land, walls, trees and people with one look. It belongs to one place of the sun (`timeOfDay` 16.35): with any other, as in the lobby, the renderer leaves it out. `SkySettings::vivid` keeps the sky blue and the sun strong under broken clouds.

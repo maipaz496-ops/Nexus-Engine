@@ -38,16 +38,17 @@ inline SkyState evaluate(const SkySettings& s){
   float horizonFade=std::max(0.f,std::min(1.f,(o.sunElevationDeg+3.f)/6.f));     // sun disappears below the horizon
   // clouds (Stage 9.4): thick / dark cloud cover removes most of the direct sun and greys + darkens the sky dome
   const float cov=std::max(0.f,std::min(1.f,s.cloudCoverage)), dark=std::max(0.f,std::min(1.f,s.cloudDarkness));
-  o.cloudDimming=std::max(.03f,1.f-.85f*std::pow(cov,1.3f))*(1.f-.5f*dark*cov);
+  o.cloudDimming=std::max(.03f,1.f-.85f*std::pow(cov,1.3f)*(1.f-.8f*s.vivid))*(1.f-.5f*dark*cov);
   o.sunColor={t[0]*horizonFade*o.cloudDimming,t[1]*horizonFade*o.cloudDimming,t[2]*horizonFade*o.cloudDimming};
   float day=std::max(0.f,std::min(1.f,(o.sunElevationDeg+6.f)/18.f));            // civil twilight -> full day
   o.nightFactor=1.f-day;
-  Vec3 dayZenith{.16f,.34f,.78f}, dayHorizon{.62f,.74f,.9f}, sunsetHorizon{.95f,.52f,.28f}, night{.012f,.018f,.035f};
+  Vec3 dayZenith=Vec3{.16f,.34f,.78f}+(Vec3{.075f,.255f,.76f}-Vec3{.16f,.34f,.78f})*s.vivid, dayHorizon=Vec3{.62f,.74f,.9f}+(Vec3{.47f,.68f,.93f}-Vec3{.62f,.74f,.9f})*s.vivid, sunsetHorizon{.95f,.52f,.28f}, night{.012f,.018f,.035f};
   float low=1.f-std::max(0.f,std::min(1.f,o.sunElevationDeg/20.f));             // warm horizon when the sun is low
   Vec3 hz=dayHorizon+(sunsetHorizon-dayHorizon)*(low*day);
   o.zenith=(night+(dayZenith-night)*day)*s.skyIntensity; o.horizon=(night+(hz-night)*day)*s.skyIntensity;
-  { const float grey=.55f*cov, dim=1.f-.55f*dark*cov-.25f*cov; auto cloudy=[&](Vec3 c){ float l=(c.x+c.y+c.z)/3.f; Vec3 g{l,l,l}; Vec3 r=c+(g-c)*grey; return r*dim; }; o.zenith=cloudy(o.zenith); o.horizon=cloudy(o.horizon); }
+  { const float grey=.55f*cov*(1.f-.9f*s.vivid), dim=1.f-.55f*dark*cov-.25f*cov*(1.f-s.vivid); auto cloudy=[&](Vec3 c){ float l=(c.x+c.y+c.z)/3.f; Vec3 g{l,l,l}; Vec3 r=c+(g-c)*grey; return r*dim; }; o.zenith=cloudy(o.zenith); o.horizon=cloudy(o.horizon); }
   o.ground=Vec3{.1f,.09f,.08f}*(.15f+.85f*day)*s.skyIntensity;
+  o.ground=o.ground+Vec3{.10f,.095f,.055f}*(day*s.vivid*s.skyIntensity);
   return o;
 }
 }

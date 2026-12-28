@@ -57,6 +57,7 @@ struct SkySettings {
   float sunIntensity=3.2f, skyIntensity=1.f, sunDiskSize=1.f;
   bool sunDrivesDirectionalLight=true;          // keeps the first directional light aligned/coloured with the sun
   float ambientIntensity=1.f;                    // scale of sky/probe lighting
+  float vivid=0.f;                               // 0..1: clouds grey the sky and dim the sun less, deeper blue overhead, more light thrown back by the ground
   // Stage 9.4 (driven by EnvironmentSystem; all neutral by default so older scenes render as before)
   float cloudCoverage=0.f, cloudDarkness=0.f;   // 0..1: coverage of the cloud layer; darkness = storm clouds (dims sun, sky and ambient on the CPU side, shades the clouds in Sky.metal)
   float cloudTime=0.f, starIntensity=0.f;       // cloud drift clock (s); star brightness (shader fades them with daylight)

@@ -50,7 +50,7 @@ vec3 cloudSlab(vec3 d, vec3 col, float day) {
   float cov = f.cloudParams.x, dark = f.cloudParams.y, tm = f.cloudParams.z; float inv = 1.0 / (d.y + 0.14); vec2 p = d.xz * inv, w = vec2(tm * 0.0011, tm * 0.00045); float low = smoothstep(0.015, 0.16, d.y);
   vec3 Ld = f.sunDir.y > -0.06 ? f.sunDir.xyz : normalize(f.moonDir.xyz); vec3 beam = f.sunDir.y > -0.06 ? f.sunColor.rgb * 0.34 : vec3(0.30, 0.36, 0.52) * f.moonDir.w * 0.30;
   float mu = saturate(dot(d, Ld)), seam = mu * mu; seam *= seam; seam *= seam; float s4 = seam * seam; s4 *= s4; vec3 up = f.skyZenith.rgb, side = f.skyHorizon.rgb;
-  float ci = cloudTex(p * vec2(0.055, 0.075) + w * 0.6 + 0.3).b; ci = smoothstep(0.50, 1.0, ci) * (0.32 - 0.25 * cov) * low; col = mix(col, side * 0.85 + beam * (0.75 + 1.6 * seam), ci);
+  float ci = textureLod(sampler2D(tSkyMap, sSky), p * vec2(0.055, 0.075) + w * 0.6 + 0.3, 1.0).b; ci = smoothstep(0.50, 1.0, ci) * 0.05 * low; col = mix(col, side * 0.85 + beam * (0.75 + 1.6 * seam), ci);
   float th = 1.02 - cov * 1.02, T = 1.0; vec3 sum = vec3(0.0); vec2 toSun = Ld.xz * (0.030 / (0.25 + abs(Ld.y))); float jit = 0.5 + 0.28 * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5);
 #ifdef NX_LITE
   const int n = 4;

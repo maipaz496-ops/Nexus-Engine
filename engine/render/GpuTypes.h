@@ -55,7 +55,7 @@ static_assert(sizeof(ProbeGPU)==48,"must match ProbeGPU in ShaderCommon.h");
 // Fragment buffer / texture / sampler slots of the scene shaders (ShaderCommon.h uses the same numbers).
 enum : uint32_t {
   kBufVertices=0, kBufSkinVerts=8, kBufBones=9, kBufFrame=1, kBufInstances=2, kBufMaterials=3, kBufProbes=4, kBufLights=5, kBufShadowViews=6, kBufShadowView=7,
-  kTexDFG=6, kTexShadowAtlas=7, kTexLocalProbe=8, kTexSkyProbe=9, kTexSSAO=10, kTexSkyMap=11, kTexPlanar=12, kTexRefract=13,
+  kTexDFG=6, kTexShadowAtlas=7, kTexLocalProbe=8, kTexSkyProbe=9, kTexSSAO=10, kTexSkyMap=11, kTexPlanar=12, kTexRefract=13, kTexSunMap=14,
   kSampMaterial=0, kSampClamp=1, kSampShadow=2,
 };
 // Stage 9.2 particles: one camera-facing sprite per instance (48 bytes), read by vs_particle from a storage buffer. Must match Particles.metal.

@@ -38,24 +38,30 @@ layout(set = 2, binding = 1) uniform mediump texture2D tNormal;
 layout(set = 2, binding = 2) uniform mediump texture2D tMetal;
 layout(set = 2, binding = 5) uniform mediump texture2D tEmissive;
 layout(set = 2, binding = 7) uniform texture2D tAtlas;
+layout(set = 2, binding = 14) uniform mediump texture2D tSunMap;
 layout(set = 3, binding = 0) uniform sampler smp;
 layout(set = 3, binding = 2) uniform samplerShadow cmp;
 #define TEX(t, uv) texture(sampler2D(t, smp), uv)
 #define THRIFT (f.aoParams.y > 0.75)      // the weakest phones: no relief, no shine, one shadow tap (RenderSettings::economy)
 
+// the sun over the whole map, worked out when the game starts (Renderer::setSunMap): a column of shade over every half metre of ground, for walls, trees and people as well as for the land
+mediump float sunFar(vec3 N) {
+  if (f.aoParams.z <= 0.0) return 1.0; vec3 p = vWorldPos + f.sunDir.xyz * 1.1 + N * 0.25; vec2 uv = p.xz * f.aoParams.z + 0.5; if (any(greaterThan(abs(uv - 0.5), vec2(0.499)))) return 1.0;
+  vec4 m = textureLod(sampler2D(tSunMap, smp), uv, 0.0); float y = p.y - (m.a * 128.0 - 16.0); m.rgb *= 40.0;
+  return smoothstep(m.r - 0.50, m.r + 0.10, y) * (1.0 - 0.82 * smoothstep(m.g - 0.6, m.g + 0.5, y) * smoothstep(m.b + 0.6, m.b - 0.5, y)); }
 mediump float sunShadow(uint li, vec3 N) {
   int first = int(lights[li].color.w); uint count = uint(lights[li].shadow.z);
-  if (first < 0 || count == 0u || f.counts.z == 0u) return 1.0;
-  float fade = saturate((f.shadowParams.w - vViewDepth) / (f.shadowParams.w * 0.3)); if (fade <= 0.0) return 1.0;   // soft end of the shadow range
+  mediump float wide = li == 0u ? sunFar(N) : 1.0; if (first < 0 || count == 0u || f.counts.z == 0u) return wide;
+  float fade = saturate((f.shadowParams.w - vViewDepth) / (f.shadowParams.w * 0.3)); if (fade <= 0.0) return wide;   // soft end of the shadow range
   float zd = vViewDepth * (0.93 + 0.14 * ign(gl_FragCoord.xy)); uint vi = uint(first); if (count > 1u && zd > f.cascadeSplits.x) vi++; if (count > 2u && zd > f.cascadeSplits.y) vi++;   // neighbours blend over a noisy strip, no line on the ground
   vec3 P = vWorldPos + N * (lights[li].shadow.x * views[vi].params.x); vec4 c = views[vi].viewProj * vec4(P, 1.0);
-  vec2 uv = c.xy * vec2(0.5, -0.5) + 0.5; if (any(greaterThan(abs(uv - 0.5), vec2(0.5))) || c.z > 1.0) return 1.0;
+  vec2 uv = c.xy * vec2(0.5, -0.5) + 0.5; if (any(greaterThan(abs(uv - 0.5), vec2(0.5))) || c.z > 1.0) return wide;
   vec4 r = views[vi].atlasRect; float t = f.shadowParams.x; uv = clamp(r.xy + uv * r.zw, r.xy + 2.0 * t, r.xy + r.zw - 2.0 * t);
-  if (THRIFT) return mix(1.0, texture(sampler2DShadow(tAtlas, cmp), vec3(uv, c.z)), fade * lights[li].spot.w);
+  if (THRIFT) return min(wide, mix(1.0, texture(sampler2DShadow(tAtlas, cmp), vec3(uv, c.z)), fade * lights[li].spot.w));
   mediump float s = 0.0;                                   // 4 bilinear comparisons = a smooth 3x3 texel kernel
   s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-0.5, -0.5) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(0.5, -0.5) * t, c.z));
   s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-0.5, 0.5) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(0.5, 0.5) * t, c.z));
-  return mix(1.0, s * 0.25, fade * lights[li].spot.w);
+  return mix(wide, s * 0.25, fade * lights[li].spot.w);
 }
 mediump vec3 skyAt(mediump vec3 d) { return mix(f.groundColor.rgb, mix(f.skyHorizon.rgb, f.skyZenith.rgb, saturate(d.y)), saturate(0.5 + d.y * 2.0)) * f.skyZenith.w; }
 
@@ -83,6 +89,7 @@ void main() {
     mediump float grain = mix(2.0 * dot(g1, w), 1.0, 0.75 * away) * mix(1.0, 2.0 * dot(g2, w), 0.30 + 0.25 * w.x);
     if (!THRIFT) { float close = smoothstep(16.0, 5.0, length(f.cameraPos.xyz - vWorldPos)); if (close > 0.0 && steep < 0.5) grain *= mix(1.0, 2.0 * dot(TEX(tEmissive, gq * 0.87 + 0.13), w), 0.55 * close * (1.0 - steep)); }      // under her feet the grain once more, finer
     bump = dot(g1, w * vec4(0.10, 0.13, 0.55, 0.05)) * (1.0 - away) * (1.0 - 0.8 * white);
+    base.rgb *= mix(vec3(1.0), mix(vec3(0.80, 0.93, 1.16), vec3(1.16, 1.05, 0.82), saturate(grain * 0.5)), 0.75 * (1.0 - white) * (w.x + 0.6 * w.y));      // blades in the light are yellower, the gaps between them colder
     base.rgb *= mix(grain, 1.0, 0.86 * white); base.rgb = mix(base.rgb, base.rgb * vec3(0.94, 0.98, 1.06), white);
     if (w.w > 0.8) { vec2 t = abs(fract(gq * 0.5) - 0.5); float a2 = max(fwidth(gq.x) + fwidth(gq.y), 0.012); base.rgb *= (1.0 - 0.34 * smoothstep(0.494 - a2, 0.496, max(t.x, t.y)) * (1.0 - away) * smoothstep(0.8, 0.95, w.w)) * (0.94 + 0.12 * fract(dot(floor(gq * 0.5), vec2(0.37, 0.61)))); }      // slabs of two metres
     if (road.r < 0.56) bump *= 0.35;

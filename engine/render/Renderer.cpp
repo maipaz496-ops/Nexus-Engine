@@ -60,7 +60,7 @@ Renderer::~Renderer(){
   for(auto b:boneBuffers_) dev_.destroy(b);
   for(DynMesh& d:dyns_) if(d.used) for(auto b:d.ring) dev_.destroy(b);
   if(debugPipe_.valid()) dev_.destroy(debugPipe_);
-  textures_.release(dfgLut_); if(skyMap_.valid()) textures_.release(skyMap_); if(cloudMap_.valid()) textures_.release(cloudMap_);
+  textures_.release(dfgLut_); if(skyMap_.valid()) textures_.release(skyMap_); if(cloudMap_.valid()) textures_.release(cloudMap_); if(sunMap_.valid()) textures_.release(sunMap_);
   dev_.destroy(clampSampler_); dev_.destroy(shadowSampler_);
 }
 GpuMesh Renderer::uploadMesh(const MeshData& m){
@@ -112,6 +112,7 @@ void Renderer::requestProbeCapture(ProbeHandle h){
     if(p.used&&(!h.valid()||(h.index==i&&h.gen==p.gen))){ p.pending=true; p.facesDone=0; } }
 }
 bool Renderer::probeReady(ProbeHandle h)const{ return h.valid()&&h.index<probes_.size()&&probes_[h.index].used&&probes_[h.index].gen==h.gen&&probes_[h.index].ready; }
+void Renderer::setSunMap(TextureId t,Vec3 sun,float world){ if(sunMap_.valid()) textures_.release(sunMap_); sunMap_=textures_.alive(t)?t:TextureId{}; if(sunMap_.valid()) textures_.addRef(sunMap_); sunMapDir_=normalize(sun); sunMapWorld_=world; }
 void Renderer::setCloudTexture(TextureId t){ if(cloudMap_.valid()) textures_.release(cloudMap_); cloudMap_=textures_.alive(t)?t:TextureId{}; if(cloudMap_.valid()) textures_.addRef(cloudMap_); }
 void Renderer::setSkyTexture(TextureId t){
   if(skyMap_.valid()) textures_.release(skyMap_);
@@ -269,6 +270,7 @@ void Renderer::bindSceneGlobals(const FrameState& fs,const void* frame,size_t by
   dev_.setFragmentTexture(skyProbe_.filtered,kTexSkyProbe); dev_.setFragmentTexture(skyProbe_.filtered,kTexLocalProbe);
   dev_.setFragmentTexture(fs.aoTex.valid()?fs.aoTex:textures_.gpu(textures_.defaultTexture(TextureUsage::Data)),kTexSSAO);
   dev_.setFragmentTexture(textures_.gpu(skyMap_.valid()?skyMap_:cloudMap_.valid()?cloudMap_:textures_.defaultTexture(TextureUsage::BaseColor)),kTexSkyMap);
+  dev_.setFragmentTexture(textures_.gpu(sunMap_.valid()?sunMap_:textures_.defaultTexture(TextureUsage::Data)),kTexSunMap);
   dev_.setFragmentSampler(textures_.defaultSampler(),kSampMaterial); dev_.setFragmentSampler(clampSampler_,kSampClamp);
   dev_.setFragmentSampler(shadowSampler_,kSampShadow);
   { const rhi::TextureHandle dflt=textures_.gpu(textures_.defaultTexture(TextureUsage::Data));
@@ -333,7 +335,7 @@ void Renderer::fillFrameUniforms(FrameUniforms& fu,const Mat4& view,const Mat4& 
   { const WaterRenderSettings& W=s.water; set4(fu.waterParams,(fs.planarTex.valid()&&!forCapture)?1.f:0.f,(fs.refrTex.valid()&&!forCapture)?1.f:0.f,std::max(0.f,std::min(4.f,std::isfinite(W.reflectionStrength)?W.reflectionStrength:1.f)),std::max(0.f,std::min(.5f,std::isfinite(W.refractionStrength)?W.refractionStrength:.03f))); }
   for(int i=0;i<8;i++){ const float* r=s.water.ripples[i]; const bool ok=!forCapture&&std::isfinite(r[0])&&std::isfinite(r[1])&&std::isfinite(r[2])&&std::isfinite(r[3]); set4(fu.waterRipples[i],ok?r[0]:0.f,ok?r[1]:0.f,ok?r[2]:0.f,ok?r[3]:0.f); }
   set4(fu.waterCaustics,(!forCapture&&s.water.caustics&&std::isfinite(s.water.causticLevel))?1.f:0.f,std::isfinite(s.water.causticLevel)?s.water.causticLevel:0.f,std::max(0.f,std::min(4.f,std::isfinite(s.water.causticStrength)?s.water.causticStrength:1.f)),0.f);
-  set4(fu.aoParams,(fs.ssao&&!forCapture)?1.f:0.f,s.lite?s.economy:1.f,s.probes.intensity,s.lite&&!forCapture?.045f+.03f*sky_.nightFactor:0.f);   // w: fill and rim of people (scene_lite.frag NX_CHAR)
+  set4(fu.aoParams,(fs.ssao&&!forCapture)?1.f:0.f,s.lite?s.economy:1.f,s.lite?(sunMap_.valid()&&sunMapWorld_>0&&dot(sunMapDir_,sky_.sunDirection)>.9995f?1.f/sunMapWorld_:0.f):s.probes.intensity,s.lite&&!forCapture?.045f+.03f*sky_.nightFactor:0.f);   // w: fill and rim of people (scene_lite.frag NX_CHAR)
   set4(fu.renderParams,1.f/(float)w,1.f/(float)h,std::max(0.f,std::min(1.f,s.weather.wet)),std::max(0.f,std::min(1.f,s.weather.rain)));
 }
 

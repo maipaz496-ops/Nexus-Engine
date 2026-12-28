@@ -334,6 +334,12 @@
      "type": "sampled_image"
     },
     {
+     "binding": 14,
+     "name": "tSunMap",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
      "binding": 0,
      "name": "smp",
      "set": 3,
@@ -412,6 +418,12 @@
     {
      "binding": 7,
      "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 14,
+     "name": "tSunMap",
      "set": 2,
      "type": "sampled_image"
     },
@@ -500,6 +512,12 @@
      "type": "sampled_image"
     },
     {
+     "binding": 14,
+     "name": "tSunMap",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
      "binding": 0,
      "name": "smp",
      "set": 3,
@@ -580,6 +598,12 @@
     {
      "binding": 7,
      "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 14,
+     "name": "tSunMap",
      "set": 2,
      "type": "sampled_image"
     },
@@ -668,6 +692,12 @@
      "type": "sampled_image"
     },
     {
+     "binding": 14,
+     "name": "tSunMap",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
      "binding": 0,
      "name": "smp",
      "set": 3,
@@ -752,6 +782,12 @@
      "type": "sampled_image"
     },
     {
+     "binding": 14,
+     "name": "tSunMap",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
      "binding": 0,
      "name": "smp",
      "set": 3,
@@ -832,6 +868,12 @@
     {
      "binding": 7,
      "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 14,
+     "name": "tSunMap",
      "set": 2,
      "type": "sampled_image"
     },
@@ -921,6 +963,12 @@
      "type": "sampled_image"
     },
     {
+     "binding": 14,
+     "name": "tSunMap",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
      "binding": 0,
      "name": "smp",
      "set": 3,
@@ -1002,6 +1050,12 @@
     {
      "binding": 7,
      "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 14,
+     "name": "tSunMap",
      "set": 2,
      "type": "sampled_image"
     },
@@ -1091,6 +1145,12 @@
      "type": "sampled_image"
     },
     {
+     "binding": 14,
+     "name": "tSunMap",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
      "binding": 0,
      "name": "smp",
      "set": 3,
@@ -1171,6 +1231,12 @@
     {
      "binding": 7,
      "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 14,
+     "name": "tSunMap",
      "set": 2,
      "type": "sampled_image"
     },
@@ -1256,6 +1322,12 @@
     {
      "binding": 7,
      "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 14,
+     "name": "tSunMap",
      "set": 2,
      "type": "sampled_image"
     },
@@ -1346,6 +1418,12 @@
      "type": "sampled_image"
     },
     {
+     "binding": 14,
+     "name": "tSunMap",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
      "binding": 0,
      "name": "smp",
      "set": 3,
@@ -1430,6 +1508,12 @@
      "type": "sampled_image"
     },
     {
+     "binding": 14,
+     "name": "tSunMap",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
      "binding": 0,
      "name": "smp",
      "set": 3,
@@ -1510,6 +1594,12 @@
     {
      "binding": 7,
      "name": "tAtlas",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 14,
+     "name": "tSunMap",
      "set": 2,
      "type": "sampled_image"
     },
