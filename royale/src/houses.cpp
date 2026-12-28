@@ -77,6 +77,6 @@ Kit build(Model m,uint32_t seed,bool record){
     case mBanco: for(int i=0;i<4;i++) k.box("wood",{-.9f,.42f,-.22f+.12f*(float)i},{.9f,.46f,-.12f+.12f*(float)i}); k.light=true; for(int i=0;i<3;i++) k.box("wood",{-.9f,.56f+.13f*(float)i,-.28f},{.9f,.66f+.13f*(float)i,-.24f}); for(float x:{-.75f,.69f}){ k.box("black",{x,0,-.25f},{x+.06f,.42f,.24f}); k.box("black",{x,.4f,-.3f},{x+.06f,.92f,-.26f}); } break;
     case mCajones: k.box("plank",{-1.1f,0,-.6f},{.1f,1.2f,.6f},.03f); k.box("plank",{.2f,0,-.45f},{1.1f,.9f,.45f},.03f); k.box("plank",{-.9f,1.2f,-.4f},{-.1f,2.f,.4f},.03f); break;
     case mPlaza: k.box("white",{-1.6f,-.3f,-1.6f},{1.6f,.9f,1.6f},.05f); k.box("white",{-1.f,.9f,-1.f},{1.f,2.1f,1.f},.05f); k.turned("teal",{0,4.f,0},{1.f,4.2f,1.f},Quat::fromAxisAngle({0,1,0},.78f)*Quat::fromAxisAngle({0,0,1},.16f),.03f); k.turned("orange",{.2f,5.4f,.1f},{2.6f,.5f,.5f},Quat::fromAxisAngle({0,1,0},.4f)*Quat::fromAxisAngle({0,0,1},.5f),.03f); break;
-    default: street(k,m,seed); break; }
-  dress(k,m,seed); k.finish(); return k; }
+    default: street(k,m,seed); country(k,m,seed); break; }
+  dress(k,m,seed); homes(k,m,seed); k.finish(); return k; }
 }

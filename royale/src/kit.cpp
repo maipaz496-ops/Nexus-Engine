@@ -18,7 +18,7 @@ void hull(MeshData& m,Vec3 c,Vec3 h,const Quat& r,float size,float bevel){ // si
       for(int i=0;i<4;i++){ const float* k=e[s*t>0?i:3-i]; float q[3]; q[a]=k[0]; q[b]=k[1]; q[d]=k[2]; p[i]=P(q[0],q[1],q[2]); } quad(m,p,r.rotate({n[0],n[1],n[2]}),size); } } }
 
 int lookIndex(const std::string& n){ for(size_t i=0;i<std::size(kLooks);i++) if(n==kLooks[i]) return (int)i; return 0; }
-float sizeOf(const std::string& l){ return l=="wood"||l=="log"?1.4f:l=="plank"?1.6f:l=="floor"?2.4f:l=="brick"?1.6f:l=="roof"?2.f:l=="steel"?1.5f:l=="cloth"?.8f:l=="slab"||l=="concrete"?4.f:l=="wall"||l=="inner"||l=="ceil"||l=="white"?3.f:2.f; }
+float sizeOf(const std::string& l){ return l=="wood"||l=="log"?1.4f:l=="plank"?1.6f:l=="floor"?2.4f:l=="brick"?2.2f:l=="roof"?2.f:l=="steel"?1.5f:l=="cloth"?.8f:l=="slab"||l=="concrete"?4.f:l=="wall"||l=="inner"||l=="ceil"||l=="white"?3.f:2.f; }
 // ---- one piece
 void Kit::note(Vec3 c,Vec3 h,const Quat& r){ for(int i=0;i<8;i++){ const Vec3 p=c+r.rotate({i&1?h.x:-h.x,i&2?h.y:-h.y,i&4?h.z:-h.z}); x0=std::min(x0,p.x); x1=std::max(x1,p.x); z0=std::min(z0,p.z); z1=std::max(z1,p.z); top=std::max(top,p.y); reach=std::max(reach,std::hypot(p.x,p.z)); } }
 void Kit::afar(const char* look,Vec3 c,Vec3 h,const Quat& r){ const size_t k=far.vertices.size(); hull(far,c,h,r,1,0); const float u=((float)lookIndex(look)+.5f)/64.f; for(size_t i=k;i<far.vertices.size();i++){ far.vertices[i].u=u; far.vertices[i].v=.5f; } }

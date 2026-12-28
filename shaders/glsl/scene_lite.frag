@@ -78,7 +78,10 @@ void main() {
   mediump vec4 base = TEX(tBase, uv1); vec4 road = TEX(tMetal, uv1); vec2 gq = vWorldPos.xz;
   { mediump vec4 g1 = TEX(tEmissive, gq * 0.21), g2 = TEX(tEmissive, gq * 0.031 + 0.37); float steep = smoothstep(0.86, 0.66, vNormal.y); { bool e = abs(vNormal.x) > abs(vNormal.z); vec3 gx = dFdx(vWorldPos) * 0.16, gy = dFdy(vWorldPos) * 0.16; if (steep > 0.0) g1 = mix(g1, textureGrad(sampler2D(tEmissive, smp), (e ? vWorldPos.zy : vWorldPos.xy) * 0.16, e ? gx.zy : gx.xy, e ? gy.zy : gy.xy), steep); }      // walls of rock get their grain from the side
     mediump vec4 w = max(vec4(0.0), 1.0 - abs(base.a * 3.0 - vec4(0.0, 1.0, 2.0, 3.0))); float away = smoothstep(25.0, 110.0, length(f.cameraPos.xyz - vWorldPos));
-    base.rgb *= mix(2.0 * dot(g1, w), 1.0, 0.75 * away) * mix(1.0, 2.0 * dot(g2, w), 0.55);
+    mediump float white = smoothstep(0.50, 0.72, base.g);      // snow keeps little of the grain
+    mediump float grain = mix(2.0 * dot(g1, w), 1.0, 0.75 * away) * mix(1.0, 2.0 * dot(g2, w), 0.30 + 0.25 * w.x);
+    if (!THRIFT) { float close = smoothstep(16.0, 5.0, length(f.cameraPos.xyz - vWorldPos)); if (close > 0.0 && steep < 0.5) grain *= mix(1.0, 2.0 * dot(TEX(tEmissive, gq * 0.87 + 0.13), w), 0.55 * close); }      // under her feet the grain once more, finer
+    base.rgb *= mix(grain, 1.0, 0.86 * white); base.rgb = mix(base.rgb, base.rgb * vec3(0.94, 0.98, 1.06), white);
     if (w.w > 0.8) { vec2 t = abs(fract(gq * 0.5) - 0.5); float a2 = max(fwidth(gq.x) + fwidth(gq.y), 0.012); base.rgb *= (1.0 - 0.34 * smoothstep(0.494 - a2, 0.496, max(t.x, t.y)) * (1.0 - away) * smoothstep(0.8, 0.95, w.w)) * (0.94 + 0.12 * fract(dot(floor(gq * 0.5), vec2(0.37, 0.61)))); }      // slabs of two metres
     if (road.r < 0.9) { float e = (road.r - 0.5) * 16.0, x = (road.g - 0.5) * 16.0, aa = max(fwidth(e), 0.05), h = g1.g - 0.5;
       if (road.b < 0.25) { float k = smoothstep(0.7, -0.5, e + h * 2.2); base.rgb = mix(base.rgb, vec3(0.21, 0.145, 0.088) * (0.55 + 0.9 * g1.g) * (1.0 - 0.22 * smoothstep(0.35, 0.0, abs(abs(x) - 0.75))), k); }

@@ -47,9 +47,9 @@ def island():
             x, y, s, k = r.random() * N, r.random() * N, r.uniform(lo, hi) * r.random() ** .5 + 2, r.uniform(.75, 1.3); q = int(s * 1.6) + 2; X, Y = np.meshgrid(np.arange(-q, q + 1), np.arange(-q, q + 1)); an = r.random() * 3.14; u, v = X * np.cos(an) + Y * np.sin(an), (Y * np.cos(an) - X * np.sin(an)) * r.uniform(1.1, 1.7); d = np.sqrt(u * u + v * v) / s; c = np.clip((1 - d) * s * .5, 0, 1); sh = np.clip(1.05 + (-X * .7 - Y * .7) / s * .5, .4, 1.5) * k; iy, ix = np.ix_((np.arange(-q, q + 1) + int(y)) % N, (np.arange(-q, q + 1) + int(x)) % N); sd = np.clip(1 - np.hypot(X - s * .35, Y - s * .35) / (s * 1.25), 0, 1) * .5; a[iy, ix] = a[iy, ix] * (1 - c) + sh * c; m[iy, ix] = np.maximum(m[iy, ix] * 1., c); 
         return a, m
     f1, f2, f3 = f(310, 2, 60, 1.6), f(311, 8, 200, 1.2), f(312, 60, 512, .4); sa, sm = stones(9, 900, 2.5, 11)
-    earth = 1 + .16 * f1 + .10 * f2 + .045 * f3; earth = earth * (1 - sm) + sm * (sa * 1.12); con = 1 + .05 * f(313, 2, 80, 1.5) + .05 * f3 + .03 * f2
+    sb, sn = stones(10, 5200, 1.2, 4.5); earth = 1 + .05 * f1 + .07 * f2 + .085 * f3; earth = earth * (1 - sn) + sn * (sb * 1.10); earth = earth * (1 - sm) + sm * (sa * 1.12); con = 1 + .05 * f(313, 2, 80, 1.5) + .05 * f3 + .03 * f2
     P = lambda n: (lambda a: (lambda l: l / cv2.GaussianBlur(np.tile(l, (3, 3)), (0, 0), 90)[1024:2048, 1024:2048])((a.astype('f4') / 255) ** 2.2 @ np.array([.11, .59, .30], 'f4')))(cv2.imread(f'{R}/assets/textures/terrain/proc_{n}_1k.jpg'))
-    A = telas.telas()['asfalto'][0][..., :3].astype('f4').mean(2); A = cv2.resize(A, (N, N)); A = (A / 255) ** 2.2; A /= cv2.GaussianBlur(np.tile(A, (3, 3)), (0, 0), 90)[N:2 * N, N:2 * N]; g = [np.clip(.5 * (1 + (x - 1) * k), 0, 1) for x, k in ((cv2.GaussianBlur(np.tile(P('grass'), (3, 3)), (0, 0), 1.1)[N:2 * N, N:2 * N], .72), (earth, .9), (cv2.GaussianBlur(np.tile(P('rock'), (3, 3)), (0, 0), 1.3)[N:2 * N, N:2 * N], .75), (.5 * con + .5 * cv2.GaussianBlur(np.tile(A, (3, 3)), (0, 0), 1.)[N:2 * N, N:2 * N], .7))]
+    A = telas.telas()['asfalto'][0][..., :3].astype('f4').mean(2); A = cv2.resize(A, (N, N)); A = (A / 255) ** 2.2; A /= cv2.GaussianBlur(np.tile(A, (3, 3)), (0, 0), 90)[N:2 * N, N:2 * N]; g = [np.clip(.5 * (1 + (x - 1) * k), 0, 1) for x, k in ((cv2.GaussianBlur(np.tile(P('grass'), (3, 3)), (0, 0), 1.1)[N:2 * N, N:2 * N], .72), (earth, .95), (cv2.GaussianBlur(np.tile(P('rock'), (3, 3)), (0, 0), 1.3)[N:2 * N, N:2 * N], .75), (.5 * con + .5 * cv2.GaussianBlur(np.tile(A, (3, 3)), (0, 0), 1.)[N:2 * N, N:2 * N], .7))]
     cv2.imwrite(O + '/textures/suelo.png', (np.dstack([g[2], g[1], g[0], g[3]]).astype('f4') * 255).round().astype('u1'))
     def sheet(n, w, h, draw):
         z = 2; s = ca.ImageSurface(ca.FORMAT_ARGB32, w * z, h * z); c = ca.Context(s); c.scale(z, z); c.set_line_cap(1); draw(c); a = np.frombuffer(s.get_data(), 'u1').reshape(h * z, w * z, 4).astype('f4'); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA); al = a[..., 3:] / 255; col = np.where(al > .02, a[..., :3] / np.maximum(al, .02), 0); m = (al > .3).astype('f4'); t, wt = col * m, m[..., 0]
@@ -75,7 +75,7 @@ def island():
         c.set_source_rgb(.46, .44, .22); c.set_line_width(5); c.move_to(2, 64); c.line_to(490, 64); c.stroke()
     def tuft(c):   # tall grass
         for i in range(210): x = 128 + rng.normal(0, 52); h = rng.uniform(70, 225) * math.exp(-((x - 128) / 92) ** 2); g = rng.uniform(.6, 1.1); c.set_source_rgb(.42 * g, .47 * g, .20 * g); c.set_line_width(rng.uniform(1.6, 3.2)); c.move_to(x, 256); b = rng.uniform(-34, 34); c.curve_to(x, 256 - h * .5, x + b * .4, 256 - h * .8, x + b, 256 - h); c.stroke()
-    sheet('hojas_pino', 512, 256, pine); sheet('hojas_palma', 512, 128, palm); sheet('hojas_pasto', 256, 256, tuft)
+    sheet('hojas_pino', 512, 256, pine); sheet('hojas_palma', 512, 128, palm)
     r = cv2.imread(f'{R}/assets/textures/terrain/proc_rock_1k.jpg'); ktx('roca', r[..., ::-1])
 # ---------------------------------------------------------------- atlas: 1024 x 512, ink only
 W, HH, PX = 1024, 1040, 44

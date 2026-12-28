@@ -70,3 +70,7 @@ The iPhone version must run on **native Metal**. The city game went through Molt
 
 ## Tests
 `tests/rules_test.cpp` (C# through the bridge), `tests/course.txt`, `tests/combat.txt` and `tests/island.txt` (every place for loot is reached on foot) (played with the real controls: `tools/preview.cpp`), `tests/emulator.sh` (the APK on Android), `physics_regression_tests` (stairs, body height).
+
+## The country (stage 1 of ETAPAS.md)
+
+`src/country.cpp` does for the rest of the island what `src/street.cpp` does for Neon City. `homes()` dresses the houses, sheds, barracks, hangars, bunkers, containers and cabins once their walls stand; `country()` builds the loose things (bushes, hedges, barrels, pallets, pipes, sandbags, barriers, tents, logs...). `Island::wilds()` places them with dice of its own, so trees, rocks and loot stay where they were. Stencils come from `textures/marcas`, grass, flowers and ferns from `textures/hojas_*`, all painted by `tools/arte/plantas.py`. `Land::apron()` and `Land::path()` paint the concrete round the sheds and the paths to the doors into the colours of the land: they cost nothing to draw. A change in these models needs a new `bake`.
