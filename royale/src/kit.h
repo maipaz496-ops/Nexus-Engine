@@ -15,7 +15,7 @@ struct Hole { float a,b,sill,top; bool door=false; }; struct Room { float x0,z0,
 enum Tier : int { kPoor, kFair, kRich };
 class Kit {
 public:
-  explicit Kit(uint32_t seed=1):seed_(seed*2654435761u|1u){}
+  explicit Kit(uint32_t seed=1):seed_(seed*2654435761u|1u),tag_(seed){}
   struct Solid { Vec3 c,h; Quat r; bool unseen=false; }; struct Spot { Vec3 at; int tier; };
   struct Lamp { Vec3 at; float y; }; std::vector<Lamp> lamps; std::map<std::string,std::vector<Vec3>> mids[2];      // mids: centre of the face of every corner (out, in), only while the light is worked out
   std::map<std::string,MeshData> out, in; MeshData far; std::vector<Solid> solids; std::vector<Spot> spots; float reach=1, x0=1e9f, x1=-1e9f, z0=1e9f, z1=-1e9f, top=0;       // reach: radius; x0..z1: footprint
@@ -29,7 +29,7 @@ public:
   float rnd(float a=0,float b=1){ seed_^=seed_<<13; seed_^=seed_>>17; seed_^=seed_<<5; return a+(b-a)*(float)(seed_&0xFFFFFF)/16777216.f; } void core(Vec3 lo,Vec3 hi); void finish(); bool record=false; std::vector<uint8_t> bake(); bool light_(const uint8_t* p,size_t n);      // bake: light of every corner, two bytes (tools); light_: puts it in UV set 1 and drops the faces nobody can see
 private:
   std::vector<std::pair<const char*,Solid>> shades_;     // soft pieces that still make shade
-  MeshData& mesh(const char* look){ return (inside?in:out)[look]; } void afar(const char* look,Vec3 c,Vec3 h,const Quat& r); void note(Vec3 c,Vec3 h,const Quat& r); std::vector<std::array<float,5>> taken_; uint32_t seed_; void faces(const char* look,Vec3 lo,Vec3 hi);       // taken_: rectangles on a floor (x0 z0 x1 z1 y)
+  MeshData& mesh(const char* look){ return (inside?in:out)[look]; } void afar(const char* look,Vec3 c,Vec3 h,const Quat& r); void note(Vec3 c,Vec3 h,const Quat& r); std::vector<std::array<float,5>> taken_; uint32_t seed_, tag_; void window(char axis,float at,float t,float y0,const Hole& h,int outer); void litter(const Room& r,const std::string& use); void faces(const char* look,Vec3 lo,Vec3 hi);       // taken_: rectangles on a floor (x0 z0 x1 z1 y)
 };
 float sizeOf(const std::string& look);                                    // metres that one picture of the look covers
 }

@@ -50,3 +50,11 @@ s = cv2.imread(assets.O + '/textures/suelo.png', -1).astype('f4') / 255; l = lum
 # plaster that has seen rain: blotches, hair cracks, runs, places where the coat has come off
 st = f(412, 1, 14, 1.3); run = np.clip(f(413, 3, 300, 1.1, ax=.045, ay=1.), 0, 3); hair = 1 - ss(.0, .022, np.abs(f(414, 2, 90, 1.35) + .02 * n3)) * 1.; hair *= ss(.1, .9, f(415, 1, 8, 1.2)); off = ss(1.62, 1.72, f(416, 2, 120, 1.45)); rim = ss(1.52, 1.62, f(416, 2, 120, 1.45)) * (1 - off)
 c = np.array([.80, .79, .77]) * (1 + .035 * st + .028 * n2 + .015 * n3 - .040 * run - .34 * hair + .06 * rim)[..., None]; c = c * (1 - off)[..., None] + np.array([.60, .56, .51]) * (1 + .10 * n2 + .07 * n3)[..., None] * off[..., None]; assets.ktx('estuco', np.clip(c, 0, 1) * 255); norm('estuco_n', cv2.GaussianBlur((.5 + .10 * n2 + .05 * n3 - .7 * off - .30 * hair).astype('f4'), (0, 0), 1.), .8)
+# the wall of a room: painted with a roller, scuffed, here and there a stain
+sc = ss(1.9, 2.3, f(420, 8, 200, 1., ax=1., ay=.18)); stn = ss(.9, 2.2, f(421, 1, 10, 1.6)); c = np.array([.80, .785, .75]) * (1 + .022 * f(422, 40, 300, .8, ax=.4, ay=1.) + .02 * n1 - .10 * sc)[..., None] * (1 - np.array([.05, .08, .13]) * stn[..., None]); assets.ktx('pared', np.clip(c, 0, 1) * 255); norm('pared_n', cv2.GaussianBlur((.05 * n3 + .05 * n2).astype('f4'), (0, 0), 1.2), .5)
+def palm(c):      # a frond from left to right: long blades folded along their rib
+    for i in range(92):
+        t = i / 92; x = 4 + 488 * t; l = 60 * math.sin(math.pi * min(1, .16 + t * .86)) ** .6 + 5
+        for s in (-1, 1): g = r.uniform(.62, 1.08) * (1.1 if s < 0 else .9); d = r.random() < .06; leaf(c, x, 64, s * (1.02 - .45 * t) + r.normal(0, .05), l, 2.9, (.52 * g, .47 * g, .24 * g) if d else (.27 * g, .40 * g, .14 * g))
+    c.set_source_rgb(.44, .44, .22); c.set_line_width(4); c.move_to(0, 64); c.line_to(494, 64); c.stroke()
+paint('hojas_palma', 1024, 256, lambda c: (c.scale(2, 2), palm(c)))

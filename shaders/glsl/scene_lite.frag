@@ -75,15 +75,17 @@ void main() {
   vec4 xf = materials[mi].uvTransform; vec2 uv0 = vUV * xf.xy + xf.zw, uv1 = vUV1 * xf.xy + xf.zw;
   #define UV(slot) (((uvSets >> (slot)) & 1u) != 0u ? uv1 : uv0)
 #ifdef NX_GROUND   // base = colour of the whole map (alpha: grain 0 grass, 1/3 earth, 2/3 rock, 1 concrete), metal slot = roads (r metres to the edge, g metres across, b kind, a lines), emissive slot = the four grains
-  mediump vec4 base = TEX(tBase, uv1); vec4 road = TEX(tMetal, uv1); vec2 gq = vWorldPos.xz;
-  { mediump vec4 g1 = TEX(tEmissive, gq * 0.21), g2 = TEX(tEmissive, gq * 0.031 + 0.37); float steep = smoothstep(0.95, 0.84, vNormal.y); { bool e = abs(vNormal.x) > abs(vNormal.z); vec3 gx = dFdx(vWorldPos) * 0.16, gy = dFdy(vWorldPos) * 0.16; if (steep > 0.0) g1 = mix(g1, textureGrad(sampler2D(tEmissive, smp), (e ? vWorldPos.zy : vWorldPos.xy) * 0.16, e ? gx.zy : gx.xy, e ? gy.zy : gy.xy), steep); }      // walls of rock get their grain from the side
+  mediump vec4 base = TEX(tBase, uv1); vec4 road = TEX(tMetal, uv1); vec2 gq = vWorldPos.xz; float bump = 0.0;
+  { mediump vec4 g1 = TEX(tEmissive, gq * 0.21), g2 = TEX(tEmissive, gq * 0.031 + 0.37); float steep = smoothstep(0.95, 0.84, vNormal.y); { vec3 gx = dFdx(vWorldPos) * 0.13, gy = dFdy(vWorldPos) * 0.13, gp = vWorldPos * 0.13; if (steep > 0.0) { mediump float e = smoothstep(0.35, 0.65, abs(vNormal.x) / (abs(vNormal.x) + abs(vNormal.z) + 1e-4)); g1 = mix(g1, mix(textureGrad(sampler2D(tEmissive, smp), gp.xy, gx.xy, gy.xy), textureGrad(sampler2D(tEmissive, smp), gp.zy, gx.zy, gy.zy), e), steep); } }      // walls of rock get their grain from the side
     mediump vec4 w = max(vec4(0.0), 1.0 - abs(base.a * 3.0 - vec4(0.0, 1.0, 2.0, 3.0))); float away = smoothstep(25.0, 110.0, length(f.cameraPos.xyz - vWorldPos));
     { mediump float t = saturate((base.g - 0.22) * 1.7); if (t > 0.0 && base.a < 0.8 && base.b > base.r * 0.86) { t = smoothstep(0.24, 0.44, t + 0.55 * smoothstep(0.93, 0.985, vNormal.y) + (g2.b - 0.5) * 1.5 + (g1.b - 0.5) * 0.6); base.rgb = mix(base.rgb, mix(vec3(0.20, 0.185, 0.165), vec3(0.80, 0.85, 0.92), t), smoothstep(0.86, 0.95, base.b / base.r)); if (t < 0.5) w = vec4(0.0, 0.0, 1.0, 0.0); } }      // snow lies in patches with an edge, it does not fade into the rock
     mediump float white = smoothstep(0.50, 0.72, base.g);      // snow keeps little of the grain
     mediump float grain = mix(2.0 * dot(g1, w), 1.0, 0.75 * away) * mix(1.0, 2.0 * dot(g2, w), 0.30 + 0.25 * w.x);
     if (!THRIFT) { float close = smoothstep(16.0, 5.0, length(f.cameraPos.xyz - vWorldPos)); if (close > 0.0 && steep < 0.5) grain *= mix(1.0, 2.0 * dot(TEX(tEmissive, gq * 0.87 + 0.13), w), 0.55 * close * (1.0 - steep)); }      // under her feet the grain once more, finer
+    bump = dot(g1, w * vec4(0.10, 0.13, 0.55, 0.05)) * (1.0 - away) * (1.0 - 0.8 * white);
     base.rgb *= mix(grain, 1.0, 0.86 * white); base.rgb = mix(base.rgb, base.rgb * vec3(0.94, 0.98, 1.06), white);
     if (w.w > 0.8) { vec2 t = abs(fract(gq * 0.5) - 0.5); float a2 = max(fwidth(gq.x) + fwidth(gq.y), 0.012); base.rgb *= (1.0 - 0.34 * smoothstep(0.494 - a2, 0.496, max(t.x, t.y)) * (1.0 - away) * smoothstep(0.8, 0.95, w.w)) * (0.94 + 0.12 * fract(dot(floor(gq * 0.5), vec2(0.37, 0.61)))); }      // slabs of two metres
+    if (road.r < 0.56) bump *= 0.35;
     if (road.r < 0.9) { float e = (road.r - 0.5) * 16.0, x = (road.g - 0.5) * 16.0, aa = max(fwidth(e), 0.05), h = g1.g - 0.5;
       if (road.b < 0.25) { float k = smoothstep(0.7, -0.5, e + h * 2.2); base.rgb = mix(base.rgb, vec3(0.21, 0.145, 0.088) * (0.55 + 0.9 * g1.g) * (1.0 - 0.22 * smoothstep(0.35, 0.0, abs(abs(x) - 0.75))), k); }
       else { mediump vec3 stone = vec3(0.36, 0.35, 0.325) * (0.5 + g1.a); if (road.b > 0.75) { base.rgb = mix(base.rgb, stone * (e < 0.16 ? 1.25 : 1.0), smoothstep(aa, -aa, e - 2.3)); vec2 t = abs(fract(gq * 0.8333) - 0.5); if (e > 0.18) base.rgb *= 1.0 - 0.30 * smoothstep(0.482, 0.496, max(t.x, t.y)) * (1.0 - away); }
@@ -147,6 +149,9 @@ void main() {
 #endif
 #endif
   mediump vec3 N = normalize(vNormal); if (!gl_FrontFacing) N = -N;
+#ifdef NX_GROUND      // the grain has height: stones and tufts catch the light on one side
+  if (!THRIFT) { vec3 px = dFdx(vWorldPos), py = dFdy(vWorldPos), g0 = normalize(vNormal), r1 = cross(py, g0), r2 = cross(g0, px); float det = dot(px, r1), hx = dFdx(bump), hy = dFdy(bump); vec3 gr = (hx * r1 + hy * r2) / (abs(det) + 1e-7) * sign(det); float gl = length(gr); N = normalize(g0 - gr * min(1.0, 0.75 / max(gl, 1e-4))); }
+#endif
 #ifdef NX_CHAR
   mediump vec3 Ng = N;
 #else

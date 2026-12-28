@@ -78,3 +78,7 @@ The iPhone version must run on **native Metal**. The city game went through Molt
 ## Trees, water and weather (stage 2 of ETAPAS.md)
 
 `Island::nature()` grows the broad-leaved trees itself (`kCrown`: height, trunk, crown, heaps of leaves, cell of `textures/hojas_copa`); `v1` of a leaf vertex holds the shade inside the crown minus 2, read by the leaves branch of `scene_lite.frag` (also the foot of the grass). Pictures: `tools/arte/arboles.py` (it also rewrites the rock channel of `suelo.png`: run it after `tools/assets.py isla`). The sea carries a map of depths (metallic slot, `royale_depth`): clear over sand, dark further out, foam at the shore. Baked walls read their own picture once more, very large, for stains; the economy level skips it. No new `bake` is needed for any of this.
+
+## Windows, rooms and slopes (stage 3 of ETAPAS.md)
+
+`Kit::window()` dresses every window by a hash of its place: planks (solid), curtains or a blind; `Kit::litter()` leaves papers, bottles and pictures in the rooms. Neither touches the dice of the kit, so furniture and loot do not move. `ivy()` and the domed `bush()` are in `src/country.cpp`; reeds grow in `Island::follow()`. Rooms have a colour for each paint (`kInner`, picture `pared`). The ground shader takes the slopes from two sides and bends its normal by the height of the grain (not on the economy level). Changes in the kit need a new `bake`.
