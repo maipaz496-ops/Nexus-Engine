@@ -44,6 +44,10 @@ public final class MainActivity extends Activity implements GLSurfaceView.Render
     static native void nPhoto(byte[] key, Bitmap b);
     static native byte[] nList(byte[] body, byte[] at);
     static native byte[] nEscape(byte[] url);
+    static native boolean nIsS3(byte[] url);
+    static native byte[] nSign(byte[] url, byte[] user, byte[] key, long now);
+    static native byte[] nListS3(byte[] url, byte[] user, byte[] key, long now, byte[] more);
+    static native byte[] nObjects(byte[] xml, byte[] url);
     static { System.loadLibrary("ixa"); }
 
     // numbers of app/Host.cs

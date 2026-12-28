@@ -36,4 +36,7 @@ struct Tone { uint32_t rgb; float weight; }; std::vector<Tone> tones(const uint8
 struct Name { std::string series,title; int season=1; float episode=-1; }; Name read(std::string_view file);
 // listing.cpp: the answer of a server for one folder
 struct Entry { std::string url,name; bool folder; }; std::vector<Entry> listing(std::string_view body,const std::string& at); std::string escape(std::string_view url);
+// s3.cpp: Cloudflare R2 and the like
+bool isS3(std::string_view url); std::string sign(const std::string& url,std::string_view user,std::string_view key,long now,int lasts,std::vector<std::pair<std::string,std::string>> query={});
+std::string listAddress(const std::string& url,std::string_view user,std::string_view key,long now,const std::string& more); std::vector<Entry> objects(std::string_view xml,const std::string& url,std::string& more);      // name = the whole path inside the bucket
 }
