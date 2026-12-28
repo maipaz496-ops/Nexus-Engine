@@ -1,0 +1,105 @@
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at android.os.BinderProxy.transactNative(Native Method)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at android.os.BinderProxy.transact(BinderProxy.java:584)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at android.os.IServiceManager$Stub$Proxy.checkService(IServiceManager.java:443)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at android.os.ServiceManagerProxy.getService(ServiceManagerNative.java:63)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at android.os.ServiceManager.rawGetService(ServiceManager.java:378)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at android.os.ServiceManager.getService(ServiceManager.java:147)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at android.app.ActivityManager$3.create(ActivityManager.java:5214)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at android.app.ActivityManager$3.create(ActivityManager.java:5211)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at android.util.Singleton.get(Singleton.java:43)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at android.app.ActivityManager.getService(ActivityManager.java:5202)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$KillApplicationHandler.uncaughtException(RuntimeInit.java:160)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1071)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at java.lang.ThreadGroup.uncaughtException(ThreadGroup.java:1066)
+12-28 22:06:09.070  6003  6003 E AndroidRuntime: 	at java.lang.Thread.dispatchUncaughtException(Thread.java:2306)
+12-28 22:06:30.622  3533  6382 I IXA     : red 200 30 https://graphql.anilist.co
+12-28 22:06:39.966  3533  6429 E VLC     : [000078e09f34dd40/191d] libvlc window: request 1 not implemented
+12-28 22:06:39.966  3533  6429 E VLC     : [000078e09f34dd40/191d] libvlc window: request 0 not implemented
+12-28 22:06:39.966  3533  6429 E VLC     : [000078e09f34dd40/191d] libvlc window: request 0 not implemented
+12-28 22:06:39.966  3533  6429 E VLC     : [000078e09f34dd40/191d] libvlc window: request 1 not implemented
+12-28 22:06:40.369  3533  3533 I IXA     : video 120000
+12-28 22:06:40.436  3533  4565 E VLC-std : [ass] libass API version: 0x1703000
+12-28 22:06:40.436  3533  4565 E VLC-std : [ass] libass source: tarball: 0.17.3
+12-28 22:06:40.436  3533  4565 E VLC-std : [ass] Shaper: FriBidi 1.0.12 (SIMPLE) HarfBuzz-ng 11.4.4 (COMPLEX)
+12-28 22:06:40.436  3533  4565 E VLC-std : [ass] can't find selected font provider
+12-28 22:06:40.712  3533  6433 E VLC     : [000078e16f32ad20/1921] libvlc decoder: output: 2130708361 unknown, 1280x720 stride 0 0, crop 0 0 0 0
+12-28 22:06:41.010  3533  6429 E VLC     : [000078e09f34dd40/191d] libvlc window: request 3 not implemented
+12-28 22:06:51.111  3533  4565 E VLC-std : [ass] libass API version: 0x1703000
+12-28 22:06:51.111  3533  4565 E VLC-std : [ass] libass source: tarball: 0.17.3
+12-28 22:06:51.111  3533  4565 E VLC-std : [ass] Shaper: FriBidi 1.0.12 (SIMPLE) HarfBuzz-ng 11.4.4 (COMPLEX)
+12-28 22:06:51.111  3533  4565 E VLC-std : [ass] can't find selected font provider
+12-28 22:06:51.112  3533  3533 I IXA     : video 120000
+12-28 22:06:51.138  3533  6464 E VLC     : [000078e09f34d240/1940] libvlc window: request 1 not implemented
+12-28 22:06:51.456  3533  6464 E VLC     : [000078e09f34d240/1940] libvlc window: request 0 not implemented
+12-28 22:06:51.456  3533  6464 E VLC     : [000078e09f34d240/1940] libvlc window: request 0 not implemented
+12-28 22:06:51.496  3533  6464 E VLC     : [000078e09f34d240/1940] libvlc window: request 1 not implemented
+12-28 22:06:51.679  3533  6464 E VLC     : [000078e09f34d240/1940] libvlc window: request 1 not implemented
+12-28 22:06:51.690  3533  4565 E VLC-std : [ass] 
+12-28 22:06:51.691  3533  4565 E VLC-std : fontselect: Using default font: (Arial, 700, 0) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:06:51.691  3533  4565 E VLC-std : 
+12-28 22:06:51.691  3533  4565 E VLC-std : [ass] 
+12-28 22:06:51.691  3533  4565 E VLC-std : fontselect: (Arial, 700, 0) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:06:51.691  3533  4565 E VLC-std : 
+12-28 22:06:51.711  3533  4565 E VLC-std : [ass] fontselect: Using default font: (Arial, 700, 100) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:06:51.711  3533  4565 E VLC-std : [ass] fontselect: (Arial, 700, 100) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:06:52.277  3533  6464 E VLC     : [000078e09f34d240/1940] libvlc window: request 3 not implemented
+12-28 22:07:05.152  6506  6527 I IXA     : start ok
+12-28 22:08:05.387  6506  6734 I IXA     : red 200 30 https://graphql.anilist.co
+12-28 22:08:05.573  6506  6922 I IXA     : red 200 30 https://graphql.anilist.co
+12-28 22:08:17.492  6506  6506 D VLC/JNI/VLCObject: JNI interface loaded.
+12-28 22:08:19.535  6506  6960 E VLC     : [000078e09f34afe0/1b30] libvlc window: request 1 not implemented
+12-28 22:08:19.536  6506  6960 E VLC     : [000078e09f34afe0/1b30] libvlc window: request 0 not implemented
+12-28 22:08:19.536  6506  6960 E VLC     : [000078e09f34afe0/1b30] libvlc window: request 0 not implemented
+12-28 22:08:19.539  6506  6960 E VLC     : [000078e09f34afe0/1b30] libvlc window: request 1 not implemented
+12-28 22:08:19.701  6506  6955 E VLC-std : [ass] libass API version: 0x1703000
+12-28 22:08:19.701  6506  6955 E VLC-std : [ass] libass source: tarball: 0.17.3
+12-28 22:08:19.701  6506  6955 E VLC-std : [ass] Shaper: FriBidi 1.0.12 (SIMPLE) HarfBuzz-ng 11.4.4 (COMPLEX)
+12-28 22:08:19.710  6506  6955 E VLC-std : [ass] can't find selected font provider
+12-28 22:08:19.711  6506  6506 I IXA     : video 120000
+12-28 22:08:19.947  6506  6968 E VLC     : [000078e16f4472d0/1b38] libvlc decoder: output: 2130708361 unknown, 1280x720 stride 0 0, crop 0 0 0 0
+12-28 22:08:20.162  6506  6955 E VLC-std : [ass] fontselect: Using default font: (Arial, 700, 0) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:08:20.162  6506  6955 E VLC-std : [ass] fontselect: (Arial, 700, 0) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:08:20.186  6506  6955 E VLC-std : [ass] 
+12-28 22:08:20.186  6506  6955 E VLC-std : fontselect: Using default font: (Arial, 700, 100) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:08:20.186  6506  6955 E VLC-std : 
+12-28 22:08:20.186  6506  6955 E VLC-std : [ass] 
+12-28 22:08:20.186  6506  6955 E VLC-std : fontselect: (Arial, 700, 100) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:08:20.186  6506  6955 E VLC-std : 
+12-28 22:08:20.590  6506  6960 E VLC     : [000078e09f34afe0/1b30] libvlc window: request 3 not implemented
+12-28 22:09:37.615  6506  6927 I IXA     : red 200 30 https://graphql.anilist.co
+12-28 22:09:52.618  6506  7392 E VLC     : [000078e09f34c1c0/1ce0] libvlc window: request 1 not implemented
+12-28 22:09:52.619  6506  7392 E VLC     : [000078e09f34c1c0/1ce0] libvlc window: request 0 not implemented
+12-28 22:09:52.619  6506  7392 E VLC     : [000078e09f34c1c0/1ce0] libvlc window: request 0 not implemented
+12-28 22:09:52.621  6506  7392 E VLC     : [000078e09f34c1c0/1ce0] libvlc window: request 1 not implemented
+12-28 22:09:52.775  6506  6506 I IXA     : video 120000
+12-28 22:09:52.800  6506  6955 E VLC-std : [ass] libass API version: 0x1703000
+12-28 22:09:52.800  6506  6955 E VLC-std : [ass] libass source: tarball: 0.17.3
+12-28 22:09:52.800  6506  6955 E VLC-std : [ass] Shaper: FriBidi 1.0.12 (SIMPLE) HarfBuzz-ng 11.4.4 (COMPLEX)
+12-28 22:09:52.800  6506  6955 E VLC-std : [ass] can't find selected font provider
+12-28 22:09:52.927  6506  7397 E VLC     : [000078e16f40fa70/1ce5] libvlc decoder: output: 2130708361 unknown, 1280x720 stride 0 0, crop 0 0 0 0
+12-28 22:09:53.569  6506  6955 E VLC-std : [ass] 
+12-28 22:09:53.620  6506  6955 E VLC-std : fontselect: Using default font: (Arial, 700, 0) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:09:53.620  6506  6955 E VLC-std : [ass] fontselect: (Arial, 700, 0) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:09:53.620  6506  6955 E VLC-std : [ass] fontselect: Using default font: (Arial, 700, 100) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:09:53.620  6506  6955 E VLC-std : [ass] fontselect: (Arial, 700, 100) -> /system/fonts/NotoSansCJK-Regular.ttc, 0, (none)
+12-28 22:09:53.817  6506  7392 E VLC     : [000078e09f34c1c0/1ce0] libvlc window: request 3 not implemented
+12-28 22:10:13.294  7450  7475 I IXA     : start ok
+12-28 22:10:22.845  7450  7519 I IXA     : red 200 1255 https://graphql.anilist.co
+12-28 22:10:23.477  7450  7483 I IXA     : portada true
+12-28 22:10:23.551  7450  7519 I IXA     : red 200 4965 https://es.wikipedia.org/w/api.php?actio
+12-28 22:10:23.700  7450  7484 I IXA     : portada true
+files/ixa:
+total 48
+drwx------ 3 u0_a192 u0_a192 4096 2026-12-28 22:10 .
+drwxrwxrwx 7 u0_a192 u0_a192 4096 2026-12-28 22:10 ..
+-rw------- 1 u0_a192 u0_a192 6134 2026-12-28 22:10 ixa.json
+-rw------- 1 u0_a192 u0_a192 4546 2026-12-28 22:10 ixa.json.bak
+drwx------ 2 u0_a192 u0_a192 4096 2026-12-28 22:10 tapas
+
+files/ixa/tapas:
+total 644
+drwx------ 2 u0_a192 u0_a192   4096 2026-12-28 22:10 .
+drwx------ 3 u0_a192 u0_a192   4096 2026-12-28 22:10 ..
+-rw------- 1 u0_a192 u0_a192 191694 2026-12-28 22:10 99423-b.jpg
+-rw------- 1 u0_a192 u0_a192 438294 2026-12-28 22:10 99423.jpg
+alive at the end

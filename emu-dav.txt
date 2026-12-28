@@ -1,0 +1,26 @@
+22:02:23.182 - WARNING : App wsgidav.mw.cors.Cors(None).is_disabled() returned True: skipping.
+22:02:23.185 - INFO    : WsgiDAV/4.4.1 Python/3.14.4 Linux-7.0.0-1024-azure-x86_64-with-glibc2.43
+22:02:23.185 - INFO    : Lock manager:      LockManager(LockStorageDict)
+22:02:23.185 - INFO    : Property manager:  None
+22:02:23.185 - INFO    : Domain controller: SimpleDomainController()
+22:02:23.185 - INFO    : Registered DAV providers by route:
+22:02:23.185 - INFO    :   - '/:dir_browser': FilesystemProvider for path '/home/runner/.local/lib/python3.14/site-packages/wsgidav/dir_browser/htdocs' (Read-Only) (anonymous)
+22:02:23.185 - INFO    :   - '/': FilesystemProvider for path '/tmp/dav' (Read-Write)
+22:02:23.185 - WARNING : Basic authentication is enabled: It is highly recommended to enable SSL.
+22:02:23.185 - WARNING : Share '/:dir_browser' will allow anonymous write access.
+22:02:23.185 - WARNING : Could not import lxml: using xml instead (up to 10% slower). Consider `pip install lxml`(see https://pypi.python.org/pypi/lxml).
+22:02:23.279 - INFO    : Running WsgiDAV/4.4.1 Cheroot/11.1.2 Python/3.14.4
+22:02:23.279 - INFO    : Serving on http://0.0.0.0:8088 ...
+22:02:28.110 - INFO    : 127.0.0.1 - prueba - [2026-12-28 22:02:28] "PROPFIND /Animes HD/" depth=1, elap=0.001sec -> 207 Multi-Status
+22:07:31.800 - WARNING : Authentication (basic) failed for user 'prueba', realm '/'.
+22:07:31.800 - INFO    : 127.0.0.1 - (anonymous) - [2026-12-28 22:07:31] "PROPFIND /Animes HD/" length=83, depth=1, elap=0.000sec -> 401 Not Authorized
+22:08:03.949 - INFO    : 127.0.0.1 - prueba - [2026-12-28 22:08:03] "PROPFIND /Animes HD/" length=83, depth=1, elap=0.001sec -> 207 Multi-Status
+22:08:04.464 - INFO    : 127.0.0.1 - prueba - [2026-12-28 22:08:04] "PROPFIND /Animes HD/" length=83, depth=1, elap=0.001sec -> 207 Multi-Status
+22:08:04.479 - INFO    : 127.0.0.1 - prueba - [2026-12-28 22:08:04] "PROPFIND /Animes HD/Gama de prueba/" length=83, depth=1, elap=0.001sec -> 207 Multi-Status
+22:08:04.492 - INFO    : 127.0.0.1 - prueba - [2026-12-28 22:08:04] "PROPFIND /Animes HD/Gama de prueba/Temporada 2/" length=83, depth=1, elap=0.001sec -> 207 Multi-Status
+22:08:18.086 - INFO    : 127.0.0.1 - prueba - [2026-12-28 22:08:18] "GET /Animes HD/Gama de prueba/Temporada 2/01.mkv" depth=0, range=bytes=0-, elap=0.011sec -> 206 Partial Content
+22:08:18.688 - INFO    : 127.0.0.1 - prueba - [2026-12-28 22:08:18] "GET /Animes HD/Gama de prueba/Temporada 2/01.mkv" depth=0, range=bytes=74064103-, elap=0.000sec -> 206 Partial Content
+22:08:18.737 - INFO    : 127.0.0.1 - prueba - [2026-12-28 22:08:18] "GET /Animes HD/Gama de prueba/Temporada 2/01.mkv" depth=0, range=bytes=123-, elap=0.000sec -> 206 Partial Content
+22:10:13.519 - INFO    : 127.0.0.1 - prueba - [2026-12-28 22:10:13] "PROPFIND /Animes HD/" length=83, depth=1, elap=0.001sec -> 207 Multi-Status
+22:10:13.527 - INFO    : 127.0.0.1 - prueba - [2026-12-28 22:10:13] "PROPFIND /Animes HD/Gama de prueba/" length=83, depth=1, elap=0.001sec -> 207 Multi-Status
+22:10:13.534 - INFO    : 127.0.0.1 - prueba - [2026-12-28 22:10:13] "PROPFIND /Animes HD/Gama de prueba/Temporada 2/" length=83, depth=1, elap=0.001sec -> 207 Multi-Status
