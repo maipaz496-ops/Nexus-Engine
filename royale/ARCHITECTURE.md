@@ -55,6 +55,8 @@ The game is called LOODLINE 2027. `Entrada.java` plays the film of the studio (`
 
 ## Picture
 - `scene_lite.frag` in variants: ground (one colour picture of the map + four grains + roads as distances), baked (buildings), leaves, person.
+- `tools/arte/paredes.py` paints walls, roofs, wood, rock and bark with their relief baked in (1K, and 2K for quality 3); keep the mean colours (`MEAN`), the tints and the far palette rely on them. The rock lives in the alpha of `suelo_calle` and is laid on from the side the slope faces.
+- Buildings from afar are one palette picture per paint (`farN`); green of the metal slot makes panes smooth, so they mirror the sky, and UV set 1 holds metres for stains from `suelo.png`.
 - Light of the buildings is worked out beforehand: `echo "bake royale/assets/models/luz.bin" | royale_preview ...` after every change in `kit.cpp` or `houses.cpp` (2 minutes). Without it they are drawn flat and a warning says so.
 - 4 samples a pixel inside the lighting pass, glow on lights, ETC2 textures of 1024 made by `tools/assets.py` (needs `pip install etcpak`). `Game` goes down from C3 to C0 by itself when the phone stays under 27 fps with the picture at its smallest.
 - Left out on purpose: motion blur, depth of field, screen space AO, TAA (cost, and they hide enemies).

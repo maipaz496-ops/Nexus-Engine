@@ -11,4 +11,4 @@ Cada etapa se entrega con fotos del antes y el después y con su APK. Solo cambi
 | 3 | Todo el mapa junto: arbustos con volumen, palmeras, juncos, enredaderas, laderas con relieve, ventanas con tablas, cortinas y persianas, interiores pintados con cuadros y papeles, luz y colores | hecha (0.12) |
 | 4 | Solo la imagen, sin objetos nuevos: sombras del sol en toda la isla (en todas las calidades), sol más alto y fuerte, cielo azul, sombras con más luz, color del pasto | hecha (0.13) |
 | 5 | Solo la imagen: suelo de cerca (pasto hoja por hoja, tierra con piedras, asfalto y cemento), bordes de pasto y tierra, texturas 2K en Alta, hojas más nítidas | hecha (0.14) |
-| 6 | Solo la imagen: paredes, techos y madera de cerca en el mismo estilo que el suelo, montaña, vidrios con reflejo | propuesta |
+| 6 | Solo la imagen: paredes, ladrillo, cemento, tejas, madera y corteza nuevas con relieve; montaña de piedra agrietada y nieve con borde; vidrios que reflejan el cielo también de lejos y pedazos de vidrio en los marcos; paredes lejanas con manchas; pasto en matas mezcladas; agua de verdad en piletas y fuente; camino del sol en el mar | hecha (0.15) |

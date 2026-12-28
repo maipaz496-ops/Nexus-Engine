@@ -90,19 +90,23 @@ void main() {
 #ifdef NX_GROUND   // base = colour of the whole map (alpha: grain 0 grass, 1/3 earth, 2/3 rock, 1 concrete), metal slot = roads (r metres to the edge, g metres across, b kind, a lines), emissive slot = the four grains
   mediump vec4 base = TEX(tBase, uv1); vec4 road = TEX(tMetal, uv1); vec2 gq = vWorldPos.xz; float bump = 0.0;
   { mediump vec4 g1 = TEX(tEmissive, gq * 0.21), g2 = TEX(tEmissive, gq * 0.031 + 0.37); float steep = smoothstep(0.95, 0.84, vNormal.y); { vec3 gx = dFdx(vWorldPos) * 0.13, gy = dFdy(vWorldPos) * 0.13, gp = vWorldPos * 0.13; if (steep > 0.0) { mediump float e = smoothstep(0.35, 0.65, abs(vNormal.x) / (abs(vNormal.x) + abs(vNormal.z) + 1e-4)); g1 = mix(g1, mix(textureGrad(sampler2D(tEmissive, smp), gp.xy, gx.xy, gy.xy), textureGrad(sampler2D(tEmissive, smp), gp.zy, gx.zy, gy.zy), e), steep); } }      // walls of rock get their grain from the side
+    // the broken rock of the hills (alpha of the street picture), laid on from the side the slope looks at, once large and once small. Which side it is changes along a rough line, never as a mist of two pictures
+    mediump float stony = 0.5; { vec3 an = abs(normalize(vNormal)); float n0 = (g2.r - 0.5) * 0.9; vec3 q = vWorldPos, qx = dFdx(q), qy = dFdy(q); bool flat_ = an.y + n0 * 0.35 > 0.86, east = an.x + n0 > an.z; vec2 rp = flat_ ? q.xz : east ? q.zy * vec2(1.0, -1.0) : q.xy * vec2(1.0, -1.0), rx = flat_ ? qx.xz : east ? qx.zy * vec2(1.0, -1.0) : qx.xy * vec2(1.0, -1.0), ry = flat_ ? qy.xz : east ? qy.zy * vec2(1.0, -1.0) : qy.xy * vec2(1.0, -1.0);
+      if (base.a > 0.36 || base.g > 0.5) { mediump float r1 = textureGrad(sampler2D(tAO, smp), rp * 0.060, rx * 0.060, ry * 0.060).a, r2 = textureGrad(sampler2D(tAO, smp), rp * 0.29 + 0.31, rx * 0.29, ry * 0.29).a; stony = mix(r1, 0.5 * r1 + 0.5 * r2 + 0.5 * (r2 - 0.5), smoothstep(70.0, 18.0, length(f.cameraPos.xyz - vWorldPos)) * 0.8); } }
     mediump vec4 w = max(vec4(0.0), 1.0 - abs(base.a * 3.0 - vec4(0.0, 1.0, 2.0, 3.0))); float away = smoothstep(25.0, 110.0, length(f.cameraPos.xyz - vWorldPos));
-    { mediump float t = saturate((base.g - 0.22) * 1.7); if (t > 0.0 && base.a < 0.8 && base.b > base.r * 0.86) { t = smoothstep(0.24, 0.44, t + 0.55 * smoothstep(0.93, 0.985, vNormal.y) + (g2.b - 0.5) * 1.5 + (g1.b - 0.5) * 0.6); base.rgb = mix(base.rgb, mix(vec3(0.20, 0.185, 0.165), vec3(0.80, 0.85, 0.92), t), smoothstep(0.86, 0.95, base.b / base.r)); if (t < 0.5) w = vec4(0.0, 0.0, 1.0, 0.0); } }      // snow lies in patches with an edge, it does not fade into the rock
-    mediump float white = smoothstep(0.50, 0.72, base.g);      // snow keeps little of the grain
+    mediump float powder = 0.0; { mediump float t = saturate((base.g - 0.22) * 1.7); if (t > 0.0 && base.a < 0.8 && base.b > base.r * 0.86) { t = smoothstep(0.24, 0.44, t + 0.55 * smoothstep(0.93, 0.985, vNormal.y) + (g2.b - 0.5) * 0.7 + clamp(stony - 0.5, -0.12, 0.35) * 1.2); base.rgb = mix(base.rgb, mix(vec3(0.215, 0.21, 0.20), vec3(0.50, 0.56, 0.65) * (0.86 + 0.28 * g2.a), t), smoothstep(0.86, 0.95, base.b / base.r)); powder = t * smoothstep(0.86, 0.95, base.b / base.r); if (t < 0.5) w = vec4(0.0, 0.0, 1.0, 0.0); } }      // snow lies in patches with an edge, it does not fade into the rock
+    mediump float white = max(powder, smoothstep(0.50, 0.72, base.g));      // snow keeps little of the grain
     // seen from close by: a lawn blade by blade, earth with its stones, tar and concrete (tools/arte/suelos.py). Where lawn meets earth the higher of the two shows, so the edge is made of blades, not of mist
     vec2 dx = dFdx(gq) * 0.38, dy = dFdy(gq) * 0.38, sq = gq * 0.38; bool dirt = road.b < 0.25 && road.r < 0.9; mediump vec4 lawn = vec4(0.25), soil = vec4(0.25, 0.25, 0.25, 0.4); mediump vec3 street = vec3(0.25);
     if (w.x > 0.0) lawn = textureGrad(sampler2D(tNormal, smp), sq, dx, dy); if (w.y > 0.0 || dirt) soil = textureGrad(sampler2D(tRough, smp), sq * 0.92 + 0.3, dx * 0.92, dy * 0.92); if (w.w > 0.0 || road.r < 0.9 || base.r > 0.45) street = textureGrad(sampler2D(tAO, smp), sq, dx, dy).rgb;
     if (w.x > 0.0 && w.y > 0.0) { mediump float t = smoothstep(0.30, 0.70, w.x + (lawn.a - soil.a) * 0.9 * (1.0 - 0.7 * away) + (g2.r - 0.5) * 0.8), d = 4.0 * w.x * w.y; base.rgb *= mix(vec3(1.0), mix(vec3(1.22, 0.96, 0.92), vec3(0.80, 1.05, 0.72), t), d); w.x = t; w.y = 1.0 - t; }
     mediump float dune = smoothstep(0.38, 0.55, base.r) * w.y * (1.0 - smoothstep(0.80, 0.95, base.b / max(base.r, 0.01)));
-    mediump vec3 near = lawn.rgb * vec3(3.35, 3.55, 3.7) * w.x + mix(soil.rgb * 4.0, vec3(street.b * 4.0), 0.8 * dune) * w.y + vec3(mix(2.0 * g1.b, 1.0, 0.6 * away) * w.z + 4.0 * street.g * w.w);
+    mediump vec3 near = lawn.rgb * vec3(3.35, 3.55, 3.7) * w.x + mix(soil.rgb * 4.0, vec3(street.b * 4.0), 0.8 * dune) * w.y + vec3((0.45 + 2.2 * stony * stony) * w.z + 4.0 * street.g * w.w);
     mediump float large = mix(1.0, 2.0 * dot(g2, w), 0.34 + 0.20 * w.x); base.rgb *= mix(vec3(1.0), mix(vec3(0.84, 0.96, 1.10), vec3(1.14, 1.04, 0.84), saturate(large * 0.5)), 0.8 * (1.0 - white) * (w.x + 0.5 * w.y));
-    bump = (g1.b * 0.50 * w.z + soil.a * 0.045 * w.y * (1.0 - dune)) * (1.0 - away) * (1.0 - 0.8 * white);
+    bump = (g1.b * 0.10 * w.z + soil.a * 0.045 * w.y * (1.0 - dune)) * (1.0 - away) * (1.0 - 0.8 * white);
     base.rgb *= mix(near * large, vec3(1.0), 0.86 * white); base.rgb = mix(base.rgb, base.rgb * vec3(0.94, 0.98, 1.06), white);
-    if (w.w > 0.8) { vec2 t = abs(fract(gq * 0.5) - 0.5); float a2 = max(fwidth(gq.x) + fwidth(gq.y), 0.012); base.rgb *= (1.0 - 0.34 * smoothstep(0.494 - a2, 0.496, max(t.x, t.y)) * (1.0 - away) * smoothstep(0.8, 0.95, w.w)) * (0.94 + 0.12 * fract(dot(floor(gq * 0.5), vec2(0.37, 0.61)))); }      // slabs of two metres
+    base.rgb *= mix(vec3(1.0), vec3(0.80, 0.87, 0.98), w.z * (1.0 - white));      // stone is grey, not mud
+    if (w.w > 0.8) { vec2 t = abs(fract(gq * 0.5) - 0.5); vec2 a2 = fwidth(gq) * 0.6, j = clamp(1.0 - (0.5 - t - 0.004) / (0.004 + a2), 0.0, 1.0) * min(vec2(1.0), 0.016 / (0.004 + a2)); base.rgb *= (1.0 - 0.45 * max(j.x, j.y) * (1.0 - away) * smoothstep(0.8, 0.95, w.w)) * (0.94 + 0.12 * fract(dot(floor(gq * 0.5), vec2(0.37, 0.61)))); }      // slabs of two metres
     if (road.r < 0.56) bump *= 0.35;
     if (road.r < 0.9) { float e = (road.r - 0.5) * 16.0, x = (road.g - 0.5) * 16.0, aa = max(fwidth(e), 0.05), h = soil.a - 0.5;
       if (road.b < 0.25) { float k = smoothstep(0.7, -0.5, e + h * 2.2); base.rgb = mix(base.rgb, vec3(0.215, 0.150, 0.092) * (soil.rgb * 4.0) * (0.75 + 0.5 * g2.g) * (1.0 - 0.22 * smoothstep(0.35, 0.0, abs(abs(x) - 0.75))), k); }
@@ -113,6 +117,9 @@ void main() {
   base.a = 1.0;
 #else
   mediump vec4 base = TEX(tBase, UV(kSlotBase)) * materials[mi].baseColor;
+#if !defined(NX_BAKED) && !defined(NX_LEAVES) && !defined(NX_CHAR) && !defined(NX_CITY) && !defined(NX_TRANSLUCENT) && !defined(NX_PAINT)      // a building from afar: one colour for each part, so its stains, runs and courses are laid over it here
+  if (materials[mi].aoClip.z > 0.5) { vec2 q = vUV1; mediump float a = TEX(tEmissive, q * 0.043 + 0.13).a, b = TEX(tEmissive, q * vec2(0.19, 0.012)).a, c = THRIFT ? 0.5 : TEX(tEmissive, q * 0.31).r; base.rgb *= clamp(1.0 + (a - 0.5) * 0.9 + (b - 0.5) * 0.8 + (c - 0.5) * 0.4, 0.62, 1.28); if (abs(vNormal.y) < 0.5) base.rgb *= 0.80 + 0.20 * smoothstep(0.0, 2.2, -q.y); else if (vNormal.y > 0.3 && vNormal.y < 0.97) base.rgb *= mix(0.86, 1.08, smoothstep(0.1, 0.5, abs(fract(q.y * 2.6) - 0.5))); }
+#endif
 #ifdef NX_BAKED      // the picture once more, very large and drawn out downwards: stains and runs that differ from wall to wall, no repeat to be seen
   if (!THRIFT && (flags & kHasNormalMap) != 0u) { mediump vec3 k = vec3(0.3, 0.55, 0.15); mediump float mean = max(dot(textureLod(sampler2D(tBase, smp), uv0, 8.0).rgb, k), 0.02), big = dot(textureLod(sampler2D(tBase, smp), uv0 * 0.113 + vWorldPos.xz * 0.003, 3.0).rgb, k) / mean; base.rgb *= clamp(1.0 + (big - 1.0) * 1.25, 0.66, 1.18); if (abs(vNormal.y) < 0.5) { mediump float run = dot(textureLod(sampler2D(tBase, smp), uv0 * vec2(0.71, 0.035) + 0.37, 2.0).rgb, k) / mean; base.rgb *= clamp(1.0 + (run - 1.0) * 0.95, 0.72, 1.10); } }
 #endif
@@ -205,7 +212,9 @@ void main() {
       float deep = TEX(tMetal, uv1).r * 8.0 - 1.0; vec2 q = vWorldPos.xz; mediump float n1 = saturate(0.5 + 3.0 * (texture(sampler2D(tEmissive, smp), q * 0.031 + tm * vec2(0.006, 0.004), 3.0).r - 0.5)), n2 = saturate(0.5 + 3.0 * (texture(sampler2D(tEmissive, smp), q * 0.067 - tm * vec2(0.007, -0.009), 2.5).b - 0.5)), clear = exp(-max(deep, 0.0) * 0.85);
       base.rgb = mix(vec3(0.010, 0.075, 0.105), vec3(0.075, 0.300, 0.275), clear) * (0.80 + 0.40 * TEX(tEmissive, q * 0.0045 + 0.2).r); base.a = mix(1.0, 0.30, clear);
       mediump float web = smoothstep(0.10, 0.02, abs(n1 + n2 - 1.0)), line = smoothstep(0.80, 1.0, sin(deep * 6.5 + tm * 0.9 + (n1 - 0.5) * 2.4)), foam = smoothstep(0.20, 0.03, deep + (n2 - 0.5) * 0.34) * (0.30 + 0.70 * smoothstep(0.30, 0.62, n1)) + line * smoothstep(1.30, 0.30, deep) * smoothstep(0.30, 0.65, n2) * 0.75;
-      foam = saturate(foam) * step(-0.95, deep); base.rgb = mix(base.rgb, vec3(0.78, 0.82, 0.82), foam); base.a = max(base.a, 0.95 * foam); rough = mix(0.12, 0.7, foam); } }
+      foam = saturate(foam) * step(-0.95, deep); base.rgb = mix(base.rgb, vec3(0.78, 0.82, 0.82), foam); base.a = max(base.a, 0.95 * foam); rough = mix(mix(0.12, 0.34, smoothstep(80.0, 420.0, dist)), 0.7, foam);
+    } else {   // a pool or a fountain: a net of light moves over the tiles
+      vec2 q = vWorldPos.xz; mediump float n1 = texture(sampler2D(tEmissive, smp), q * 0.11 + tm * vec2(0.013, 0.009), 1.0).r, n2 = texture(sampler2D(tEmissive, smp), q * 0.13 - tm * vec2(0.011, -0.014), 1.0).b, web = smoothstep(0.075, 0.0, abs(n1 + n2 - 1.0)); base.rgb = mix(base.rgb, vec3(0.55, 0.85, 0.85), 0.6 * web); base.a = mix(base.a, 0.62, web); } }
 #endif
 #ifndef NX_CHAR
   if ((flags & kUnlit) != 0u) { outColor = vec4(base.rgb + emissive, 1.0); if (vUV1.y > 0.0) { vec3 sky0 = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w; outColor.rgb = nxInterior(base.rgb, vTangent.xyz, vUV1, rough, vWorldPos, toEye / dist, sky0) + (base.rgb * 0.3 + 0.02) * sky0 * smoothstep(10.0, 40.0, dist);   // seen from the street, daylight reaches the fittings by the glass
@@ -304,7 +313,9 @@ void main() {
     spec += rad * (fr * saturate(-dot(V, L)) * 0.35);
 #endif
     if (rough < 0.8
-#if !defined(NX_CHAR) && !defined(NX_CITY)
+#ifdef NX_TRANSLUCENT
+      && (water || !THRIFT)      // the path of the sun on the sea is for everyone
+#elif !defined(NX_CHAR) && !defined(NX_CITY)
       && !THRIFT
 #endif
       ) {   // GGX with the cheap visibility term of Karis (mobile); highp where the lobe is sharp
@@ -382,7 +393,7 @@ void main() {
 #ifdef NX_TRANSLUCENT
   alpha = base.a;
   if (water) { alpha = mix(alpha, 1.0, fr); mediump vec3 R = reflect(-V, N); R.y = abs(R.y);
-    col = diffuse * (lit + amb) * alpha * (1.0 - 0.85 * fr) + spec + skyAt(R) * mix(0.02, 0.85, fr); }
+    col = diffuse * (lit + amb) * alpha * (1.0 - 0.85 * fr) + spec * mix(1.0, 0.22, smoothstep(80.0, 420.0, dist)) + skyAt(R) * mix(0.02, 0.85, fr); }
   else col = diffuse * (lit + amb) * alpha + (col - diffuse * (lit + amb));
 #endif
 #endif   // eyes, hair

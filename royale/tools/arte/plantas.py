@@ -10,6 +10,12 @@ def blade(c, x, h, b, w, col):      # one leaf of grass: wide foot, bent tip, a 
     for k, s in ((1, 1.), (.4, 1.22)): c.set_source_rgb(*[min(1, q * s) for q in col]); c.move_to(x - w * k, 256); c.curve_to(x - w * k * .8, 256 - h * .5, x + b * .35, 256 - h * .8, x + b, 256 - h); c.curve_to(x + b * .4 + w * k, 256 - h * .75, x + w * k, 256 - h * .45, x + w * k, 256); c.fill()
 def grass(c, n=120, top=235):
     for i in range(n): t = i / n; x = 128 + r.normal(0, 46); h = r.uniform(.42, 1) * top * math.exp(-((x - 128) / 105) ** 2); g = .50 + .55 * t + r.uniform(-.08, .08); d = r.random() < .12; blade(c, x, h, r.normal(0, 26) + (x - 128) * .28, r.uniform(1.8, 3.6), (.44 * g, .42 * g, .20 * g) if d else (.27 * g, .43 * g, .13 * g))
+def meadow(c, n=340):      # two tufts of a meadow, 256 wide each, loose at the foot and at the sides: fine blades of every height, dark below and light where the sun reaches, seed heads here and there
+    for i in range(n):
+        t = i / n; side = i % 2; mid = 128 + 256 * side; o = float(np.clip(r.normal(0, .40), -.95, .95)); x = mid + o * 104; foot = 256 - abs(r.normal(0, 7)) - 16 * abs(o) * r.random(); h = r.uniform(.40, 1.) * (150 if r.random() < .75 else 215) * (1 - .55 * abs(o) ** 1.6); g = .50 + .50 * t + r.uniform(-.09, .09); q = r.random(); col = (.50, .47, .24) if q < .10 else (.40, .49, .19) if q < .34 else (.30, .45, .15); b = (r.normal(0, .20) + o * .42) * h; b = float(np.clip(x + b, mid - 122, mid + 122) - x); w = r.uniform(1.5, 2.8)
+        for k, m in ((1, 1.), (.4, 1.18)):
+            p = ca.LinearGradient(0, foot, 0, foot - h); p.add_color_stop_rgb(0, *[min(1, v * g * m * .80) for v in col]); p.add_color_stop_rgb(1, *[min(1, v * g * m * 1.18) for v in col]); c.set_source(p); c.move_to(x - w * k * .5, foot); c.curve_to(x - w * k, foot - h * .5, x + b * .3, foot - h * .82, x + b, foot - h); c.curve_to(x + b * .35 + w * k, foot - h * .78, x + w * k, foot - h * .45, x + w * k * .5, foot); c.fill()
+        if h > 150 and q > .72: c.set_source_rgb(.62 * g, .54 * g, .30 * g); [(c.arc(x + b * (1 - j * .045), foot - h + j * 3.6, 1.9 + .25 * j * (6 - j) * .5, 0, 6.3), c.fill()) for j in range(6)]
 def flowers(c):
     grass(c, 70, 150)
     for i in range(17):
@@ -23,7 +29,7 @@ def fern(c):
             t = i / n; q = a + (f - 4) * .17 * t * 2.2; nx, ny = x + math.cos(q) * L / n, y + math.sin(q) * L / n; c.set_source_rgb(.20 * g, .28 * g, .10 * g); c.set_line_width(2.4 * (1 - t) + .6); c.move_to(x, y); c.line_to(nx, ny); c.stroke(); w = 34 * math.sin(math.pi * min(1, .10 + t * .92)) ** .8 * (1 - t * .35)
             for s in (-1, 1): e = q + s * 1.15; c.set_source_rgb(.21 * g * (1 + .2 * t), .42 * g * (1 + .15 * t), .12 * g); c.move_to(x, y); c.curve_to(x + math.cos(e - s * .25) * w * .5, y + math.sin(e - s * .25) * w * .5, x + math.cos(e) * w * .8, y + math.sin(e) * w * .8, x + math.cos(e) * w, y + math.sin(e) * w); c.curve_to(x + math.cos(e + s * .3) * w * .6, y + math.sin(e + s * .3) * w * .6, x + math.cos(q) * 4, y + math.sin(q) * 4, x, y); c.fill()
             x, y = nx, ny
-sheet('hojas_pasto', 256, 256, grass); sheet('hojas_flores', 256, 256, flowers); sheet('hojas_helecho', 256, 256, fern)
+sheet('hojas_pasto', 512, 256, meadow); sheet('hojas_flores', 256, 256, flowers); sheet('hojas_helecho', 256, 256, fern)
 # stencils, white on nothing, eaten by the weather: 1024 x 512. Rows of 128: three carriers and a warning, 512 wide; then sector, load, numbers; then stripes
 Z = 2; im = Image.new('L', (1024 * Z, 512 * Z)); d = ImageDraw.Draw(im); F = D + '/../../android/app/src/main/res/font/rajdhani_bold.ttf'
 def word(s, x, y, w, h, size=.92, slant=0):

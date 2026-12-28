@@ -10,7 +10,7 @@
 namespace royale {
 using namespace nx;
 void quad(MeshData& m,const Vec3 (&p)[4],Vec3 n,float size); void hull(MeshData& m,Vec3 c,Vec3 h,const Quat& r,float size,float bevel);      // six faces, with a chamfer when bevel > 0; pictures keep their scale in metres
-inline constexpr const char* kLooks[]={"dark","wall","inner","trim","roof","floor","slab","ceil","wood","steel","glass","concrete","orange","teal","violet","white","cloth","brick","log","screen","green","red","rust","black","plank","sand","neon","pink","lamp","car","sign","tire","leaf","soot","iron","mark","bark","canvas","snow","sack"}; int lookIndex(const std::string& n);
+inline constexpr const char* kLooks[]={"dark","wall","inner","trim","roof","floor","slab","ceil","wood","steel","glass","concrete","orange","teal","violet","white","cloth","brick","log","screen","green","red","rust","black","plank","sand","neon","pink","lamp","car","sign","tire","leaf","soot","iron","mark","bark","canvas","snow","sack","pool"}; int lookIndex(const std::string& n);
 struct Hole { float a,b,sill,top; bool door=false; }; struct Room { float x0,z0,x1,z1,y; };      // of a wall: from a to b along it, heights over its foot
 enum Tier : int { kPoor, kFair, kRich };
 class Kit {
@@ -29,7 +29,7 @@ public:
   float rnd(float a=0,float b=1){ seed_^=seed_<<13; seed_^=seed_>>17; seed_^=seed_<<5; return a+(b-a)*(float)(seed_&0xFFFFFF)/16777216.f; } void core(Vec3 lo,Vec3 hi); void finish(); bool record=false; std::vector<uint8_t> bake(); bool light_(const uint8_t* p,size_t n);      // bake: light of every corner, two bytes (tools); light_: puts it in UV set 1 and drops the faces nobody can see
 private:
   std::vector<std::pair<const char*,Solid>> shades_;     // soft pieces that still make shade
-  MeshData& mesh(const char* look){ return (inside?in:out)[look]; } void afar(const char* look,Vec3 c,Vec3 h,const Quat& r); void note(Vec3 c,Vec3 h,const Quat& r); std::vector<std::array<float,5>> taken_; uint32_t seed_, tag_; void window(char axis,float at,float t,float y0,const Hole& h,int outer); void litter(const Room& r,const std::string& use); void faces(const char* look,Vec3 lo,Vec3 hi);       // taken_: rectangles on a floor (x0 z0 x1 z1 y)
+  MeshData& mesh(const char* look){ return (inside?in:out)[look]; } void afar(const char* look,Vec3 c,Vec3 h,const Quat& r); void note(Vec3 c,Vec3 h,const Quat& r); std::vector<std::array<float,5>> taken_; uint32_t seed_, tag_; void shards(char axis,float at,float y0,const Hole& h,int outer); void window(char axis,float at,float t,float y0,const Hole& h,int outer); void litter(const Room& r,const std::string& use); void faces(const char* look,Vec3 lo,Vec3 hi);       // taken_: rectangles on a floor (x0 z0 x1 z1 y)
 };
 float sizeOf(const std::string& look);                                    // metres that one picture of the look covers
 }
