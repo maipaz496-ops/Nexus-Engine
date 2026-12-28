@@ -76,11 +76,12 @@ void main() {
   #define UV(slot) (((uvSets >> (slot)) & 1u) != 0u ? uv1 : uv0)
 #ifdef NX_GROUND   // base = colour of the whole map (alpha: grain 0 grass, 1/3 earth, 2/3 rock, 1 concrete), metal slot = roads (r metres to the edge, g metres across, b kind, a lines), emissive slot = the four grains
   mediump vec4 base = TEX(tBase, uv1); vec4 road = TEX(tMetal, uv1); vec2 gq = vWorldPos.xz;
-  { mediump vec4 g1 = TEX(tEmissive, gq * 0.21), g2 = TEX(tEmissive, gq * 0.031 + 0.37); float steep = smoothstep(0.86, 0.66, vNormal.y); { bool e = abs(vNormal.x) > abs(vNormal.z); vec3 gx = dFdx(vWorldPos) * 0.16, gy = dFdy(vWorldPos) * 0.16; if (steep > 0.0) g1 = mix(g1, textureGrad(sampler2D(tEmissive, smp), (e ? vWorldPos.zy : vWorldPos.xy) * 0.16, e ? gx.zy : gx.xy, e ? gy.zy : gy.xy), steep); }      // walls of rock get their grain from the side
+  { mediump vec4 g1 = TEX(tEmissive, gq * 0.21), g2 = TEX(tEmissive, gq * 0.031 + 0.37); float steep = smoothstep(0.95, 0.84, vNormal.y); { bool e = abs(vNormal.x) > abs(vNormal.z); vec3 gx = dFdx(vWorldPos) * 0.16, gy = dFdy(vWorldPos) * 0.16; if (steep > 0.0) g1 = mix(g1, textureGrad(sampler2D(tEmissive, smp), (e ? vWorldPos.zy : vWorldPos.xy) * 0.16, e ? gx.zy : gx.xy, e ? gy.zy : gy.xy), steep); }      // walls of rock get their grain from the side
     mediump vec4 w = max(vec4(0.0), 1.0 - abs(base.a * 3.0 - vec4(0.0, 1.0, 2.0, 3.0))); float away = smoothstep(25.0, 110.0, length(f.cameraPos.xyz - vWorldPos));
+    { mediump float t = saturate((base.g - 0.22) * 1.7); if (t > 0.0 && base.a < 0.8 && base.b > base.r * 0.86) { t = smoothstep(0.24, 0.44, t + 0.55 * smoothstep(0.93, 0.985, vNormal.y) + (g2.b - 0.5) * 1.5 + (g1.b - 0.5) * 0.6); base.rgb = mix(base.rgb, mix(vec3(0.20, 0.185, 0.165), vec3(0.80, 0.85, 0.92), t), smoothstep(0.86, 0.95, base.b / base.r)); if (t < 0.5) w = vec4(0.0, 0.0, 1.0, 0.0); } }      // snow lies in patches with an edge, it does not fade into the rock
     mediump float white = smoothstep(0.50, 0.72, base.g);      // snow keeps little of the grain
     mediump float grain = mix(2.0 * dot(g1, w), 1.0, 0.75 * away) * mix(1.0, 2.0 * dot(g2, w), 0.30 + 0.25 * w.x);
-    if (!THRIFT) { float close = smoothstep(16.0, 5.0, length(f.cameraPos.xyz - vWorldPos)); if (close > 0.0 && steep < 0.5) grain *= mix(1.0, 2.0 * dot(TEX(tEmissive, gq * 0.87 + 0.13), w), 0.55 * close); }      // under her feet the grain once more, finer
+    if (!THRIFT) { float close = smoothstep(16.0, 5.0, length(f.cameraPos.xyz - vWorldPos)); if (close > 0.0 && steep < 0.5) grain *= mix(1.0, 2.0 * dot(TEX(tEmissive, gq * 0.87 + 0.13), w), 0.55 * close * (1.0 - steep)); }      // under her feet the grain once more, finer
     base.rgb *= mix(grain, 1.0, 0.86 * white); base.rgb = mix(base.rgb, base.rgb * vec3(0.94, 0.98, 1.06), white);
     if (w.w > 0.8) { vec2 t = abs(fract(gq * 0.5) - 0.5); float a2 = max(fwidth(gq.x) + fwidth(gq.y), 0.012); base.rgb *= (1.0 - 0.34 * smoothstep(0.494 - a2, 0.496, max(t.x, t.y)) * (1.0 - away) * smoothstep(0.8, 0.95, w.w)) * (0.94 + 0.12 * fract(dot(floor(gq * 0.5), vec2(0.37, 0.61)))); }      // slabs of two metres
     if (road.r < 0.9) { float e = (road.r - 0.5) * 16.0, x = (road.g - 0.5) * 16.0, aa = max(fwidth(e), 0.05), h = g1.g - 0.5;
@@ -92,6 +93,12 @@ void main() {
   base.a = 1.0;
 #else
   mediump vec4 base = TEX(tBase, UV(kSlotBase)) * materials[mi].baseColor;
+#ifdef NX_BAKED      // the picture once more, very large and drawn out downwards: stains and runs that differ from wall to wall, no repeat to be seen
+  if (!THRIFT && (flags & kHasNormalMap) != 0u) { mediump vec3 k = vec3(0.3, 0.55, 0.15); mediump float mean = max(dot(textureLod(sampler2D(tBase, smp), uv0, 8.0).rgb, k), 0.02), big = dot(textureLod(sampler2D(tBase, smp), uv0 * 0.113 + vWorldPos.xz * 0.003, 3.0).rgb, k) / mean; base.rgb *= clamp(1.0 + (big - 1.0) * 1.25, 0.66, 1.18); if (abs(vNormal.y) < 0.5) { mediump float run = dot(textureLod(sampler2D(tBase, smp), uv0 * vec2(0.71, 0.035) + 0.37, 2.0).rgb, k) / mean; base.rgb *= clamp(1.0 + (run - 1.0) * 0.95, 0.72, 1.10); } }
+#endif
+#ifdef NX_LEAVES
+  if (vUV1.y < -0.9) base.rgb *= saturate(2.0 + vUV1.y);      // shade inside a crown, at the foot of the grass
+#endif
 #ifdef NX_LEAVES      // once a leaf is about a pixel the crown is painted from a smaller picture: it stops sparkling
   if (!THRIFT) { float ql = textureQueryLod(sampler2D(tBase, smp), uv0).x; if (ql > -0.5) base.rgb = mix(base.rgb, textureLod(sampler2D(tBase, smp), uv0, max(ql, 0.0) + 2.0).rgb * materials[mi].baseColor.rgb, 0.60 * saturate(ql * 0.7 - 0.25)); }
 #endif
@@ -170,7 +177,12 @@ void main() {
   if (water) {
     nearF = 1.0 - saturate((dist - 8.0) / 80.0); float tm = f.cameraParams.y; vec2 w1 = vWorldPos.xz * 0.9 + tm * vec2(0.7, 0.4), w2 = vWorldPos.xz * 2.1 - tm * vec2(0.5, -0.8);
     mediump vec2 rip = vec2(cos(w1.x + w1.y * 0.6) * 0.6 + cos(w2.x * 1.3 - w2.y) * 0.35, cos(w1.y - w1.x * 0.5) * 0.6 + cos(w2.y * 1.1 + w2.x * 0.7) * 0.35);
-    N = normalize(N + vec3(rip.x, 0.0, rip.y) * (0.03 + 0.06 * nearF)); rough = 0.12; metallic = 0.0; }
+    N = normalize(N + vec3(rip.x, 0.0, rip.y) * (0.03 + 0.06 * nearF)); rough = 0.12; metallic = 0.0;
+    if (uv1.x > 0.0) {   // the sea of the island knows how deep it is: clear over the sand, dark further out, foam that comes and goes at the shore
+      float deep = TEX(tMetal, uv1).r * 8.0 - 1.0; vec2 q = vWorldPos.xz; mediump float n1 = saturate(0.5 + 3.0 * (texture(sampler2D(tEmissive, smp), q * 0.031 + tm * vec2(0.006, 0.004), 3.0).r - 0.5)), n2 = saturate(0.5 + 3.0 * (texture(sampler2D(tEmissive, smp), q * 0.067 - tm * vec2(0.007, -0.009), 2.5).b - 0.5)), clear = exp(-max(deep, 0.0) * 0.85);
+      base.rgb = mix(vec3(0.010, 0.075, 0.105), vec3(0.075, 0.300, 0.275), clear) * (0.80 + 0.40 * TEX(tEmissive, q * 0.0045 + 0.2).r); base.a = mix(0.93, 0.30, clear);
+      mediump float web = smoothstep(0.10, 0.02, abs(n1 + n2 - 1.0)), line = smoothstep(0.80, 1.0, sin(deep * 6.5 + tm * 0.9 + (n1 - 0.5) * 2.4)), foam = smoothstep(0.20, 0.03, deep + (n2 - 0.5) * 0.34) * (0.30 + 0.70 * smoothstep(0.30, 0.62, n1)) + line * smoothstep(1.30, 0.30, deep) * smoothstep(0.30, 0.65, n2) * 0.75;
+      foam = saturate(foam) * step(-0.95, deep); base.rgb = mix(base.rgb, vec3(0.78, 0.82, 0.82), foam); base.a = max(base.a, 0.95 * foam); rough = mix(0.12, 0.7, foam); } }
 #endif
 #ifndef NX_CHAR
   if ((flags & kUnlit) != 0u) { outColor = vec4(base.rgb + emissive, 1.0); if (vUV1.y > 0.0) { vec3 sky0 = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w; outColor.rgb = nxInterior(base.rgb, vTangent.xyz, vUV1, rough, vWorldPos, toEye / dist, sky0) + (base.rgb * 0.3 + 0.02) * sky0 * smoothstep(10.0, 40.0, dist);   // seen from the street, daylight reaches the fittings by the glass

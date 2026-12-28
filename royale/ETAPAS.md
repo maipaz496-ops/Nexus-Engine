@@ -5,9 +5,5 @@ Cada etapa se entrega con fotos del antes y el después y con su APK. Solo cambi
 | Etapa | Qué mejora | Estado |
 |---|---|---|
 | 1 | Todo el mapa a un mismo nivel: suelo, pasto, flores, arbustos, casas, galpones, fábricas, cuarteles, puerto, bosque y nieve | hecha (0.10) |
-| 2 | Árboles: más especies, copas con más hojas, troncos | propuesta |
-| 3 | Agua: orilla con espuma, playa, río y lago | propuesta |
-| 4 | Montaña y rocas | propuesta |
-| 5 | Interiores de casas y galpones | propuesta |
-| 6 | Edificios gastados: grietas, humedad, ventanas rotas | propuesta |
-| 7 | Cielo, sol y nubes | propuesta |
+| 2 | Todo el mapa junto: árboles nuevos (roble, fresno, abedul, álamo, jacarandá, otoño, secos, pinos nevados), orilla con espuma y agua transparente, montaña y rocas, paredes gastadas, nubes | hecha (0.11) |
+| 3 | Todo el mapa junto: arbustos y palmeras, laderas, interiores, grietas y ventanas tapadas, luz y colores | propuesta |
