@@ -65,6 +65,6 @@ jobs:
         with: { name: royale-unsigned, path: royale/android/app/build/outputs/apk/release/*.apk }
       - name: Publish the unsigned APK and the pictures on the orphan branch royale-build
         run: |
-          mkdir pub && cp royale/android/app/build/outputs/apk/release/*.apk pub/royale-unsigned.apk; cp emu*.png emu*.txt pub/ 2>/dev/null || true; cd pub && echo "Built from $GITHUB_SHA" > README.md
+          mkdir pub && cp royale/android/app/build/outputs/apk/release/*.apk pub/royale-unsigned.apk; cp emu*.png emu*.txt pub/ 2>/dev/null || true; cd pub && split -b 90m royale-unsigned.apk royale-unsigned.apk. && rm royale-unsigned.apk && echo "Built from $GITHUB_SHA" > README.md
           git init -q -b royale-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Royale APK (unsigned) from $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" royale-build
