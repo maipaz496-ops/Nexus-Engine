@@ -18,7 +18,7 @@ namespace Ixa;
     public delegate* unmanaged<void*, byte*, int, byte*, byte*, int, int*, float*, void> Parse;
     public delegate* unmanaged<void*, int, float, float, byte*, int, void> Call; public delegate* unmanaged<void*, uint, void> Clear;
 }
-enum Op { PickFolder = 1, PickFiles, PickPhoto, Fetch, Decode, Play, Pause, Seek, Stop, Track, Speed, Prompt, Turn, Scan, Buzz, Song, SongPause, SongSeek, Open, Save, SongStop, Bars }
+enum Op { PickFolder = 1, PickFiles, PickPhoto, Fetch, Decode, Play, Pause, Seek, Stop, Track, Speed, Prompt, Turn, Scan, Buzz, Song, SongPause, SongSeek, Open, Save, SongStop, Bars, Server, Forget }
 enum Ev { Gpu = 1, Photo, Swipe, File = 10, ScanEnd, Picked, Fetched, Saved, Answer, Playing = 20, Ended, Tracks, Broken, Song = 30, SongEnded, Tags, SongKey, Root = 40, Sleep = 50 }
 readonly record struct Rgb(uint V) {
     public static Rgb Hex(uint rgb, float a = 1) => new((rgb >> 16 & 255) | (rgb & 0xFF00) | (rgb & 255) << 16 | (uint)(Math.Clamp(a, 0, 1) * 255 + .5f) << 24);

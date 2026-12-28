@@ -42,6 +42,8 @@ public final class MainActivity extends Activity implements GLSurfaceView.Render
     static native void nEvent(int type, double a, double b, byte[] s);
     static native boolean nBack();
     static native void nPhoto(byte[] key, Bitmap b);
+    static native byte[] nList(byte[] body, byte[] at);
+    static native byte[] nEscape(byte[] url);
     static { System.loadLibrary("ixa"); }
 
     // numbers of app/Host.cs
@@ -76,8 +78,8 @@ public final class MainActivity extends Activity implements GLSurfaceView.Render
     static void call(int op, float a, float b, byte[] raw) {
         final String s = new String(raw, StandardCharsets.UTF_8); final MainActivity m = on; if (m == null) return; String[] p = s.split("\t", -1);
         switch (op) {
-            case 4: work.execute(() -> m.fetch((int) a, s)); break; case 5: work.execute(() -> m.decode((int) a, p[0], p[1])); break; case 20: work.execute(() -> m.save((int) a, p[0], p[1])); break; case 14: files.execute(() -> m.scan((int) a, s)); break;
-            case 16: if (a < 0) { files.execute(() -> m.tags(s)); break; }
+            case 4: work.execute(() -> m.fetch((int) a, s)); break; case 5: work.execute(() -> m.decode((int) a, p[0], p[1])); break; case 20: work.execute(() -> m.save((int) a, p[0], p[1])); break; case 14: if (s.startsWith("http")) work.execute(() -> Server.scan(m, (int) a, s)); else files.execute(() -> m.scan((int) a, s)); break;
+            case 16: if (a < 0) { if (!s.startsWith("http")) files.execute(() -> m.tags(s)); break; }
             default: main.post(() -> m.act(op, a, b, p, s)); }
     }
     void act(int op, float a, float b, String[] p, String s) {
@@ -89,6 +91,7 @@ public final class MainActivity extends Activity implements GLSurfaceView.Render
             case 12: prompt(p[0], p[1], p.length > 2 ? p[2] : ""); break; case 13: turn(a > 0); break; case 15: gl.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP); break;
             case 16: if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED && !getPreferences(0).getBoolean("aviso", false)) { getPreferences(0).edit().putBoolean("aviso", true).apply(); requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 9); } startForegroundService(new Intent(this, MusicService.class).setAction("toca").putExtra("uri", p[0]).putExtra("titulo", p[1]).putExtra("artista", p[2])); break;
             case 17: MusicService.pause(a > 0); break; case 18: MusicService.seek(a); break; case 21: MusicService.end(); break;
+            case 23: Server.ask(this, (int) a, "", "", ""); break; case 24: if (s.startsWith("http")) Server.leave(this, s); break;
             case 22: { View v = getWindow().getDecorView(); int f = v.getSystemUiVisibility() & ~(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR); v.setSystemUiVisibility(a > 0 ? f | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : f); break; } } }
         catch (ActivityNotFoundException e) { new AlertDialog.Builder(this).setMessage("Tu teléfono no tiene una app para elegir archivos.").setPositiveButton("Entendido", null).show(); }
     }
@@ -130,16 +133,16 @@ public final class MainActivity extends Activity implements GLSurfaceView.Render
     boolean hold(boolean on) { AudioManager m = getSystemService(AudioManager.class); if (focus == null) focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()).setOnAudioFocusChangeListener(f -> { if (f < 0 && player != null && player.isPlaying()) player.pause(); }).build(); if (on) return m.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED; m.abandonAudioFocusRequest(focus); return true; }
     void play(float at, String uri) {
         if (player != null) end(); hold(true); speed = 1; layout.setVisibility(View.VISIBLE); player = new MediaPlayer(vlc(this)); final MediaPlayer me = player; attach();
-        try { fd = getContentResolver().openFileDescriptor(Uri.parse(uri), "r"); } catch (Exception e) { say(E_BROKEN, 0, 0, "El archivo ya no está en esa carpeta, o la app perdió el permiso para leerlo."); return; }
-        Media md = new Media(vlc(this), fd.getFileDescriptor()); md.setHWDecoderEnabled(true, false); if (at > 1) md.addOption(":start-time=" + String.format(Locale.US, "%.1f", at)); player.setMedia(md); md.release();
+        final boolean far = uri.startsWith("http"); Media md; if (far) { md = Server.media(this, uri); } else { try { fd = getContentResolver().openFileDescriptor(Uri.parse(uri), "r"); } catch (Exception e) { say(E_BROKEN, 0, 0, "El archivo ya no está en esa carpeta, o la app perdió el permiso para leerlo."); return; } md = new Media(vlc(this), fd.getFileDescriptor()); }
+        md.setHWDecoderEnabled(true, false); if (at > 1) md.addOption(":start-time=" + String.format(Locale.US, "%.1f", at)); player.setMedia(md); md.release();
         player.setEventListener(e -> { if (me != player) return; switch (e.type) {
             case MediaPlayer.Event.Playing: android.util.Log.i("IXA", "video " + me.getLength()); say(E_PLAYING, me.getTime() / 1e3, me.getLength() / 1e3, "sigue"); tracks(); if (subs != null) { me.addSlave(IMedia.Slave.Type.Subtitle, Uri.fromFile(subs), true); subs = null; } break; case MediaPlayer.Event.Paused: say(E_PLAYING, me.getTime() / 1e3, me.getLength() / 1e3, "pausa"); break;
             case MediaPlayer.Event.TimeChanged: say(E_PLAYING, e.getTimeChanged() / 1e3, me.getLength() / 1e3, ""); break; case MediaPlayer.Event.Buffering: if (e.getBuffering() < 100) say(E_PLAYING, me.getTime() / 1e3, me.getLength() / 1e3, "espera"); break;
-            case MediaPlayer.Event.ESAdded: case MediaPlayer.Event.ESDeleted: case MediaPlayer.Event.ESSelected: tracks(); break; case MediaPlayer.Event.EndReached: say(E_ENDED, 0, 0, ""); break; case MediaPlayer.Event.EncounteredError: say(E_BROKEN, 0, 0, "El archivo está dañado o tiene un formato que no se puede leer."); break; } });
+            case MediaPlayer.Event.ESAdded: case MediaPlayer.Event.ESDeleted: case MediaPlayer.Event.ESSelected: tracks(); break; case MediaPlayer.Event.EndReached: say(E_ENDED, 0, 0, ""); break; case MediaPlayer.Event.EncounteredError: say(E_BROKEN, 0, 0, far ? "No me pude conectar al servidor. Fijate si tenés internet y si el video sigue ahí." : "El archivo está dañado o tiene un formato que no se puede leer."); break; } });
         subs = null; files.execute(() -> { File f = beside(uri); main.post(() -> { if (f == null || me != player) return; if (me.isPlaying()) me.addSlave(IMedia.Slave.Type.Subtitle, Uri.fromFile(f), true); else subs = f; }); }); player.play();
     }
     /** Subtitles kept in their own file next to the video, with the same name. */
-    File beside(String uri) { try { Uri v = Uri.parse(uri); if (!DocumentsContract.isTreeUri(v)) return null; String id = DocumentsContract.getDocumentId(v); int cut = id.lastIndexOf('/'); if (cut < 0) return null; String name = id.substring(cut + 1), base = name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name, best = null, bn = "";
+    File beside(String uri) { if (uri.startsWith("http")) return Server.words(this, uri); try { Uri v = Uri.parse(uri); if (!DocumentsContract.isTreeUri(v)) return null; String id = DocumentsContract.getDocumentId(v); int cut = id.lastIndexOf('/'); if (cut < 0) return null; String name = id.substring(cut + 1), base = name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : name, best = null, bn = "";
             try (Cursor c = getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(v, id.substring(0, cut)), new String[] { "document_id", "_display_name" }, null, null, null)) { while (c != null && c.moveToNext()) { String n = c.getString(1), l = n.toLowerCase(Locale.ROOT); if (n.startsWith(base) && (l.endsWith(".ass") || l.endsWith(".srt") || l.endsWith(".ssa") || l.endsWith(".vtt")) && (best == null || l.contains("es"))) { best = c.getString(0); bn = n; } } }
             if (best == null) return null; File f = new File(getCacheDir(), "sub" + bn.substring(bn.lastIndexOf('.'))); try (InputStream i = getContentResolver().openInputStream(DocumentsContract.buildDocumentUriUsingTree(v, best)); OutputStream o = new FileOutputStream(f)) { copy(i, o); } return f; } catch (Exception e) { return null; } }
     void tracks() { if (player == null) return; StringBuilder b = new StringBuilder(); list(b, 'a', player.getAudioTracks(), player.getAudioTrack()); list(b, 's', player.getSpuTracks(), player.getSpuTrack()); say(E_TRACKS, 0, 0, b.toString()); }

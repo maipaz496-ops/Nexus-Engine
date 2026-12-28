@@ -10,7 +10,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: '10.0.x' }
-      - run: brew install xcodegen ffmpeg > /dev/null 2>&1 || brew install xcodegen; which xcodegen ffmpeg
+      - name: Tools, already compiled (Homebrew would compile them for an hour)
+        run: |
+          curl -fsSL --retry 4 -o /tmp/xg.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip && unzip -q /tmp/xg.zip -d /tmp/xg; echo "/tmp/xg/xcodegen/bin" >> $GITHUB_PATH
+          python3 -m venv /tmp/py && /tmp/py/bin/pip install -q imageio-ffmpeg; mkdir -p /tmp/ff; ln -s "$(/tmp/py/bin/python -c 'import imageio_ffmpeg as f;print(f.get_ffmpeg_exe())')" /tmp/ff/ffmpeg; echo /tmp/ff >> $GITHUB_PATH
       - run: bash ios/armar.sh phone
       - run: bash ios/armar.sh sim
       - name: Open it on a simulated iPhone, play a chapter

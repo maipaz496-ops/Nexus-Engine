@@ -34,4 +34,6 @@ std::vector<uint8_t> blur(const uint8_t* rgba,int w,int h,int radius);
 struct Tone { uint32_t rgb; float weight; }; std::vector<Tone> tones(const uint8_t* rgba,int w,int h,int count);      // the colours a picture is made of, most present first
 // names.cpp: "[Grupo] Darling in the FranXX - 07 (1080p).mkv" -> series, season, episode
 struct Name { std::string series,title; int season=1; float episode=-1; }; Name read(std::string_view file);
+// listing.cpp: the answer of a server for one folder
+struct Entry { std::string url,name; bool folder; }; std::vector<Entry> listing(std::string_view body,const std::string& at); std::string escape(std::string_view url);
 }

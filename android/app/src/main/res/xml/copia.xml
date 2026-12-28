@@ -1,0 +1,2 @@
+<!-- the keys of the servers stay on this phone -->
+<full-backup-content><exclude domain="sharedpref" path="servidores.xml" /></full-backup-content>

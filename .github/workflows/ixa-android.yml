@@ -20,6 +20,7 @@ jobs:
       - run: gradle -p android assembleRelease --no-daemon && cp android/app/build/outputs/apk/release/*.apk /tmp/ixa-unsigned.apk && gradle -p android assembleDebug -Pemu --no-daemon && ls -la android/app/build/outputs/apk/*/ /tmp/ixa-unsigned.apk
       - run: |
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg > /dev/null; bash tests/videos.sh /tmp/lib
+          mkdir -p '/tmp/dav/Anime/Gama de prueba/Temporada 2'; n=0; for f in /tmp/lib/videos/*; do n=$((n+1)); cp "$f" "/tmp/dav/Anime/Gama de prueba/Temporada 2/0$n.mkv"; done; pip install -q wsgidav cheroot; printf 'host: 0.0.0.0\nport: 8088\nprovider_mapping: {"/": "/tmp/dav"}\nsimple_dc: {user_mapping: {"*": {"prueba": {password: "clave123"}}}}\nhttp_authenticator: {accept_basic: true, accept_digest: false, default_to_digest: false}\n' > /tmp/dav.yaml; nohup wsgidav -c /tmp/dav.yaml > /tmp/dav.log 2>&1 & sleep 5; curl -s -o /dev/null -w 'dav %{http_code}\n' -u prueba:clave123 -X PROPFIND -H 'Depth: 1' http://127.0.0.1:8088/Anime/
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Open it on an Android emulator, play a chapter and a song
         continue-on-error: true
@@ -27,4 +28,4 @@ jobs:
         with: { api-level: 34, arch: x86_64, target: google_apis, profile: pixel_5, emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none, script: bash tests/emulator.sh }
       - name: Leave the unsigned APK and the pictures on the branch ixa-build
         run: |
-          mkdir pub; cp /tmp/ixa-unsigned.apk emu*.png emu*.txt pub/ 2>/dev/null || true; cd pub; split -b 90m ixa-unsigned.apk ixa-unsigned.apk. && rm ixa-unsigned.apk; echo "Built from $GITHUB_SHA" > README.md; git init -q -b ixa-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "IXA Anime (unsigned) from $GITHUB_SHA"; git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" ixa-build
+          mkdir pub; tail -30 /tmp/dav.log > emu-dav.txt; cp /tmp/ixa-unsigned.apk emu*.png emu*.txt pub/ 2>/dev/null || true; cd pub; split -b 90m ixa-unsigned.apk ixa-unsigned.apk. && rm ixa-unsigned.apk; echo "Built from $GITHUB_SHA" > README.md; git init -q -b ixa-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "IXA Anime (unsigned) from $GITHUB_SHA"; git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" ixa-build
