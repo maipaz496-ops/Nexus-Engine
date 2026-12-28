@@ -299,17 +299,17 @@ fragment fs_lite_eye_out fs_lite_eye(fs_lite_eye_in in [[stage_in]], constant Nx
     float3 toEye = v_79.f.cameraPos.xyz - in.vWorldPos;
     float dist = length(toEye);
     float3 V = toEye / float3(dist);
-    if ((flags & 8u) != 0u)
+    if (((flags & 8u) != 0u) && true)
     {
         float3 nt = (tNormal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 1u) & 1u) != 0u))).xyz * 2.0) - float3(1.0);
         if ((flags & 2u) == 0u)
         {
             nt.y = -nt.y;
         }
-        float3 _736 = nt;
-        float2 _738 = _736.xy * mr.w;
-        nt.x = _738.x;
-        nt.y = _738.y;
+        float3 _738 = nt;
+        float2 _740 = _738.xy * mr.w;
+        nt.x = _740.x;
+        nt.y = _740.y;
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
@@ -417,16 +417,16 @@ fragment fs_lite_eye_out fs_lite_eye(fs_lite_eye_in in [[stage_in]], constant Nx
     float open_ = mix(0.60000002384185791015625, 0.3400000035762786865234375, seen / (seen + 0.550000011920928955078125)) * (0.4000000059604644775390625 + (1.2000000476837158203125 * kPupil));
     if (pr < 1.0)
     {
-        float _1374;
+        float _1376;
         if (pr < open_)
         {
-            _1374 = (pr / open_) * 0.37999999523162841796875;
+            _1376 = (pr / open_) * 0.37999999523162841796875;
         }
         else
         {
-            _1374 = 0.37999999523162841796875 + (((pr - open_) / (1.0 - open_)) * 0.62000000476837158203125);
+            _1376 = 0.37999999523162841796875 + (((pr - open_) / (1.0 - open_)) * 0.62000000476837158203125);
         }
-        float t = _1374;
+        float t = _1376;
         p *= (t / fast::max(pr, 0.001000000047497451305389404296875));
     }
     float3 eye = tBase.sample(smp, (p + float2(0.5))).xyz * _564.materials[mi].baseColor.xyz;
@@ -453,16 +453,16 @@ fragment fs_lite_eye_out fs_lite_eye(fs_lite_eye_in in [[stage_in]], constant Nx
         float h0 = v_79.f.cameraPos.y - v_79.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_79.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1616;
+        float _1618;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1616 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1618 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1616 = e0;
+            _1618 = e0;
         }
-        float fh = _1616;
+        float fh = _1618;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_79.f.fogParams.w);
         float param_18 = -dot(V, v_79.f.sunDir.xyz);
         float s = saturate0(param_18);

@@ -86,3 +86,7 @@ The iPhone version must run on **native Metal**. The city game went through Molt
 ## The sun over the whole island (stage 4 of ETAPAS.md)
 
 The shadow maps end 12 to 32 m away and at Entrada only people are in them. Beyond that `Renderer::setSunMap` takes over: `Land::sunlight()` works out once, when the game starts, how high the shade reaches over every half metre of ground (`Land::shadow` = solid pieces, `Land::crown` = trees and roofs on posts, under which the light passes), and `sunFar()` in `scene_lite.frag` reads it for land, walls, trees and people with one look. It belongs to one place of the sun (`timeOfDay` 16.35): with any other, as in the lobby, the renderer leaves it out. `SkySettings::vivid` keeps the sky blue and the sun strong under broken clouds.
+
+## The ground from close by (stage 5 of ETAPAS.md)
+
+The colour of the land still comes from its map (1 m a pixel); what is seen at her feet comes from three repeating pictures in the free slots of the land: normal = `suelo_pasto`, roughness = `suelo_tierra`, occlusion = `suelo_calle` (r tar, g concrete, b sand), drawn by `tools/arte/suelos.py` (9 minutes). Their colour is even (mean .25 linear), so the shader takes them four times over the colour of the map; alpha is height and decides, blade by blade and stone by stone, where lawn gives way to earth. `Land::show(..., fine)` takes the `_2k` pictures at quality Alta.

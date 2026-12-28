@@ -35,6 +35,13 @@ layout(std430, set = 1, binding = 5) readonly buffer NxLights { LightGPU lights[
 layout(std430, set = 1, binding = 6) readonly buffer NxShadowViews { ShadowViewGPU views[]; };
 layout(set = 2, binding = 0) uniform mediump texture2D tBase;
 layout(set = 2, binding = 1) uniform mediump texture2D tNormal;
+#ifdef NX_GROUND
+const bool kGround = true;      // its normal slot holds the picture of the lawn
+layout(set = 2, binding = 3) uniform mediump texture2D tRough;
+layout(set = 2, binding = 4) uniform mediump texture2D tAO;
+#else
+const bool kGround = false;
+#endif
 layout(set = 2, binding = 2) uniform mediump texture2D tMetal;
 layout(set = 2, binding = 5) uniform mediump texture2D tEmissive;
 layout(set = 2, binding = 7) uniform texture2D tAtlas;
@@ -86,18 +93,22 @@ void main() {
     mediump vec4 w = max(vec4(0.0), 1.0 - abs(base.a * 3.0 - vec4(0.0, 1.0, 2.0, 3.0))); float away = smoothstep(25.0, 110.0, length(f.cameraPos.xyz - vWorldPos));
     { mediump float t = saturate((base.g - 0.22) * 1.7); if (t > 0.0 && base.a < 0.8 && base.b > base.r * 0.86) { t = smoothstep(0.24, 0.44, t + 0.55 * smoothstep(0.93, 0.985, vNormal.y) + (g2.b - 0.5) * 1.5 + (g1.b - 0.5) * 0.6); base.rgb = mix(base.rgb, mix(vec3(0.20, 0.185, 0.165), vec3(0.80, 0.85, 0.92), t), smoothstep(0.86, 0.95, base.b / base.r)); if (t < 0.5) w = vec4(0.0, 0.0, 1.0, 0.0); } }      // snow lies in patches with an edge, it does not fade into the rock
     mediump float white = smoothstep(0.50, 0.72, base.g);      // snow keeps little of the grain
-    mediump float grain = mix(2.0 * dot(g1, w), 1.0, 0.75 * away) * mix(1.0, 2.0 * dot(g2, w), 0.30 + 0.25 * w.x);
-    if (!THRIFT) { float close = smoothstep(16.0, 5.0, length(f.cameraPos.xyz - vWorldPos)); if (close > 0.0 && steep < 0.5) grain *= mix(1.0, 2.0 * dot(TEX(tEmissive, gq * 0.87 + 0.13), w), 0.55 * close * (1.0 - steep)); }      // under her feet the grain once more, finer
-    bump = dot(g1, w * vec4(0.10, 0.13, 0.55, 0.05)) * (1.0 - away) * (1.0 - 0.8 * white);
-    base.rgb *= mix(vec3(1.0), mix(vec3(0.80, 0.93, 1.16), vec3(1.16, 1.05, 0.82), saturate(grain * 0.5)), 0.75 * (1.0 - white) * (w.x + 0.6 * w.y));      // blades in the light are yellower, the gaps between them colder
-    base.rgb *= mix(grain, 1.0, 0.86 * white); base.rgb = mix(base.rgb, base.rgb * vec3(0.94, 0.98, 1.06), white);
+    // seen from close by: a lawn blade by blade, earth with its stones, tar and concrete (tools/arte/suelos.py). Where lawn meets earth the higher of the two shows, so the edge is made of blades, not of mist
+    vec2 dx = dFdx(gq) * 0.38, dy = dFdy(gq) * 0.38, sq = gq * 0.38; bool dirt = road.b < 0.25 && road.r < 0.9; mediump vec4 lawn = vec4(0.25), soil = vec4(0.25, 0.25, 0.25, 0.4); mediump vec3 street = vec3(0.25);
+    if (w.x > 0.0) lawn = textureGrad(sampler2D(tNormal, smp), sq, dx, dy); if (w.y > 0.0 || dirt) soil = textureGrad(sampler2D(tRough, smp), sq * 0.92 + 0.3, dx * 0.92, dy * 0.92); if (w.w > 0.0 || road.r < 0.9 || base.r > 0.45) street = textureGrad(sampler2D(tAO, smp), sq, dx, dy).rgb;
+    if (w.x > 0.0 && w.y > 0.0) { mediump float t = smoothstep(0.30, 0.70, w.x + (lawn.a - soil.a) * 0.9 * (1.0 - 0.7 * away) + (g2.r - 0.5) * 0.8), d = 4.0 * w.x * w.y; base.rgb *= mix(vec3(1.0), mix(vec3(1.22, 0.96, 0.92), vec3(0.80, 1.05, 0.72), t), d); w.x = t; w.y = 1.0 - t; }
+    mediump float dune = smoothstep(0.38, 0.55, base.r) * w.y * (1.0 - smoothstep(0.80, 0.95, base.b / max(base.r, 0.01)));
+    mediump vec3 near = lawn.rgb * vec3(3.35, 3.55, 3.7) * w.x + mix(soil.rgb * 4.0, vec3(street.b * 4.0), 0.8 * dune) * w.y + vec3(mix(2.0 * g1.b, 1.0, 0.6 * away) * w.z + 4.0 * street.g * w.w);
+    mediump float large = mix(1.0, 2.0 * dot(g2, w), 0.34 + 0.20 * w.x); base.rgb *= mix(vec3(1.0), mix(vec3(0.84, 0.96, 1.10), vec3(1.14, 1.04, 0.84), saturate(large * 0.5)), 0.8 * (1.0 - white) * (w.x + 0.5 * w.y));
+    bump = (g1.b * 0.50 * w.z + soil.a * 0.045 * w.y * (1.0 - dune)) * (1.0 - away) * (1.0 - 0.8 * white);
+    base.rgb *= mix(near * large, vec3(1.0), 0.86 * white); base.rgb = mix(base.rgb, base.rgb * vec3(0.94, 0.98, 1.06), white);
     if (w.w > 0.8) { vec2 t = abs(fract(gq * 0.5) - 0.5); float a2 = max(fwidth(gq.x) + fwidth(gq.y), 0.012); base.rgb *= (1.0 - 0.34 * smoothstep(0.494 - a2, 0.496, max(t.x, t.y)) * (1.0 - away) * smoothstep(0.8, 0.95, w.w)) * (0.94 + 0.12 * fract(dot(floor(gq * 0.5), vec2(0.37, 0.61)))); }      // slabs of two metres
     if (road.r < 0.56) bump *= 0.35;
-    if (road.r < 0.9) { float e = (road.r - 0.5) * 16.0, x = (road.g - 0.5) * 16.0, aa = max(fwidth(e), 0.05), h = g1.g - 0.5;
-      if (road.b < 0.25) { float k = smoothstep(0.7, -0.5, e + h * 2.2); base.rgb = mix(base.rgb, vec3(0.21, 0.145, 0.088) * (0.55 + 0.9 * g1.g) * (1.0 - 0.22 * smoothstep(0.35, 0.0, abs(abs(x) - 0.75))), k); }
-      else { mediump vec3 stone = vec3(0.36, 0.35, 0.325) * (0.5 + g1.a); if (road.b > 0.75) { base.rgb = mix(base.rgb, stone * (e < 0.16 ? 1.25 : 1.0), smoothstep(aa, -aa, e - 2.3)); vec2 t = abs(fract(gq * 0.8333) - 0.5); if (e > 0.18) base.rgb *= 1.0 - 0.30 * smoothstep(0.482, 0.496, max(t.x, t.y)) * (1.0 - away); }
-        else base.rgb = mix(base.rgb, vec3(0.20, 0.165, 0.12) * (0.4 + 1.2 * g1.g), 0.75 * smoothstep(0.9, 0.0, e + h));
-        mediump vec3 tar = vec3(0.062, 0.063, 0.068) * max(0.25, -0.15 + 2.3 * g1.a) * (0.75 + 0.5 * g2.a); tar *= 1.0 - (0.42 * smoothstep(0.022, 0.004, abs(g2.g - 0.47)) + 0.30 * smoothstep(0.62, 0.70, g2.r)) * (1.0 - away); float s = 0.055 + 0.5 * aa, line = road.b > 0.75 ? 0.0 : smoothstep(s + aa * 0.5, s - aa * 0.5, abs(e + 0.32)), dash = smoothstep(s + aa * 0.5, s - aa * 0.5, abs(x)) * step(fract(dot(vWorldPos.xz, vec2(0.16))), 0.5);
+    if (road.r < 0.9) { float e = (road.r - 0.5) * 16.0, x = (road.g - 0.5) * 16.0, aa = max(fwidth(e), 0.05), h = soil.a - 0.5;
+      if (road.b < 0.25) { float k = smoothstep(0.7, -0.5, e + h * 2.2); base.rgb = mix(base.rgb, vec3(0.215, 0.150, 0.092) * (soil.rgb * 4.0) * (0.75 + 0.5 * g2.g) * (1.0 - 0.22 * smoothstep(0.35, 0.0, abs(abs(x) - 0.75))), k); }
+      else { mediump vec3 stone = vec3(0.36, 0.35, 0.325) * (4.0 * street.g) * (0.85 + 0.3 * g2.a); if (road.b > 0.75) { base.rgb = mix(base.rgb, stone * (e < 0.16 ? 1.25 : 1.0), smoothstep(aa, -aa, e - 2.3)); vec2 t = abs(fract(gq * 0.8333) - 0.5); if (e > 0.18) base.rgb *= 1.0 - 0.30 * smoothstep(0.482, 0.496, max(t.x, t.y)) * (1.0 - away); }
+        else base.rgb = mix(base.rgb, vec3(0.20, 0.165, 0.12) * (0.6 + 0.8 * g2.g), 0.75 * smoothstep(0.9, 0.0, e + h));
+        mediump vec3 tar = vec3(0.068, 0.068, 0.071) * (4.0 * street.r) * (0.75 + 0.5 * g2.a); tar *= 1.0 - (0.42 * smoothstep(0.022, 0.004, abs(g2.g - 0.47)) + 0.30 * smoothstep(0.62, 0.70, g2.r)) * (1.0 - away); float s = 0.055 + 0.5 * aa, line = road.b > 0.75 ? 0.0 : smoothstep(s + aa * 0.5, s - aa * 0.5, abs(e + 0.32)), dash = smoothstep(s + aa * 0.5, s - aa * 0.5, abs(x)) * step(fract(dot(vWorldPos.xz, vec2(0.16))), 0.5);
         tar = mix(tar, vec3(0.55, 0.53, 0.47), max(line, dash) * road.a * min(1.0, 0.11 / s) * 0.85); base.rgb = mix(base.rgb, tar, smoothstep(aa, -aa, e)); } } }
   base.a = 1.0;
 #else
@@ -109,7 +120,7 @@ void main() {
   if (vUV1.y < -0.9) base.rgb *= saturate(2.0 + vUV1.y);      // shade inside a crown, at the foot of the grass
 #endif
 #ifdef NX_LEAVES      // once a leaf is about a pixel the crown is painted from a smaller picture: it stops sparkling
-  if (!THRIFT) { float ql = textureQueryLod(sampler2D(tBase, smp), uv0).x; if (ql > -0.5) base.rgb = mix(base.rgb, textureLod(sampler2D(tBase, smp), uv0, max(ql, 0.0) + 2.0).rgb * materials[mi].baseColor.rgb, 0.60 * saturate(ql * 0.7 - 0.25)); }
+  if (!THRIFT) { float ql = textureQueryLod(sampler2D(tBase, smp), uv0).x; if (ql > -0.5) base.rgb = mix(base.rgb, textureLod(sampler2D(tBase, smp), uv0, max(ql, 0.0) + 1.2).rgb * materials[mi].baseColor.rgb, 0.40 * saturate(ql * 0.7 - 0.35)); }
 #endif
 #endif
 #ifdef NX_MASKED
@@ -165,7 +176,7 @@ void main() {
 #define Ng vNormal
 #endif
   vec3 toEye = f.cameraPos.xyz - vWorldPos; float dist = length(toEye); mediump vec3 V = toEye / dist;
-  if ((flags & kHasNormalMap) != 0u
+  if ((flags & kHasNormalMap) != 0u && !kGround
 #if !defined(NX_CHAR) && !defined(NX_CITY)
     && !THRIFT
 #endif
@@ -285,7 +296,7 @@ void main() {
       if (kAniso > 0.0) { float t = dot(across, H), s = saturate(1.0 - t * t * 1.6); s *= s; s *= s; s *= s; s *= s; float b = saturate(1.0 - 0.30 * (1.0 - NoH) * 8.0); spec += rad * (kAniso * s * (0.25 + 0.75 * b)) * (0.035 + 0.30 * base.rgb); } continue; }
 #endif
 #ifdef NX_LEAVES   // foliage: light wraps around the crown and glows through the leaves when the sun is behind them
-    mediump float sh = 0.24 + 0.76 * sunShadow(i, vNormal), back = saturate(-dot(V, L)); back *= back; lit += lights[i].color.rgb * (sh * (saturate(NoL * 0.65 + 0.35) + 0.45 * back * back) * (1.0 / kPI)); continue;
+    mediump float sh = 0.24 + 0.76 * sunShadow(i, vNormal), back = saturate(-dot(V, L)); back *= back; lit += lights[i].color.rgb * (sh * (saturate(NoL * 0.78 + 0.22) * 1.08 + 0.55 * back * back) * (1.0 / kPI)); continue;
 #endif
     if (NoL <= 0.0) continue;
     mediump vec3 rad = lights[i].color.rgb * (NoL * sunShadow(i, Ng)); lit += rad * (1.0 / kPI);

@@ -1,5 +1,7 @@
 # Cómo se ve el mapa, etapa por etapa
 
+**Meta de las etapas: el nivel de imagen de Free Fire y Blood Strike, con diseños propios.**
+
 Cada etapa se entrega con fotos del antes y el después y con su APK. Solo cambia la imagen: no las reglas ni las armas.
 
 | Etapa | Qué mejora | Estado |
@@ -8,4 +10,5 @@ Cada etapa se entrega con fotos del antes y el después y con su APK. Solo cambi
 | 2 | Todo el mapa junto: árboles nuevos (roble, fresno, abedul, álamo, jacarandá, otoño, secos, pinos nevados), orilla con espuma y agua transparente, montaña y rocas, paredes gastadas, nubes | hecha (0.11) |
 | 3 | Todo el mapa junto: arbustos con volumen, palmeras, juncos, enredaderas, laderas con relieve, ventanas con tablas, cortinas y persianas, interiores pintados con cuadros y papeles, luz y colores | hecha (0.12) |
 | 4 | Solo la imagen, sin objetos nuevos: sombras del sol en toda la isla (en todas las calidades), sol más alto y fuerte, cielo azul, sombras con más luz, color del pasto | hecha (0.13) |
-| 5 | Solo la imagen: texturas y materiales de cerca (pasto, tierra, roca, calle, paredes), hojas de los árboles, reflejos y brillos | propuesta |
+| 5 | Solo la imagen: suelo de cerca (pasto hoja por hoja, tierra con piedras, asfalto y cemento), bordes de pasto y tierra, texturas 2K en Alta, hojas más nítidas | hecha (0.14) |
+| 6 | Solo la imagen: paredes, techos y madera de cerca en el mismo estilo que el suelo, montaña, vidrios con reflejo | propuesta |

@@ -304,17 +304,17 @@ fragment fs_lite_folk_out fs_lite_folk(fs_lite_folk_in in [[stage_in]], constant
     float3 toEye = v_88.f.cameraPos.xyz - in.vWorldPos;
     float dist = length(toEye);
     float3 V = toEye / float3(dist);
-    if ((flags & 8u) != 0u)
+    if (((flags & 8u) != 0u) && true)
     {
         float3 nt = (tNormal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 1u) & 1u) != 0u))).xyz * 2.0) - float3(1.0);
         if ((flags & 2u) == 0u)
         {
             nt.y = -nt.y;
         }
-        float3 _736 = nt;
-        float2 _738 = _736.xy * mr.w;
-        nt.x = _738.x;
-        nt.y = _738.y;
+        float3 _738 = nt;
+        float2 _740 = _738.xy * mr.w;
+        nt.x = _740.x;
+        nt.y = _740.y;
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
@@ -472,16 +472,16 @@ fragment fs_lite_folk_out fs_lite_folk(fs_lite_folk_in in [[stage_in]], constant
         float h0 = v_88.f.cameraPos.y - v_88.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_88.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1671;
+        float _1673;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1671 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1673 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1671 = e0;
+            _1673 = e0;
         }
-        float fh = _1671;
+        float fh = _1673;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_88.f.fogParams.w);
         float param_20 = -dot(V, v_88.f.sunDir.xyz);
         float s = saturate0(param_20);

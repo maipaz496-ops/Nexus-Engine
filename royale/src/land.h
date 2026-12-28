@@ -13,7 +13,7 @@ class Land {
 public:
   static constexpr int kN=513, kMap=1024, kChunks=16; static constexpr float kCell=2.f, kChunk=64.f, kPiece=128.f, kHalf=kWorld*.5f;
   struct Bridge { Vec3 a, b; float half; RoadKind kind; };               // decks, from bank to bank
-  ~Land(); void shape(); bool show(Renderer& r,Scene& s,const std::string& assets,std::string& err);      // shape: pure sums, no device
+  ~Land(); void shape(); bool show(Renderer& r,Scene& s,const std::string& assets,std::string& err,bool fine=false);      // shape: pure sums, no device
   float height(float x,float z)const; Vec3 normal(float x,float z)const; bool ray(Vec3 from,Vec3 dir,float reach,float& t)const;
   void solid(phys::PhysicsWorld& w,Vec3 at,bool all=false);              // ground under the feet: pieces within reach, one new per call unless `all`
   void deep(float eye){ if(!s_) return; s_->get(bed_).position.y=kSea-kBed-.05f-std::clamp((eye-25.f)*.12f,0.f,30.f); s_->get(sea_).position.y=kSea+std::clamp((eye-60.f)*.008f,0.f,1.6f); }      // seen from high up the bed sinks, or it would fight with the water far away

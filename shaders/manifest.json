@@ -1133,6 +1133,18 @@
      "type": "sampled_image"
     },
     {
+     "binding": 3,
+     "name": "tRough",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 4,
+     "name": "tAO",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
      "binding": 5,
      "name": "tEmissive",
      "set": 2,

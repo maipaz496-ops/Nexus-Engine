@@ -320,17 +320,17 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
     float3 toEye = v_82.f.cameraPos.xyz - in.vWorldPos;
     float dist = length(toEye);
     float3 V = toEye / float3(dist);
-    if ((flags & 8u) != 0u)
+    if (((flags & 8u) != 0u) && true)
     {
         float3 nt = (tNormal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 1u) & 1u) != 0u))).xyz * 2.0) - float3(1.0);
         if ((flags & 2u) == 0u)
         {
             nt.y = -nt.y;
         }
-        float3 _863 = nt;
-        float2 _865 = _863.xy * mr.w;
-        nt.x = _865.x;
-        nt.y = _865.y;
+        float3 _865 = nt;
+        float2 _867 = _865.xy * mr.w;
+        nt.x = _867.x;
+        nt.y = _867.y;
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
@@ -349,10 +349,10 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
     {
         float3 nd = (tEmissive.sample(smp, (in.vUV * (as_type<float>(flagsZW.y) * 256.0))).xyz * 2.0) - float3(1.0);
         float param = 1.60000002384185791015625 - (dist * 0.4000000059604644775390625);
-        float3 _988 = nd;
-        float2 _990 = _988.xy * (kDetail * saturate0(param));
-        nd.x = _990.x;
-        nd.y = _990.y;
+        float3 _990 = nd;
+        float2 _992 = _990.xy * (kDetail * saturate0(param));
+        nd.x = _992.x;
+        nd.y = _992.y;
         float param_1 = dot(nd.xy, nd.xy);
         grain = 1.0 - (saturate0(param_1) * 0.5);
         N = fast::normalize((N + (Tg * nd.x)) - (cross(N, Tg) * (in.vTangent.w * nd.y)));
@@ -474,18 +474,18 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
     else
     {
         float3 R = reflect(-V, N);
-        float3 _1720;
+        float3 _1722;
         if (false)
         {
             float3 param_24 = R;
-            _1720 = glassSky(param_24, v_82);
+            _1722 = glassSky(param_24, v_82);
         }
         else
         {
             float3 param_25 = R;
-            _1720 = skyAt(param_25, v_82);
+            _1722 = skyAt(param_25, v_82);
         }
-        col += (_1720 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
+        col += (_1722 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
     }
     float dens = v_82.f.fogColor.w;
     float fd = dist - v_82.f.fogParams.z;
@@ -495,16 +495,16 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
         float h0 = v_82.f.cameraPos.y - v_82.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_82.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1791;
+        float _1793;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1791 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1793 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1791 = e0;
+            _1793 = e0;
         }
-        float fh = _1791;
+        float fh = _1793;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_82.f.fogParams.w);
         float param_26 = -dot(V, v_82.f.sunDir.xyz);
         float s_2 = saturate0(param_26);

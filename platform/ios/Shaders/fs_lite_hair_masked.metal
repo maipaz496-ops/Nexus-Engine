@@ -304,17 +304,17 @@ fragment fs_lite_hair_masked_out fs_lite_hair_masked(fs_lite_hair_masked_in in [
     float3 toEye = v_75.f.cameraPos.xyz - in.vWorldPos;
     float dist = length(toEye);
     float3 V = toEye / float3(dist);
-    if ((flags & 8u) != 0u)
+    if (((flags & 8u) != 0u) && true)
     {
         float3 nt = (tNormal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 1u) & 1u) != 0u))).xyz * 2.0) - float3(1.0);
         if ((flags & 2u) == 0u)
         {
             nt.y = -nt.y;
         }
-        float3 _746 = nt;
-        float2 _748 = _746.xy * mr.w;
-        nt.x = _748.x;
-        nt.y = _748.y;
+        float3 _748 = nt;
+        float2 _750 = _748.xy * mr.w;
+        nt.x = _750.x;
+        nt.y = _750.y;
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
@@ -333,16 +333,16 @@ fragment fs_lite_hair_masked_out fs_lite_hair_masked(fs_lite_hair_masked_in in [
     float gap = 0.0;
     float r = mr.y;
     bool close_ = dist < 5.0;
-    bool _848;
+    bool _850;
     if (close_)
     {
-        _848 = (flags & 129u) != 0u;
+        _850 = (flags & 129u) != 0u;
     }
     else
     {
-        _848 = close_;
+        _850 = close_;
     }
-    if (_848)
+    if (_850)
     {
         float3 q = tMetal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 2u) & 1u) != 0u))).xyz;
         id = q.x;
@@ -350,49 +350,49 @@ fragment fs_lite_hair_masked_out fs_lite_hair_masked(fs_lite_hair_masked_in in [
         gap = q.z;
     }
     bool known = (in.vUV1.x + in.vUV1.y) > 0.001000000047497451305389404296875;
-    float _884;
+    float _886;
     if (known)
     {
-        _884 = in.vUV1.x;
+        _886 = in.vUV1.x;
     }
     else
     {
-        _884 = 0.5;
+        _886 = 0.5;
     }
-    float along = _884;
-    float _893;
+    float along = _886;
+    float _895;
     if (known)
     {
-        _893 = in.vUV1.y;
+        _895 = in.vUV1.y;
     }
     else
     {
-        _893 = 0.0;
+        _895 = 0.0;
     }
-    float deep = _893;
+    float deep = _895;
     float rnd = (id - 0.5) * kVar;
-    float3 _909;
+    float3 _911;
     if (known)
     {
         float param_2 = along + (rnd * 0.119999997317790985107421875);
-        _909 = mix(em.xyz / fast::max(_527.materials[mi].baseColor.xyz, float3(0.0500000007450580596923828125)), float3(1.85000002384185791015625, 1.940000057220458984375, 2.019999980926513671875), float3(saturate0(param_2)));
+        _911 = mix(em.xyz / fast::max(_527.materials[mi].baseColor.xyz, float3(0.0500000007450580596923828125)), float3(1.85000002384185791015625, 1.940000057220458984375, 2.019999980926513671875), float3(saturate0(param_2)));
     }
     else
     {
-        _909 = float3(1.0);
+        _911 = float3(1.0);
     }
-    float3 hair = base.xyz * _909;
+    float3 hair = base.xyz * _911;
     hair *= (mix(float3(1.0), float3(1.07000005245208740234375, 0.949999988079071044921875, 0.959999978542327880859375), float3(rnd)) * (1.0 + (0.550000011920928955078125 * rnd)));
-    float _962;
+    float _964;
     if (known)
     {
-        _962 = 0.180000007152557373046875 * (1.0 - smoothstep(0.0199999995529651641845703125, 0.2199999988079071044921875, along));
+        _964 = 0.180000007152557373046875 * (1.0 - smoothstep(0.0199999995529651641845703125, 0.2199999988079071044921875, along));
     }
     else
     {
-        _962 = 0.0;
+        _964 = 0.0;
     }
-    float shade = 1.0 - (kDeep * fast::max(fast::max(gap * 0.85000002384185791015625, deep * 0.4199999868869781494140625), _962));
+    float shade = 1.0 - (kDeep * fast::max(fast::max(gap * 0.85000002384185791015625, deep * 0.4199999868869781494140625), _964));
     float3 S = fast::normalize(cross(N, in.vTangent.xyz)) * in.vTangent.w;
     float SoV = dot(S, V);
     float param_3 = dot(N, V);
@@ -410,16 +410,16 @@ fragment fs_lite_hair_masked_out fs_lite_hair_masked(fs_lite_hair_masked_in in [
     float3 spec = float3(0.0);
     float3 tint1 = mix(float3(1.0), hair * (1.0 / fast::max(fast::max(hair.x, hair.y), fast::max(hair.z, 0.0500000007450580596923828125))), float3(0.62000000476837158203125));
     float3 tint2 = hair * (float3(0.75) + (hair * 0.89999997615814208984375));
-    float _1072;
+    float _1074;
     if (known)
     {
-        _1072 = smoothstep(0.039999999105930328369140625, 0.2599999904632568359375, along);
+        _1074 = smoothstep(0.039999999105930328369140625, 0.2599999904632568359375, along);
     }
     else
     {
-        _1072 = 1.0;
+        _1074 = 1.0;
     }
-    float g1 = (0.02999999932944774627685546875 + (0.0949999988079071044921875 * kShine)) * _1072;
+    float g1 = (0.02999999932944774627685546875 + (0.0949999988079071044921875 * kShine)) * _1074;
     float g2 = 0.0599999986588954925537109375 + (0.119999997317790985107421875 * kShine);
     for (uint i = 0u; i < min(v_75.f.counts.x, 2u); i++)
     {
@@ -515,16 +515,16 @@ fragment fs_lite_hair_masked_out fs_lite_hair_masked(fs_lite_hair_masked_in in [
         float h0 = v_75.f.cameraPos.y - v_75.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_75.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1648;
+        float _1650;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1648 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1650 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1648 = e0;
+            _1650 = e0;
         }
-        float fh = _1648;
+        float fh = _1650;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_75.f.fogParams.w);
         float param_18 = -dot(V, v_75.f.sunDir.xyz);
         float s = saturate0(param_18);

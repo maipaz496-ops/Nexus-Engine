@@ -330,26 +330,26 @@ fragment fs_lite_skin_out fs_lite_skin(fs_lite_skin_in in [[stage_in]], constant
     float3 toEye = v_91.f.cameraPos.xyz - in.vWorldPos;
     float dist = length(toEye);
     float3 V = toEye / float3(dist);
-    if ((flags & 8u) != 0u)
+    if (((flags & 8u) != 0u) && true)
     {
         float3 nt = (tNormal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 1u) & 1u) != 0u))).xyz * 2.0) - float3(1.0);
         if ((flags & 2u) == 0u)
         {
             nt.y = -nt.y;
         }
-        float3 _882 = nt;
-        float2 _884 = _882.xy * mr.w;
-        nt.x = _884.x;
-        nt.y = _884.y;
-        float2 _899 = select(uv0, uv1, bool2(((uvSets >> 1u) & 1u) != 0u));
-        float2 _900;
-        _900.x = tNormal.calculate_clamped_lod(smp, _899);
-        _900.y = tNormal.calculate_unclamped_lod(smp, _899);
-        float param = (_900.x * 0.4000000059604644775390625) - 0.20000000298023223876953125;
-        float3 _910 = nt;
-        float2 _912 = _910.xy * (1.0 - (0.75 * saturate0(param)));
-        nt.x = _912.x;
-        nt.y = _912.y;
+        float3 _884 = nt;
+        float2 _886 = _884.xy * mr.w;
+        nt.x = _886.x;
+        nt.y = _886.y;
+        float2 _901 = select(uv0, uv1, bool2(((uvSets >> 1u) & 1u) != 0u));
+        float2 _902;
+        _902.x = tNormal.calculate_clamped_lod(smp, _901);
+        _902.y = tNormal.calculate_unclamped_lod(smp, _901);
+        float param = (_902.x * 0.4000000059604644775390625) - 0.20000000298023223876953125;
+        float3 _912 = nt;
+        float2 _914 = _912.xy * (1.0 - (0.75 * saturate0(param)));
+        nt.x = _914.x;
+        nt.y = _914.y;
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
@@ -368,10 +368,10 @@ fragment fs_lite_skin_out fs_lite_skin(fs_lite_skin_in in [[stage_in]], constant
     {
         float3 nd = (tEmissive.sample(smp, (in.vUV * (as_type<float>(flagsZW.y) * 256.0))).xyz * 2.0) - float3(1.0);
         float param_1 = 1.60000002384185791015625 - (dist * 0.4000000059604644775390625);
-        float3 _1034 = nd;
-        float2 _1036 = _1034.xy * (kDetail * saturate0(param_1));
-        nd.x = _1036.x;
-        nd.y = _1036.y;
+        float3 _1036 = nd;
+        float2 _1038 = _1036.xy * (kDetail * saturate0(param_1));
+        nd.x = _1038.x;
+        nd.y = _1038.y;
         float param_2 = dot(nd.xy, nd.xy);
         grain = 1.0 - (saturate0(param_2) * 0.5);
         N = fast::normalize((N + (Tg * nd.x)) - (cross(N, Tg) * (in.vTangent.w * nd.y)));
@@ -397,17 +397,17 @@ fragment fs_lite_skin_out fs_lite_skin(fs_lite_skin_in in [[stage_in]], constant
     {
         float3 L = -v_219.lights[i].directionType.xyz;
         float NoL = dot(N, L);
-        bool _1156 = thin > 0.0199999995529651641845703125;
-        bool _1163;
-        if (_1156)
+        bool _1158 = thin > 0.0199999995529651641845703125;
+        bool _1165;
+        if (_1158)
         {
-            _1163 = dot(Ng, L) < 0.100000001490116119384765625;
+            _1165 = dot(Ng, L) < 0.100000001490116119384765625;
         }
         else
         {
-            _1163 = _1156;
+            _1165 = _1158;
         }
-        if (_1163)
+        if (_1165)
         {
             float param_7 = 0.3499999940395355224609375 - dot(V, L);
             uint param_8 = i;
@@ -496,18 +496,18 @@ fragment fs_lite_skin_out fs_lite_skin(fs_lite_skin_in in [[stage_in]], constant
     else
     {
         float3 R_1 = reflect(-V, N);
-        float3 _1793;
+        float3 _1795;
         if (false)
         {
             float3 param_27 = R_1;
-            _1793 = glassSky(param_27, v_91);
+            _1795 = glassSky(param_27, v_91);
         }
         else
         {
             float3 param_28 = R_1;
-            _1793 = skyAt(param_28, v_91);
+            _1795 = skyAt(param_28, v_91);
         }
-        col += (_1793 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
+        col += (_1795 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
     }
     float dens = v_91.f.fogColor.w;
     float fd = dist - v_91.f.fogParams.z;
@@ -517,16 +517,16 @@ fragment fs_lite_skin_out fs_lite_skin(fs_lite_skin_in in [[stage_in]], constant
         float h0 = v_91.f.cameraPos.y - v_91.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_91.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1863;
+        float _1865;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1863 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1865 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1863 = e0;
+            _1865 = e0;
         }
-        float fh = _1863;
+        float fh = _1865;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_91.f.fogParams.w);
         float param_29 = -dot(V, v_91.f.sunDir.xyz);
         float s = saturate0(param_29);
