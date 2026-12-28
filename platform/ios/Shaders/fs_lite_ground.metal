@@ -408,6 +408,16 @@ fragment fs_lite_ground_out fs_lite_ground(fs_lite_ground_in in [[stage_in]], co
     base.x = _1261.x;
     base.y = _1261.y;
     base.z = _1261.z;
+    if (w.w > 0.800000011920928955078125)
+    {
+        float2 t = abs(fract(gq * 0.5) - float2(0.5));
+        float a2 = fast::max(fwidth(gq.x) + fwidth(gq.y), 0.01200000010430812835693359375);
+        float4 _1319 = base;
+        float3 _1321 = _1319.xyz * ((1.0 - (((0.3400000035762786865234375 * smoothstep(0.4939999878406524658203125 - a2, 0.495999991893768310546875, fast::max(t.x, t.y))) * (1.0 - away)) * smoothstep(0.800000011920928955078125, 0.949999988079071044921875, w.w))) * (0.939999997615814208984375 + (0.119999997317790985107421875 * fract(dot(floor(gq * 0.5), float2(0.37000000476837158203125, 0.61000001430511474609375))))));
+        base.x = _1321.x;
+        base.y = _1321.y;
+        base.z = _1321.z;
+    }
     if (road.x < 0.89999997615814208984375)
     {
         float e_1 = (road.x - 0.5) * 16.0;
@@ -417,59 +427,60 @@ fragment fs_lite_ground_out fs_lite_ground(fs_lite_ground_in in [[stage_in]], co
         if (road.z < 0.25)
         {
             float k = smoothstep(0.699999988079071044921875, -0.5, e_1 + (h * 2.2000000476837158203125));
-            float4 _1305 = base;
-            float3 _1325 = mix(_1305.xyz, (float3(0.20999999344348907470703125, 0.14499999582767486572265625, 0.087999999523162841796875) * (0.550000011920928955078125 + (0.89999997615814208984375 * g1.y))) * (1.0 - (0.2199999988079071044921875 * smoothstep(0.3499999940395355224609375, 0.0, abs(abs(x) - 0.75)))), float3(k));
-            base.x = _1325.x;
-            base.y = _1325.y;
-            base.z = _1325.z;
+            float4 _1365 = base;
+            float3 _1385 = mix(_1365.xyz, (float3(0.20999999344348907470703125, 0.14499999582767486572265625, 0.087999999523162841796875) * (0.550000011920928955078125 + (0.89999997615814208984375 * g1.y))) * (1.0 - (0.2199999988079071044921875 * smoothstep(0.3499999940395355224609375, 0.0, abs(abs(x) - 0.75)))), float3(k));
+            base.x = _1385.x;
+            base.y = _1385.y;
+            base.z = _1385.z;
         }
         else
         {
             float3 stone = float3(0.36000001430511474609375, 0.3499999940395355224609375, 0.324999988079071044921875) * (0.5 + g1.w);
             if (road.z > 0.75)
             {
-                float4 _1346 = base;
-                float3 _1362 = mix(_1346.xyz, stone * ((e_1 < 0.1599999964237213134765625) ? 1.25 : 1.0), float3(smoothstep(aa, -aa, e_1 - 2.2999999523162841796875)));
-                base.x = _1362.x;
-                base.y = _1362.y;
-                base.z = _1362.z;
-                float2 t = abs(fract(gq * 0.83329999446868896484375) - float2(0.5));
+                float4 _1406 = base;
+                float3 _1422 = mix(_1406.xyz, stone * ((e_1 < 0.1599999964237213134765625) ? 1.25 : 1.0), float3(smoothstep(aa, -aa, e_1 - 2.2999999523162841796875)));
+                base.x = _1422.x;
+                base.y = _1422.y;
+                base.z = _1422.z;
+                float2 t_1 = abs(fract(gq * 0.83329999446868896484375) - float2(0.5));
                 if (e_1 > 0.180000007152557373046875)
                 {
-                    float4 _1395 = base;
-                    float3 _1397 = _1395.xyz * (1.0 - ((0.300000011920928955078125 * smoothstep(0.48199999332427978515625, 0.495999991893768310546875, fast::max(t.x, t.y))) * (1.0 - away)));
-                    base.x = _1397.x;
-                    base.y = _1397.y;
-                    base.z = _1397.z;
+                    float4 _1454 = base;
+                    float3 _1456 = _1454.xyz * (1.0 - ((0.300000011920928955078125 * smoothstep(0.48199999332427978515625, 0.495999991893768310546875, fast::max(t_1.x, t_1.y))) * (1.0 - away)));
+                    base.x = _1456.x;
+                    base.y = _1456.y;
+                    base.z = _1456.z;
                 }
             }
             else
             {
-                float4 _1405 = base;
-                float3 _1423 = mix(_1405.xyz, float3(0.20000000298023223876953125, 0.16500000655651092529296875, 0.119999997317790985107421875) * (0.4000000059604644775390625 + (1.2000000476837158203125 * g1.y)), float3(0.75 * smoothstep(0.89999997615814208984375, 0.0, e_1 + h)));
-                base.x = _1423.x;
-                base.y = _1423.y;
-                base.z = _1423.z;
+                float4 _1464 = base;
+                float3 _1482 = mix(_1464.xyz, float3(0.20000000298023223876953125, 0.16500000655651092529296875, 0.119999997317790985107421875) * (0.4000000059604644775390625 + (1.2000000476837158203125 * g1.y)), float3(0.75 * smoothstep(0.89999997615814208984375, 0.0, e_1 + h)));
+                base.x = _1482.x;
+                base.y = _1482.y;
+                base.z = _1482.z;
             }
             float3 tar = (float3(0.061999998986721038818359375, 0.063000001013278961181640625, 0.06800000369548797607421875) * (0.3499999940395355224609375 + (1.2999999523162841796875 * g1.w))) * (0.75 + (0.5 * g2.w));
+            tar *= (1.0 - (((0.4199999868869781494140625 * smoothstep(0.02199999988079071044921875, 0.0040000001899898052215576171875, abs(g2.y - 0.4699999988079071044921875))) + (0.300000011920928955078125 * smoothstep(0.62000000476837158203125, 0.699999988079071044921875, g2.x))) * (1.0 - away)));
             float s = 0.054999999701976776123046875 + (0.5 * aa);
-            float _1454;
+            float _1532;
             if (road.z > 0.75)
             {
-                _1454 = 0.0;
+                _1532 = 0.0;
             }
             else
             {
-                _1454 = smoothstep(s + (aa * 0.5), s - (aa * 0.5), abs(e_1 + 0.319999992847442626953125));
+                _1532 = smoothstep(s + (aa * 0.5), s - (aa * 0.5), abs(e_1 + 0.319999992847442626953125));
             }
-            float line = _1454;
+            float line = _1532;
             float dash = smoothstep(s + (aa * 0.5), s - (aa * 0.5), abs(x)) * step(fract(dot(in.vWorldPos.xz, float2(0.1599999964237213134765625))), 0.5);
             tar = mix(tar, float3(0.550000011920928955078125, 0.5299999713897705078125, 0.4699999988079071044921875), float3(((fast::max(line, dash) * road.w) * fast::min(1.0, 0.10999999940395355224609375 / s)) * 0.85000002384185791015625));
-            float4 _1510 = base;
-            float3 _1519 = mix(_1510.xyz, tar, float3(smoothstep(aa, -aa, e_1)));
-            base.x = _1519.x;
-            base.y = _1519.y;
-            base.z = _1519.z;
+            float4 _1587 = base;
+            float3 _1596 = mix(_1587.xyz, tar, float3(smoothstep(aa, -aa, e_1)));
+            base.x = _1596.x;
+            base.y = _1596.y;
+            base.z = _1596.z;
         }
     }
     base.w = 1.0;
@@ -488,27 +499,27 @@ fragment fs_lite_ground_out fs_lite_ground(fs_lite_ground_in in [[stage_in]], co
     float3 toEye = v_670.f.cameraPos.xyz - in.vWorldPos;
     float dist = length(toEye);
     float3 V = toEye / float3(dist);
-    bool _1567 = (flags & 8u) != 0u;
-    bool _1574;
-    if (_1567)
+    bool _1644 = (flags & 8u) != 0u;
+    bool _1651;
+    if (_1644)
     {
-        _1574 = !(v_670.f.aoParams.y > 0.75);
+        _1651 = !(v_670.f.aoParams.y > 0.75);
     }
     else
     {
-        _1574 = _1567;
+        _1651 = _1644;
     }
-    if (_1574)
+    if (_1651)
     {
         float3 nt = (tNormal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 1u) & 1u) != 0u))).xyz * 2.0) - float3(1.0);
         if ((flags & 2u) == 0u)
         {
             nt.y = -nt.y;
         }
-        float3 _1606 = nt;
-        float2 _1608 = _1606.xy * mr.w;
-        nt.x = _1608.x;
-        nt.y = _1608.y;
+        float3 _1683 = nt;
+        float2 _1685 = _1683.xy * mr.w;
+        nt.x = _1685.x;
+        nt.y = _1685.y;
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
@@ -525,11 +536,11 @@ fragment fs_lite_ground_out fs_lite_ground(fs_lite_ground_in in [[stage_in]], co
             float3 param_4 = in.vWorldPos;
             float3 param_5 = toEye / float3(dist);
             float3 param_6 = sky0;
-            float3 _1697 = nxInterior(param, param_1, param_2, param_3, param_4, param_5, param_6);
-            float3 _1710 = _1697 + ((((base.xyz * 0.300000011920928955078125) + float3(0.0199999995529651641845703125)) * sky0) * smoothstep(10.0, 40.0, dist));
-            out.outColor.x = _1710.x;
-            out.outColor.y = _1710.y;
-            out.outColor.z = _1710.z;
+            float3 _1774 = nxInterior(param, param_1, param_2, param_3, param_4, param_5, param_6);
+            float3 _1787 = _1774 + ((((base.xyz * 0.300000011920928955078125) + float3(0.0199999995529651641845703125)) * sky0) * smoothstep(10.0, 40.0, dist));
+            out.outColor.x = _1787.x;
+            out.outColor.y = _1787.y;
+            out.outColor.z = _1787.z;
             float dens = v_670.f.fogColor.w;
             float fd = dist - v_670.f.fogParams.z;
             if ((dens > 0.0) && (fd > 0.0))
@@ -537,21 +548,21 @@ fragment fs_lite_ground_out fs_lite_ground(fs_lite_ground_in in [[stage_in]], co
                 float k_1 = fast::max(v_670.f.fogParams.x, 9.9999997473787516355514526367188e-05);
                 float dh = k_1 * (in.vWorldPos.y - v_670.f.cameraPos.y);
                 float e0 = exp((-k_1) * (v_670.f.cameraPos.y - v_670.f.fogParams.y));
-                float _1762;
+                float _1839;
                 if (abs(dh) > 0.001000000047497451305389404296875)
                 {
-                    _1762 = (e0 * (1.0 - exp(-dh))) / dh;
+                    _1839 = (e0 * (1.0 - exp(-dh))) / dh;
                 }
                 else
                 {
-                    _1762 = e0;
+                    _1839 = e0;
                 }
-                float fh = _1762;
-                float4 _1776 = out.outColor;
-                float3 _1794 = mix(_1776.xyz, v_670.f.fogColor.xyz, float3(fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_670.f.fogParams.w)));
-                out.outColor.x = _1794.x;
-                out.outColor.y = _1794.y;
-                out.outColor.z = _1794.z;
+                float fh = _1839;
+                float4 _1853 = out.outColor;
+                float3 _1871 = mix(_1853.xyz, v_670.f.fogColor.xyz, float3(fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_670.f.fogParams.w)));
+                out.outColor.x = _1871.x;
+                out.outColor.y = _1871.y;
+                out.outColor.z = _1871.z;
             }
         }
         return out;
@@ -583,16 +594,16 @@ fragment fs_lite_ground_out fs_lite_ground(fs_lite_ground_in in [[stage_in]], co
             float k_2 = fast::max(v_670.f.fogParams.x, 9.9999997473787516355514526367188e-05);
             float dh_1 = k_2 * (in.vWorldPos.y - v_670.f.cameraPos.y);
             float e0_1 = exp((-k_2) * (v_670.f.cameraPos.y - v_670.f.fogParams.y));
-            float _1940;
+            float _2017;
             if (abs(dh_1) > 0.001000000047497451305389404296875)
             {
-                _1940 = (e0_1 * (1.0 - exp(-dh_1))) / dh_1;
+                _2017 = (e0_1 * (1.0 - exp(-dh_1))) / dh_1;
             }
             else
             {
-                _1940 = e0_1;
+                _2017 = e0_1;
             }
-            float fh_1 = _1940;
+            float fh_1 = _2017;
             float param_10 = -dot(V, v_670.f.sunDir.xyz);
             float s_1 = saturate0(param_10);
             s_1 *= s_1;
@@ -615,9 +626,9 @@ fragment fs_lite_ground_out fs_lite_ground(fs_lite_ground_in in [[stage_in]], co
         float3 param_16 = mix(v_670.f.groundColor.xyz, v_670.f.skyHorizon.xyz, float3(0.699999988079071044921875)) * v_670.f.skyZenith.w;
         float3 param_17 = _1086.materials[mi].baseColor.xyz;
         float2 param_18;
-        float3 _2050 = nxRoom(tBase, smp, param_11, param_12, param_13, param_14, param_15, param_16, param_17, param_18);
+        float3 _2127 = nxRoom(tBase, smp, param_11, param_12, param_13, param_14, param_15, param_16, param_17, param_18);
         float2 tilt = param_18;
-        emissive = _2050;
+        emissive = _2127;
         base.x = 0.0;
         base.y = 0.0;
         base.z = 0.0;
@@ -649,17 +660,17 @@ fragment fs_lite_ground_out fs_lite_ground(fs_lite_ground_in in [[stage_in]], co
         float3 param_22 = in.vNormal;
         float3 rad = v_640.lights[i_1].color.xyz * (NoL * sunShadow(param_21, param_22, v_640, v_670, in.vViewDepth, gl_FragCoord, in.vWorldPos, v_756, tAtlas, cmp));
         lit += (rad * 0.3183098733425140380859375);
-        bool _2155 = rough < 0.800000011920928955078125;
-        bool _2162;
-        if (_2155)
+        bool _2232 = rough < 0.800000011920928955078125;
+        bool _2239;
+        if (_2232)
         {
-            _2162 = !(v_670.f.aoParams.y > 0.75);
+            _2239 = !(v_670.f.aoParams.y > 0.75);
         }
         else
         {
-            _2162 = _2155;
+            _2239 = _2232;
         }
-        if (_2162)
+        if (_2239)
         {
             float3 H = fast::normalize(V + L);
             float param_23 = dot(N, H);
@@ -714,18 +725,18 @@ fragment fs_lite_ground_out fs_lite_ground(fs_lite_ground_in in [[stage_in]], co
     else
     {
         float3 R = reflect(-V, N);
-        float3 _2457;
+        float3 _2534;
         if (glass)
         {
             float3 param_29 = R;
-            _2457 = glassSky(param_29, v_670);
+            _2534 = glassSky(param_29, v_670);
         }
         else
         {
             float3 param_30 = R;
-            _2457 = skyAt(param_30, v_670);
+            _2534 = skyAt(param_30, v_670);
         }
-        col_1 += (_2457 * (f0 + (((float3(1.0) - f0) * fr_1) * (1.0 - rough))));
+        col_1 += (_2534 * (f0 + (((float3(1.0) - f0) * fr_1) * (1.0 - rough))));
     }
     float dens_2 = v_670.f.fogColor.w;
     float fd_2 = dist - v_670.f.fogParams.z;
@@ -735,16 +746,16 @@ fragment fs_lite_ground_out fs_lite_ground(fs_lite_ground_in in [[stage_in]], co
         float h0 = v_670.f.cameraPos.y - v_670.f.fogParams.y;
         float dh_2 = k_4 * (in.vWorldPos.y - v_670.f.cameraPos.y);
         float e0_2 = exp((-k_4) * h0);
-        float _2524;
+        float _2601;
         if (abs(dh_2) > 0.001000000047497451305389404296875)
         {
-            _2524 = (e0_2 * (1.0 - exp(-dh_2))) / dh_2;
+            _2601 = (e0_2 * (1.0 - exp(-dh_2))) / dh_2;
         }
         else
         {
-            _2524 = e0_2;
+            _2601 = e0_2;
         }
-        float fh_2 = _2524;
+        float fh_2 = _2601;
         float amount = fast::min(1.0 - exp(((-dens_2) * fd_2) * fast::max(fh_2, 0.0)), v_670.f.fogParams.w);
         float param_31 = -dot(V, v_670.f.sunDir.xyz);
         float s_2 = saturate0(param_31);
