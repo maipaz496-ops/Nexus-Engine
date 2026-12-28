@@ -3,6 +3,7 @@
 // GPUStartTime/GPUEndTime). Quantised steps + hysteresis so render targets are re-created rarely; the final
 // tonemap/FXAA pass upscales to the drawable.
 #include "RenderSettings.h"
+#include <cmath>
 #include <algorithm>
 namespace nx {
 class DynamicResolution {
@@ -19,7 +20,7 @@ public:
       if(s.frameMs<s.displayMs*1.03f&&frames_>s.settleFrames*3u&&scale_<s.maxScale-1e-4f&&scale_+s.step<tooBig_-1e-4f){ scale_=std::min(s.maxScale,scale_+s.step); frames_=0; changes_++; }
       return scale_; }
     float budget=s.targetFrameMs;
-    if(avg_>budget*1.05f)      scale_=std::max(s.minScale,scale_-s.step);        // over budget: drop a step
+    if(avg_>budget*1.05f)      scale_=std::max(s.minScale,scale_-std::max(s.step,s.jump?scale_*(1.f-std::sqrt(budget/avg_)):0.f));        // over budget: drop a step
     else if(avg_<budget*.80f)  scale_=std::min(s.maxScale,scale_+s.step);        // clear headroom: raise a step
     else return scale_;
     frames_=0; changes_++; return scale_;

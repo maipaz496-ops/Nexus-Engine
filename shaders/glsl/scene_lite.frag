@@ -41,6 +41,7 @@ layout(set = 2, binding = 7) uniform texture2D tAtlas;
 layout(set = 3, binding = 0) uniform sampler smp;
 layout(set = 3, binding = 2) uniform samplerShadow cmp;
 #define TEX(t, uv) texture(sampler2D(t, smp), uv)
+#define THRIFT (f.aoParams.y > 0.75)      // the weakest phones: no relief, no shine, one shadow tap (RenderSettings::economy)
 
 mediump float sunShadow(uint li, vec3 N) {
   int first = int(lights[li].color.w); uint count = uint(lights[li].shadow.z);
@@ -50,6 +51,7 @@ mediump float sunShadow(uint li, vec3 N) {
   vec3 P = vWorldPos + N * (lights[li].shadow.x * views[vi].params.x); vec4 c = views[vi].viewProj * vec4(P, 1.0);
   vec2 uv = c.xy * vec2(0.5, -0.5) + 0.5; if (any(greaterThan(abs(uv - 0.5), vec2(0.5))) || c.z > 1.0) return 1.0;
   vec4 r = views[vi].atlasRect; float t = f.shadowParams.x; uv = clamp(r.xy + uv * r.zw, r.xy + 2.0 * t, r.xy + r.zw - 2.0 * t);
+  if (THRIFT) return mix(1.0, texture(sampler2DShadow(tAtlas, cmp), vec3(uv, c.z)), fade * lights[li].spot.w);
   mediump float s = 0.0;                                   // 4 bilinear comparisons = a smooth 3x3 texel kernel
   s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-0.5, -0.5) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(0.5, -0.5) * t, c.z));
   s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-0.5, 0.5) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(0.5, 0.5) * t, c.z));
@@ -87,7 +89,7 @@ void main() {
 #else
   mediump vec4 base = TEX(tBase, UV(kSlotBase)) * materials[mi].baseColor;
 #ifdef NX_LEAVES      // once a leaf is about a pixel the crown is painted from a smaller picture: it stops sparkling
-  { float ql = textureQueryLod(sampler2D(tBase, smp), uv0).x; if (ql > -0.5) base.rgb = mix(base.rgb, textureLod(sampler2D(tBase, smp), uv0, max(ql, 0.0) + 2.0).rgb * materials[mi].baseColor.rgb, 0.65 * saturate(ql + 0.5)); }
+  if (!THRIFT) { float ql = textureQueryLod(sampler2D(tBase, smp), uv0).x; if (ql > -0.5) base.rgb = mix(base.rgb, textureLod(sampler2D(tBase, smp), uv0, max(ql, 0.0) + 2.0).rgb * materials[mi].baseColor.rgb, 0.65 * saturate(ql + 0.5)); }
 #endif
 #endif
 #ifdef NX_MASKED
@@ -140,7 +142,11 @@ void main() {
 #define Ng vNormal
 #endif
   vec3 toEye = f.cameraPos.xyz - vWorldPos; float dist = length(toEye); mediump vec3 V = toEye / dist;
-  if ((flags & kHasNormalMap) != 0u) {
+  if ((flags & kHasNormalMap) != 0u
+#if !defined(NX_CHAR) && !defined(NX_CITY)
+    && !THRIFT
+#endif
+    ) {
     mediump vec3 nt = TEX(tNormal, UV(kSlotNormal)).xyz * 2.0 - 1.0; if ((flags & kNormalGreenDown) == 0u) nt.y = -nt.y; nt.xy *= mr.w;
 #ifdef NX_SKIN
     nt.xy *= 1.0 - 0.75 * saturate(textureQueryLod(sampler2D(tNormal, smp), UV(kSlotNormal)).x * 0.4 - 0.2);      // pores and lip lines belong to the close view
@@ -258,7 +264,11 @@ void main() {
 #ifdef NX_CHAR
     spec += rad * (fr * saturate(-dot(V, L)) * 0.35);
 #endif
-    if (rough < 0.8) {   // GGX with the cheap visibility term of Karis (mobile); highp where the lobe is sharp
+    if (rough < 0.8
+#if !defined(NX_CHAR) && !defined(NX_CITY)
+      && !THRIFT
+#endif
+      ) {   // GGX with the cheap visibility term of Karis (mobile); highp where the lobe is sharp
       vec3 H = normalize(V + L); float NoH = saturate(dot(N, H)), VoH = saturate(dot(V, H)), a = max(rough * rough, 0.012), d = (NoH * a * a - NoH) * NoH + 1.0;
       spec += (f0 + (1.0 - f0) * pow(1.0 - VoH, 5.0)) * min(a * a / (kPI * d * d) * 0.25 / mix(NoL * NoV, 1.0, 0.25 + 0.75 * rough), 64.0) * rad; }
   }

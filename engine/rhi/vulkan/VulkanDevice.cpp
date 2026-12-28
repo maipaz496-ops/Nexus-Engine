@@ -26,6 +26,7 @@ VkFormat toVk(PixelFormat f,VkFormat drawable){
     case PixelFormat::BGRA8Unorm: return VK_FORMAT_B8G8R8A8_UNORM; case PixelFormat::RGBA16Float: return VK_FORMAT_R16G16B16A16_SFLOAT;
     case PixelFormat::RG16Float: return VK_FORMAT_R16G16_SFLOAT; case PixelFormat::R16Float: return VK_FORMAT_R16_SFLOAT; case PixelFormat::R8Unorm: return VK_FORMAT_R8_UNORM;
     case PixelFormat::Depth32Float: return VK_FORMAT_D32_SFLOAT; case PixelFormat::Drawable: return drawable; case PixelFormat::Invalid: return VK_FORMAT_UNDEFINED;
+    case PixelFormat::RG11B10Float: return VK_FORMAT_B10G11R11_UFLOAT_PACK32;
     case PixelFormat::ETC2_RGB8: return VK_FORMAT_ETC2_R8G8B8_UNORM_BLOCK; case PixelFormat::ETC2_RGB8_sRGB: return VK_FORMAT_ETC2_R8G8B8_SRGB_BLOCK;
     case PixelFormat::ETC2_RGBA8: return VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK; case PixelFormat::ETC2_RGBA8_sRGB: return VK_FORMAT_ETC2_R8G8B8A8_SRGB_BLOCK;
     case PixelFormat::ASTC_4x4: return VK_FORMAT_ASTC_4x4_UNORM_BLOCK; case PixelFormat::ASTC_4x4_sRGB: return VK_FORMAT_ASTC_4x4_SRGB_BLOCK;

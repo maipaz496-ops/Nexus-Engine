@@ -13,7 +13,7 @@ constexpr uint32_t kFramesInFlight = 3;
 MTLPixelFormat toMTL(PixelFormat f,MTLPixelFormat drawable){
   switch(f){
     case PixelFormat::RGBA8Unorm: return MTLPixelFormatRGBA8Unorm; case PixelFormat::RGBA8Unorm_sRGB: return MTLPixelFormatRGBA8Unorm_sRGB;
-    case PixelFormat::BGRA8Unorm: return MTLPixelFormatBGRA8Unorm; case PixelFormat::RGBA16Float: return MTLPixelFormatRGBA16Float;
+    case PixelFormat::BGRA8Unorm: return MTLPixelFormatBGRA8Unorm; case PixelFormat::RGBA16Float: return MTLPixelFormatRGBA16Float; case PixelFormat::RG11B10Float: return MTLPixelFormatRG11B10Float;
     case PixelFormat::RG16Float: return MTLPixelFormatRG16Float; case PixelFormat::R16Float: return MTLPixelFormatR16Float;
     case PixelFormat::R8Unorm: return MTLPixelFormatR8Unorm; case PixelFormat::Depth32Float: return MTLPixelFormatDepth32Float;
     case PixelFormat::Drawable: return drawable; case PixelFormat::Invalid: return MTLPixelFormatInvalid;

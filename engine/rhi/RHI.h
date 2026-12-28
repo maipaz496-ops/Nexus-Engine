@@ -9,12 +9,13 @@ struct BufferHandle:Handle{}; struct TextureHandle:Handle{}; struct PipelineHand
 // Drawable: the presentation surface format (BGRA8 sRGB on Metal); Invalid: "no attachment".
 enum class PixelFormat:uint8_t { Invalid, RGBA8Unorm, RGBA8Unorm_sRGB, BGRA8Unorm, RGBA16Float, RG16Float, R16Float, R8Unorm, Depth32Float, Drawable,
                            // Stage 10.2 block-compressed formats (sampled textures only; Metal: ETC2/EAC and ASTC LDR on Apple GPUs A8+, see DeviceCaps::etc2/astc)
-                           ETC2_RGB8, ETC2_RGB8_sRGB, ETC2_RGBA8, ETC2_RGBA8_sRGB, ASTC_4x4, ASTC_4x4_sRGB, ASTC_6x6, ASTC_6x6_sRGB, ASTC_8x8, ASTC_8x8_sRGB };
+                           ETC2_RGB8, ETC2_RGB8_sRGB, ETC2_RGBA8, ETC2_RGBA8_sRGB, ASTC_4x4, ASTC_4x4_sRGB, ASTC_6x6, ASTC_6x6_sRGB, ASTC_8x8, ASTC_8x8_sRGB,
+                           RG11B10Float };      // colour without alpha in half the bytes of RGBA16Float: on tile GPUs the picture with several samples fits the tile memory
 inline uint32_t bytesPerPixel(PixelFormat f){
   switch(f){ case PixelFormat::RGBA16Float: return 8u; case PixelFormat::R16Float: case PixelFormat::RG16Float: return f==PixelFormat::R16Float?2u:4u;
     case PixelFormat::R8Unorm: return 1u; case PixelFormat::Invalid: return 0u; default: return 4u; } }
 inline bool isDepthFormat(PixelFormat f){ return f==PixelFormat::Depth32Float; }
-inline bool isCompressed(PixelFormat f){ return f>=PixelFormat::ETC2_RGB8; }
+inline bool isCompressed(PixelFormat f){ return f>=PixelFormat::ETC2_RGB8&&f<=PixelFormat::ASTC_8x8_sRGB; }
 inline uint32_t blockDim(PixelFormat f){ switch(f){ case PixelFormat::ASTC_6x6: case PixelFormat::ASTC_6x6_sRGB: return 6u; case PixelFormat::ASTC_8x8: case PixelFormat::ASTC_8x8_sRGB: return 8u;
     case PixelFormat::ETC2_RGB8: case PixelFormat::ETC2_RGB8_sRGB: case PixelFormat::ETC2_RGBA8: case PixelFormat::ETC2_RGBA8_sRGB: case PixelFormat::ASTC_4x4: case PixelFormat::ASTC_4x4_sRGB: return 4u; default: return 1u; } }
 inline uint32_t blockBytes(PixelFormat f){ switch(f){ case PixelFormat::ETC2_RGB8: case PixelFormat::ETC2_RGB8_sRGB: return 8u; case PixelFormat::ETC2_RGBA8: case PixelFormat::ETC2_RGBA8_sRGB: return 16u;

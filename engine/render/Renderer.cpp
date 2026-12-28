@@ -11,7 +11,8 @@ constexpr uint32_t kMaxFrameLights=255, kMaxShadowViews=64;
 constexpr size_t kOffLights=0, kOffShadows=kMaxFrameLights*sizeof(LightGPU)+((256-(kMaxFrameLights*sizeof(LightGPU))%256)%256);
 constexpr size_t kOffProbes=kOffShadows+kMaxShadowViews*sizeof(ShadowViewGPU), kFrameBufferBytes=kOffProbes+kMaxProbes*sizeof(ProbeGPU);
 static_assert(kOffShadows%256==0&&kOffProbes%256==0,"buffer offsets must stay 256-byte aligned for Metal");
-constexpr rhi::PixelFormat kHDR=rhi::PixelFormat::RGBA16Float, kDepth=rhi::PixelFormat::Depth32Float, kLDR=rhi::PixelFormat::RGBA8Unorm;
+rhi::PixelFormat kHDR=rhi::PixelFormat::RGBA16Float;      // see RenderSettings::compactHdr
+constexpr rhi::PixelFormat kDepth=rhi::PixelFormat::Depth32Float, kLDR=rhi::PixelFormat::RGBA8Unorm;
 struct PrefilterParams { uint32_t face; float roughness, sourceResolution; uint32_t samples; };
 uint32_t mipCount(uint32_t s){ uint32_t n=1; while(s>1){ s>>=1; n++; } return n; }
 void copyM(float* dst,const Mat4& m){ std::memcpy(dst,m.m,64); }
@@ -662,6 +663,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     const MemoryPressure lv=memory_.level(); if(lv!=lastPressure_){ if(lv>lastPressure_) trimMemory(lv); lastPressure_=lv; }
     textures_.updateStreaming(frame_,lv==MemoryPressure::Critical); } boneScratch_.clear(); boneFrozen_=false;
   for(Drawable& d:drawables_) if(d.dyn<dyns_.size()&&dyns_[d.dyn].used) d.mesh.vb=dyns_[d.dyn].ring[frame_%dyns_[d.dyn].ring.size()];   // CPU-skinned meshes: this frame's ring buffer
+  if(!frame_) kHDR=settings.lite&&settings.compactHdr?rhi::PixelFormat::RG11B10Float:rhi::PixelFormat::RGBA16Float;
   FrameState fs; fs.s=settings; RenderSettings& s=fs.s;
   s.shadows.cascadeCount=std::max(1u,std::min(4u,s.shadows.cascadeCount));
   fs.ssao=s.ssao.enabled; fs.prepass=s.depthPrepass||fs.ssao; fs.mrt=s.ssr.enabled; fs.cam=cam;
@@ -707,7 +709,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     stats_.bvhNodes=(uint32_t)bvh_.nodeCount(); stats_.bvhVisited=bvh_.lastVisited();
   }
   else if(bvh_.itemCount()){ bvh_=Bvh{}; bvhN_=0; }
-  if(distances_) for(size_t i=0;i<n;i++){ const Drawable& d=drawables_[i]; if(visible_[i]!=1||(d.upTo<=0&&d.from<=0)) continue; const bool own=d.middle[0]<1e29f; const Mat4* W=own?nullptr:&scene.get(d.entity).world; const float x=(own?d.middle[0]:W->at(0,3))-cam.position.x, z=(own?d.middle[1]:W->at(2,3))-cam.position.z, q=x*x+z*z; if(q<d.from*d.from||(d.upTo>0&&q>=d.upTo*d.upTo)) visible_[i]=0; }
+  if(distances_) for(size_t i=0;i<n;i++){ const Drawable& d=drawables_[i]; if(visible_[i]!=1||(d.upTo<=0&&d.from<=0)) continue; const bool own=d.middle[0]<1e29f; const Mat4* W=own?nullptr:&scene.get(d.entity).world; const float x=(own?d.middle[0]:W->at(0,3))-cam.position.x, z=(own?d.middle[1]:W->at(2,3))-cam.position.z, q=x*x+z*z; const float k=s.lod.reach*s.lod.reach; if(q<d.from*d.from*k||(d.upTo>0&&q>=d.upTo*d.upTo*k)) visible_[i]=0; }
   // small-object discard (projected bounding-sphere radius in pixels) and software occlusion
   if(vis.smallObjectPixels>0.f){
     const float k=fs.proj.at(1,1)*.5f*(float)fs.rh;
@@ -833,7 +835,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   fs.shadowBatches.resize(fs.shadowViews.size());
   std::vector<DrawItem> casters;                                   // Stage 10: material lookups + sort keys of the shadow casters are computed once, not once per cascade / light view
   if(!fs.shadowViews.empty()){ casters.reserve(n);
-    for(uint32_t i=0;i<n;i++){ if(visible_[i]==2||!drawables_[i].castShadows||drawables_[i].noShadow||drawables_[i].shadowProxy==kShadowMerged) continue; const Drawable& d=drawables_[i];
+    for(uint32_t i=0;i<n;i++){ if(visible_[i]==2||!drawables_[i].castShadows||drawables_[i].noShadow||drawables_[i].shadowProxy==kShadowMerged||(s.shadows.peopleOnly&&drawables_[i].skin==kNoSkin)) continue; const Drawable& d=drawables_[i];
       MaterialHandle m=materials_.alive(d.material)?d.material:def; BlendMode bm=materials_.blendMode(m); if(bm==BlendMode::Translucent) continue;
       uint64_t matKey=bm==BlendMode::Masked?materials_.gpuIndex(m):0xFFFFFFu;
       casters.push_back({((uint64_t)(bm==BlendMode::Masked)<<60)|((uint64_t)materials_.twoSided(m)<<59)|((uint64_t)matKey<<24)|(d.mesh.vb.id&0xFFFFFFu),i,0.f}); } }

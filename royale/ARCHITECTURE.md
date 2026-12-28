@@ -47,6 +47,9 @@ C++20 moves bodies and draws; C# 14 decides. The bridge is two plain structs per
 ## The way in and the lobby
 The game is called LOODLINE 2027. `Entrada.java` plays the film of the studio (`res/raw/apertura.mp4`) and the loading screen (pieces of the picture that move, a bar that follows the real work); the engine loads behind it. `src/front.cpp` draws the lobby and its pages; `Game::lobby` puts her on the bridge at dusk with the board of arms. While it is up the colour picture of the screen is `textures/lobby.png` (icons, a photograph per section, worn steel; `tools/arte/lobby.py`, icons from `tools/arte/iconos.py`), otherwise the chart of the island. `rules/Career.cs` keeps name, coins, level, missions and paints in `perfil.txt`: coins are only won by playing.
 
+## Quality levels
+`apply()` in `src/game.cpp`: 0 Entrada, 1 Baja, 2 Media, 3 Alta. Automática starts from the family of the GPU (`guess()`), goes down when 50 fps are not reached with the picture already at its smallest, and remembers where it ended (`mira.txt`). Entrada: one sample, no relief nor shine (`RenderSettings::economy`), only people throw shadows (in the lobby everything does: the hill shades her face), distances at 62 %. Scene colour is RG11B10 (`compactHdr`) so that several samples fit the memory of tile GPUs. `NX_LEVEL=level,scale` holds a level in the preview; `time n name` measures it, only good for comparing.
+
 ## Picture
 - `scene_lite.frag` in variants: ground (one colour picture of the map + four grains + roads as distances), baked (buildings), leaves, person.
 - Light of the buildings is worked out beforehand: `echo "bake royale/assets/models/luz.bin" | royale_preview ...` after every change in `kit.cpp` or `houses.cpp` (2 minutes). Without it they are drawn flat and a warning says so.

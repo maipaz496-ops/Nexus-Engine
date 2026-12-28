@@ -20,7 +20,7 @@ struct ShadowSettings {
   float cascadeBlend=.1f;                               // fraction of a cascade used to cross-fade into the next
   ShadowFilter filter=ShadowFilter::PCF3x3; float filterRadiusTexels=1.5f;
   float depthBias=1.25f, slopeBias=1.75f, normalBias=1.f;   // acne prevention (raster bias + normal offset in texels)
-  uint32_t maxShadowedLocalLights=4;
+  uint32_t maxShadowedLocalLights=4; bool peopleOnly=false;      // peopleOnly: only skinned meshes throw a shadow (the weakest phones)
 };
 struct SSAOSettings { bool enabled=true; float radius=.6f, intensity=1.f, power=1.5f; uint32_t samples=12; bool halfResolution=true; };
 struct BloomSettings { bool enabled=true; float threshold=1.f, knee=.5f, intensity=.06f, scatter=.7f; uint32_t levels=5; };
@@ -65,6 +65,7 @@ struct SkySettings {
 struct WeatherLook { float wet=0.f, rain=0.f, lens=0.f; };   // 0..1: soaked ground, drops falling on it (scene shaders, kSwitchStreet materials), drops on the lens (lite post chain)
 struct WindSettings { float directionDeg=0.f /*0 = +X*/, strength=0.f, speed=1.f; };   // Stage 9.4: global wind for Drawable::wind meshes (driven by the vegetation system / environment)
 struct DynamicResolutionSettings { bool enabled=false; float targetFrameMs=16.6f, minScale=.6f, maxScale=1.f, step=.05f; uint32_t settleFrames=30;
+  bool jump=false;      // over budget: goes straight to the size that should fit instead of one step at a time
   float displayMs=0.f, frameMs=0.f; };   // displayMs > 0: the screen's interval, and how long the last frames really took. Then the picture only gets smaller when frames arrive LATE because of the GPU: a phone slows its GPU down while there is time to spare, so its milliseconds alone look full when they are not
 // Stage 10.2 visibility. BVH: hierarchical frustum culling used when the scene has at least bvhMinDrawables drawables (below that the linear loop is cheaper).
 // Occlusion: conservative CPU depth buffer built from Drawable::occluder meshes (off by default; needs box-like occluders). smallObjectPixels: cull objects whose
@@ -76,7 +77,7 @@ struct VisibilitySettings { bool bvh=true; uint32_t bvhMinDrawables=1024; bool o
 // hysteresis widens the band for going back to a finer level (no flicker at a threshold). crossFade blends levels with a dithered fade over fadeSeconds (two draws
 // during the transition). shadowLodOffset: shadow casters use that many levels coarser. cullScreenSize > 0 removes objects smaller than that metric from the main view.
 struct LodSettings { bool enabled=true; float bias=1.f; bool useScreenSize=true; float screen[3]={.30f,.12f,.04f}; float distance[3]={20.f,45.f,90.f};
-                     float hysteresis=.15f; bool crossFade=true; float fadeSeconds=.25f; uint32_t shadowLodOffset=1; float cullScreenSize=0.f; };
+                     float hysteresis=.15f; bool crossFade=true; float fadeSeconds=.25f; uint32_t shadowLodOffset=1; float cullScreenSize=0.f; float reach=1.f; };      // reach: scales Drawable::from / upTo
 // Stage 10.2 memory. streaming: textures start at streamInitialDim and are raised/lowered from the on-screen size of the objects using them (texelDensity = texture
 // pixels per screen pixel wanted, 1 = one texel per pixel for a UV 0..1 mapping across the object). compression: runtime ETC2 for opaque colour/data textures.
 struct MemorySettings { bool streaming=false; uint32_t streamInitialDim=64, streamMaxUploadsPerFrame=2; uint32_t streamMaxMBPerFrame=4; float texelDensity=1.f; bool compression=false; bool compressionFast=true; };
@@ -92,6 +93,7 @@ struct RenderSettings {
   AntiAliasing antiAliasing=AntiAliasing::FXAA;
   AaQuality aaQuality=AaQuality::Medium;
   float economy=0.f;                   // 0..1, lite only: how much of the far mirrors, puddles and rain rings is left out (platform/play governor)
+  bool compactHdr=false;               // lite only, set before the first frame and left alone: scene colour in 32 bits instead of 64
   bool lite=false;                     // cheap shading and post chain for small mobile GPUs (scene_lite.frag, post_lite.frag). Vulkan only; ignored when a G-buffer is needed
   uint32_t samples=1;                  // lite only: samples per pixel in the lighting pass (4 = clean edges and leaves; nearly free on tile GPUs), up to what the device has
   float sharpness=0.f;                 // 0..1: contrast adaptive sharpening inside the FXAA / upscale pass (0 = off, no cost)
