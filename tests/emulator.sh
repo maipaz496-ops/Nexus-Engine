@@ -18,7 +18,7 @@ adb shell input tap 200 766; sleep 8; shoot e; adb shell input tap 806 200; slee
 # servers on this same machine: WebDAV with a wrong key and with the right one, and a store that speaks S3 like Cloudflare R2 (it checks the signature)
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 5
 join(){ adb shell input tap 570 115; sleep 2; adb shell input tap 300 $1; sleep 3; shoot h$2; text "Direcci.n" || return; adb shell input text "$3"; text "Usuario o correo"; adb shell input text "$4"; text "Contrase.a"; adb shell input text "$5"; adb shell input keyevent BACK; sleep 1; text "conectar"; sleep 10; shoot j$2; }
-first(){ adb shell input tap 138 1050; sleep 3; shoot $1; adb shell input tap 360 690; sleep 11; adb shell input tap 806 200; sleep 1; shoot $2; adb shell input keyevent BACK; sleep 3; adb shell input keyevent BACK; sleep 2; }      # the newest anime of the list, its first chapter
+first(){ adb shell input tap 138 1050; sleep 3; shoot $1; adb shell input tap 360 660; sleep 11; adb shell input tap 806 200; sleep 1; shoot $2; adb shell input keyevent BACK; sleep 3; adb shell input keyevent BACK; sleep 2; adb shell am start -n $P/.MainActivity >/dev/null; sleep 2; }      # the newest anime of the list, its first chapter
 join 1207 1 10.0.2.2:8088/Animes%sHD prueba equivocada; text "cancelar"; sleep 1; join 1207 2 10.0.2.2:8088/Animes%sHD prueba clave123; first k0 k
 join 1126 3 http://s3.10.0.2.2.nip.io:9000/animes ixaprueba malaclave; text "cancelar"; sleep 1; join 1126 4 http://s3.10.0.2.2.nip.io:9000/animes ixaprueba clavelarga123; first l0 l
 adb shell am force-stop $P; adb shell am start -W -n $P/.MainActivity; sleep 5; shoot g      # opened again: everything must still be there
