@@ -163,7 +163,14 @@ void main() {
 #ifdef NX_ARM
   mediump float shutIn; { mediump vec3 orm = TEX(tMetal, UV(kSlotMetal)).rgb; shutIn = 1.0 - orm.r; rough *= orm.g; metallic *= orm.b; }
 #else
-  if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec2 gb = TEX(tMetal, UV(kSlotMetal)).gb; rough *= gb.x; metallic *= gb.y; }
+#ifdef NX_CLOTH
+  mediump float open1 = 1.0;      // red of the picture: how much of the sky a fold sees
+#endif
+  if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec3 rgb = TEX(tMetal, UV(kSlotMetal)).rgb; rough *= rgb.g; metallic *= rgb.b;
+#ifdef NX_CLOTH
+    open1 = mix(1.0, rgb.r, materials[mi].aoClip.x);
+#endif
+  }
 #endif
 #endif
   mediump vec3 emissive = vec3(0.0); vec4 em = materials[mi].emissive;
@@ -369,6 +376,7 @@ void main() {
   { mediump vec3 R = reflect(-V, N); spec += (1.0 - shut) * skyAt(R) * (oil * grain * (0.035 + 0.35 * fr)); }
 #endif
 #ifdef NX_CLOTH
+  amb *= mix(vec3(0.80, 0.86, 0.96) * open1, vec3(1.0), open1); lit *= 0.45 + 0.55 * open1;      // folds: less sky, and what is left is a little blue
   spec += amb * (edge * (0.12 + 0.75 * base.rgb)); if (kAniso > 0.0) { mediump float t = dot(across, V), s = saturate(1.0 - t * t); s *= s; spec += amb * (kAniso * s * s * 0.22) * (0.10 + base.rgb); }
 #endif
   col = diffuse * (lit + amb) + spec + emissive;

@@ -50,6 +50,9 @@ The game is called LOODLINE 2027. `Entrada.java` plays the film of the studio (`
 ## Neon City
 `src/street.cpp` has the things of the street (cars, bins, planters, shelter, kiosk, poles) and `dress()`, what hangs on the buildings of the city (balconies, awnings, signs, ledges, machines on the roofs); it never uses the dice of the kit, so rooms and loot do not move. `Island::dressUp()` places them. The cars are burnt-out shells: nine shapes (3 kinds x 3 states, `car()`), six skins (`tools/arte/autos.py`), without glass or doors. Signs come from one picture, `textures/carteles` (`tools/arte/carteles.py`, all names invented). `Land::shade()` darkens the ground round what stands on it, so there is contact shade on every quality level; `Land::wear()` sends the finished picture. After changing models: bake the light again (see below).
 
+## Her
+`tools/ella.py` makes `royale/assets/models/callejera.glb` out of `assets/models/callejera.glb` (never edit the result): shade by rays (blue of the skin pictures = shut, red of the dress picture = open), blood under the skin worked out in space, a normal picture for the legs, locks with round bends, loose hairs in the fringe. `Figure::settle` opens her empty arms so the hands stay out of the dress; `Figure::ground` draws the dark under her shoes on every quality level.
+
 ## Quality levels
 `apply()` in `src/game.cpp`: 0 Entrada, 1 Baja, 2 Media, 3 Alta. Automática starts from the family of the GPU (`guess()`), goes down when 50 fps are not reached with the picture already at its smallest, and remembers where it ended (`mira.txt`). Entrada: one sample, no relief nor shine (`RenderSettings::economy`), only people throw shadows (in the lobby everything does: the hill shades her face), distances at 50 %. Scene colour is RG11B10 (`compactHdr`) so that several samples fit the memory of tile GPUs. `NX_LEVEL=level,scale` holds a level in the preview; `time n name` measures it, only good for comparing.
 
