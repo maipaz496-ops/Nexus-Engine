@@ -84,7 +84,7 @@ void main() {
       if (road.b < 0.25) { float k = smoothstep(0.7, -0.5, e + h * 2.2); base.rgb = mix(base.rgb, vec3(0.21, 0.145, 0.088) * (0.55 + 0.9 * g1.g) * (1.0 - 0.22 * smoothstep(0.35, 0.0, abs(abs(x) - 0.75))), k); }
       else { mediump vec3 stone = vec3(0.36, 0.35, 0.325) * (0.5 + g1.a); if (road.b > 0.75) { base.rgb = mix(base.rgb, stone * (e < 0.16 ? 1.25 : 1.0), smoothstep(aa, -aa, e - 2.3)); vec2 t = abs(fract(gq * 0.8333) - 0.5); if (e > 0.18) base.rgb *= 1.0 - 0.30 * smoothstep(0.482, 0.496, max(t.x, t.y)) * (1.0 - away); }
         else base.rgb = mix(base.rgb, vec3(0.20, 0.165, 0.12) * (0.4 + 1.2 * g1.g), 0.75 * smoothstep(0.9, 0.0, e + h));
-        mediump vec3 tar = vec3(0.062, 0.063, 0.068) * (0.35 + 1.3 * g1.a) * (0.75 + 0.5 * g2.a); tar *= 1.0 - (0.42 * smoothstep(0.022, 0.004, abs(g2.g - 0.47)) + 0.30 * smoothstep(0.62, 0.70, g2.r)) * (1.0 - away); float s = 0.055 + 0.5 * aa, line = road.b > 0.75 ? 0.0 : smoothstep(s + aa * 0.5, s - aa * 0.5, abs(e + 0.32)), dash = smoothstep(s + aa * 0.5, s - aa * 0.5, abs(x)) * step(fract(dot(vWorldPos.xz, vec2(0.16))), 0.5);
+        mediump vec3 tar = vec3(0.062, 0.063, 0.068) * max(0.25, -0.15 + 2.3 * g1.a) * (0.75 + 0.5 * g2.a); tar *= 1.0 - (0.42 * smoothstep(0.022, 0.004, abs(g2.g - 0.47)) + 0.30 * smoothstep(0.62, 0.70, g2.r)) * (1.0 - away); float s = 0.055 + 0.5 * aa, line = road.b > 0.75 ? 0.0 : smoothstep(s + aa * 0.5, s - aa * 0.5, abs(e + 0.32)), dash = smoothstep(s + aa * 0.5, s - aa * 0.5, abs(x)) * step(fract(dot(vWorldPos.xz, vec2(0.16))), 0.5);
         tar = mix(tar, vec3(0.55, 0.53, 0.47), max(line, dash) * road.a * min(1.0, 0.11 / s) * 0.85); base.rgb = mix(base.rgb, tar, smoothstep(aa, -aa, e)); } } }
   base.a = 1.0;
 #else
@@ -258,7 +258,7 @@ void main() {
       if (kAniso > 0.0) { float t = dot(across, H), s = saturate(1.0 - t * t * 1.6); s *= s; s *= s; s *= s; s *= s; float b = saturate(1.0 - 0.30 * (1.0 - NoH) * 8.0); spec += rad * (kAniso * s * (0.25 + 0.75 * b)) * (0.035 + 0.30 * base.rgb); } continue; }
 #endif
 #ifdef NX_LEAVES   // foliage: light wraps around the crown and glows through the leaves when the sun is behind them
-    mediump float sh = sunShadow(i, vNormal), back = saturate(-dot(V, L)); back *= back; lit += lights[i].color.rgb * (sh * (saturate(NoL * 0.65 + 0.35) + 0.45 * back * back) * (1.0 / kPI)); continue;
+    mediump float sh = 0.24 + 0.76 * sunShadow(i, vNormal), back = saturate(-dot(V, L)); back *= back; lit += lights[i].color.rgb * (sh * (saturate(NoL * 0.65 + 0.35) + 0.45 * back * back) * (1.0 / kPI)); continue;
 #endif
     if (NoL <= 0.0) continue;
     mediump vec3 rad = lights[i].color.rgb * (NoL * sunShadow(i, Ng)); lit += rad * (1.0 / kPI);

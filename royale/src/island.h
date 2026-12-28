@@ -10,6 +10,7 @@ public:
   struct Loot { Vec3 at; int tier, region; };
   ~Island(); bool build(Renderer& r,Scene& s,AssetManager& a,phys::PhysicsWorld& w,Land& land,const std::string& assets,std::string& err);
   const std::vector<Loot>& loot()const{ return loot_; } size_t solids()const{ return solids_; } size_t placed()const{ return things_.size(); } struct Site { int kind; Vec3 at; float reach; size_t first, last; }; const std::vector<Site>& sites()const{ return sites_; } bool indoors(Vec3 p)const; void follow(Vec3 p);
+  std::vector<Vec3> where(int m)const{ std::vector<Vec3> p; for(const Thing& t:things_) if(t.m==m) p.push_back({t.x,t.y,t.z}); return p; }      // for the pictures
 private:
   struct Thing { Model m; float x,y,z,yaw; int paint; }; struct Look { const char* picture; Vec3 tint; float rough, metal; };
   struct Made { Kit kit; std::map<std::string,GpuMesh> out, in; GpuMesh far; };
