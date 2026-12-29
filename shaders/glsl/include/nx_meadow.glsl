@@ -5,7 +5,7 @@
   mediump vec3 G = normalize(vNormal); float mode = vUV.y; vec2 q = vWorldPos.xz; mediump vec3 c = base.rgb, sum = vec3(0.0); mediump float trans = 0.0, wrap = 0.10, hard = 0.30;
   if (mode < 1.5) {
     mediump vec4 g1 = TEX(tEmissive, q * 0.021), g2 = TEX(tEmissive, q * 0.0047 + 0.3); mediump float p = TEX(tEmissive, q * 0.13).r, near = smoothstep(90.0, 20.0, dist);
-    c *= 0.66 + 0.68 * smoothstep(0.38, 0.64, g2.r); c = mix(c, c * vec3(1.45, 1.12, 0.62), 0.70 * smoothstep(0.47, 0.60, g2.g)); c = mix(c, c * vec3(0.62, 0.90, 0.88), 0.75 * smoothstep(0.50, 0.62, g1.b)); c *= 1.0 + 0.22 * (smoothstep(0.40, 0.60, p) - 0.5) * near;
+    c *= 0.66 + 0.68 * smoothstep(0.38, 0.64, g2.r); c = mix(c, c * vec3(1.45, 1.12, 0.62), 0.42 * smoothstep(0.42, 0.72, g2.g)); c = mix(c, c * vec3(0.62, 0.90, 0.88), 0.45 * smoothstep(0.40, 0.75, g1.b)); c *= 1.0 + 0.22 * (smoothstep(0.40, 0.60, p) - 0.5) * near;
     if (mode < 0.0) {
       float up = (-mode - 1.0) * 8.0, e = vUV.x; mediump float steep = smoothstep(0.80, 0.64, G.y + (g1.r - 0.5) * 0.22), band = TEX(tEmissive, vec2(dot(q, vec2(0.011)), vWorldPos.y * 0.075)).r;
       mediump vec3 rock = mix(vec3(0.185, 0.165, 0.165), vec3(0.385, 0.340, 0.300), smoothstep(0.38, 0.62, band + 0.25 * (p - 0.5))); c = mix(c, rock, steep);

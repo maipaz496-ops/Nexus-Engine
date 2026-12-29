@@ -1,0 +1,16 @@
+go 0 20 0
+run 12
+shot 1-plaza
+press map
+run 2
+shot 2-mapa
+press map
+hold 0 1.3
+go -300 420 206
+run 60
+shot 3-corriendo
+free
+press portal1
+run 40
+shot 4-sakurami
+say

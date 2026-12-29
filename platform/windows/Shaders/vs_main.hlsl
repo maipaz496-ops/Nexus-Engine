@@ -53,11 +53,11 @@ cbuffer SPIRV_Cross_VertexInfo : register(b15, space9)
 };
 
 static float3 inPos;
+static float4 inTangent;
 static float2 vUV;
 static float2 inUV;
 static uint vInstance;
 static float3 inNormal;
-static float4 inTangent;
 static float3 vWorldPos;
 static float3 vNormal;
 static float4 vTangent;
@@ -128,14 +128,31 @@ void vert_main()
     I.lights = _196.lights;
     float4 lp = float4(inPos, 1.0f);
     float4 wp = mul(lp, I.model);
-    float3 param = inPos;
-    float4x4 param_1 = I.model;
-    uint param_2 = I.meta.w;
-    float4 _230 = wp;
-    float3 _232 = _230.xyz + nxWindOffset(param, param_1, param_2);
-    wp.x = _232.x;
-    wp.y = _232.y;
-    wp.z = _232.z;
+    if (inTangent.w > 1.5f)
+    {
+        float h = inTangent.w - 2.0f;
+        float t = _35_f.cameraParams.y * _35_f.windParams.w;
+        float2 d = _35_f.windParams.xy;
+        float s = dot(wp.xz, d);
+        float wave = (sin(((s * 0.1599999964237213134765625f) - (t * 1.89999997615814208984375f)) + (0.800000011920928955078125f * sin(dot(wp.xz, float2(-d.y, d.x)) * 0.10999999940395355224609375f))) * 0.5f) + 0.5f;
+        float k = (h * _35_f.windParams.z) * ((0.100000001490116119384765625f + ((0.4199999868869781494140625f * wave) * wave)) + (0.070000000298023223876953125f * sin(((t * 6.0f) + (wp.x * 2.2999999523162841796875f)) + (wp.z * 1.7000000476837158203125f))));
+        float4 _311 = wp;
+        float2 _313 = _311.xz + (d * k);
+        wp.x = _313.x;
+        wp.z = _313.y;
+        wp.y -= ((k * k) * 0.5f);
+    }
+    else
+    {
+        float3 param = inPos;
+        float4x4 param_1 = I.model;
+        uint param_2 = I.meta.w;
+        float4 _336 = wp;
+        float3 _338 = _336.xyz + nxWindOffset(param, param_1, param_2);
+        wp.x = _338.x;
+        wp.y = _338.y;
+        wp.z = _338.z;
+    }
     gl_Position = mul(wp, _35_f.viewProj);
     vUV = inUV;
     vInstance = iid;
@@ -152,9 +169,9 @@ SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
 {
     gl_InstanceIndex = int(stage_input.gl_InstanceIndex) + SPIRV_Cross_BaseInstance;
     inPos = stage_input.inPos;
+    inTangent = stage_input.inTangent;
     inUV = stage_input.inUV;
     inNormal = stage_input.inNormal;
-    inTangent = stage_input.inTangent;
     inUV1 = stage_input.inUV1;
     vert_main();
     SPIRV_Cross_Output stage_output;

@@ -20,6 +20,7 @@ fs_lite_ground fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t3 t4 t5 t7 t10 t14
 fs_lite_hair fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
 fs_lite_hair_masked fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
 fs_lite_masked fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_meadow fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
 fs_lite_paint fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
 fs_lite_skin fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
 fs_lite_toon fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14

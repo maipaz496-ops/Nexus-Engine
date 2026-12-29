@@ -1,0 +1,43 @@
+name: Mundo Android
+on:
+  workflow_dispatch:
+  push:
+    branches: ["mundo-*"]
+permissions:
+  contents: write   # only to publish the libraries / the unsigned APK on the branch `mundo-build`
+jobs:
+  android:
+    if: github.ref_name != 'mundo-build'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: sudo apt-get update && sudo apt-get install -y glslang-tools spirv-tools spirv-cross
+      - name: The game
+        run: |
+          bash mundo/tools/reunir.sh; gradle -p mundo/android assembleRelease assembleDebug --no-daemon --stacktrace; ls -la mundo/android/app/build/outputs/apk/*/
+      - name: Open it on an Android emulator, take pictures
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash mundo/tests/emulador.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: mundo-unsigned, path: mundo/android/app/build/outputs/apk/release/*.apk }
+      - name: Publish the unsigned APK and the pictures on the orphan branch mundo-build
+        run: |
+          mkdir pub && cp mundo/android/app/build/outputs/apk/release/*.apk pub/mundo-unsigned.apk; cp emu*.png emu*.txt pub/ 2>/dev/null || true; cd pub && split -b 90m mundo-unsigned.apk mundo-unsigned.apk. && rm mundo-unsigned.apk && echo "Built from $GITHUB_SHA" > README.md
+          git init -q -b mundo-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Mundo APK (unsigned) from $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" mundo-build
