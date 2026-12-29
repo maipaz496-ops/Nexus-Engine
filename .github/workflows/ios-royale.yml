@@ -16,6 +16,10 @@ jobs:
           curl -fsSL --retry 4 -o /tmp/xg.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip && unzip -q /tmp/xg.zip -d /tmp/xg; echo "/tmp/xg/xcodegen/bin" >> $GITHUB_PATH
           xcodebuild -version; xcodebuild -downloadComponent MetalToolchain 2>&1 | tail -2 || true; which cmake python3
       - run: bash royale/ios/armar.sh phone
+      - name: The IPA first, on the branch royale-ipa-<mac> (the tests take much longer)
+        run: |
+          mkdir -p ipa; split -b 90m royale/ios/build/LOODLINE.ipa ipa/LOODLINE.ipa.; cd ipa; echo "Built from $GITHUB_SHA on ${{ matrix.mac }}" > README.md; git init -q -b out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "LOODLINE iPhone $GITHUB_SHA"
+          for n in 1 2 3; do git -c http.postBuffer=157286400 push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" out:royale-ipa-${{ matrix.mac }} && break; sleep 20; done
       - name: Draw the game on this Mac with the Metal code of the iPhone
         if: always()
         continue-on-error: true

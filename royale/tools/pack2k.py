@@ -22,9 +22,9 @@ def people():
     for c in elenco.E:
         if c['id'] in ('mora', 'vera', 'nadia', 'pixel', 'bruno', 'teo', 'don', 'lio'): cv2.imwrite(f"{HD}/fuente/gente_{c['id']}.png", partes.atlas(c, 2))
     run(H + '/gente.py')
-def arms():      # baked at 3072 x 1536 already: 4x4, they are always on the screen
+def arms():      # baked at 3072 x 1536 already, its colour as light (linear): 4x4, they are always on the screen
     A = np.load(os.environ.get('FORJA', '/tmp/fj') + '/skin.npz')
-    for k, s, q in (('c', '', 'c'), ('orm', '_orm', 'm'), ('n', '_n', 'n')): cv2.imwrite(f'{HD}/forja{s}.{q}.png', (np.clip(A[k].astype('f4'), 0, 1) * 255 + .5).astype('u1')[..., ::-1])
+    for k, s, q in (('c', '', 'c'), ('orm', '_orm', 'm'), ('n', '_n', 'n')): cv2.imwrite(f'{HD}/forja{s}.{q}.png', (np.clip(srgb(A[k].astype('f4')) if q == 'c' else A[k].astype('f4'), 0, 1) * 255 + .5).astype('u1')[..., ::-1])
 def her():
     """painted at 2048 (ella.py), modelled in Blender with four times the triangles on the skin (esculpe.py), dressed (ropa.py), with her drawn face (cara.py), and her pictures kept inside the GLB as ASTC"""
     run(H + '/ella.py', HD + '/ella.glb'); run(H + '/esculpe.py', HD + '/ella.glb', HD + '/cuerpo.glb', '1', '2048'); run(H + '/ropa.py', HD + '/cuerpo.glb', HD + '/vestida.glb', '1', '2048'); run(H + '/cara.py', HD + '/vestida.glb', HD + '/callejera.glb', '2048'); shutil.copy(HD + '/callejera.glb', O + '/callejera_pc.glb'); glb(HD + '/callejera.glb', O + '/callejera.glb')
