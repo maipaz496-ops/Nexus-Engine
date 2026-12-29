@@ -5,6 +5,7 @@
  - locks of hair with round bends instead of corners, and gaps in the fringe that end in a point
 Needs numpy, scipy, opencv, numba, trimesh, embreex, Pillow."""
 import io, json, os, struct, sys, numpy as np, cv2, numba as nb, trimesh
+from trimesh.ray.ray_pyembree import RayMeshIntersector
 from PIL import Image
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
@@ -26,6 +27,29 @@ def whole(name, path):      # the skin of the arms is cut away inside the sleeve
             if J['materials'][q['material']]['name'] == name: new = {a: acc(v) for a, v in q['attributes'].items() if a in d}; new['F'] = acc(q['indices']).reshape(-1, 3).astype('i8'); names = [J['nodes'][i]['name'] for i in J['skins'][0]['joints']]
     to = np.array([mine.index(n) if n in mine else 0 for n in names], 'u1'); new['JOINTS_0'] = to[new['JOINTS_0']]; BIN, J = keep_; print(name, len(d['F']), '->', len(new['F']), 'triangles'); d.update(new)
 whole('calle_piel', D + '/../../assets/models/callejera_cuerpo.glb')
+def rolled(name, low=.3, out=.0011, thick=.0030, back=.0075):
+    """Cloth is not paper: every open edge (neck, arms, cut, hem, straps) turns over a round border and goes back a little inside. Same weights, same place on the picture."""
+    d = prims[name]; P, N, F = d['POSITION'].astype('f8'), d['NORMAL'].astype('f8'), d['F']; _, inv = np.unique(np.round(P * 5e3).astype('i8'), axis=0, return_inverse=True); inv = inv.ravel(); e = F[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2); third = F[:, [2, 0, 1]].reshape(-1); key = np.sort(inv[e], 1); _, back_, cnt = np.unique(key, axis=0, return_inverse=True, return_counts=True); m = (cnt[back_.ravel()] == 1) & (P[e].mean(1)[:, 1] > low); e, third = e[m], third[m]
+    way = np.zeros((inv.max() + 1, 3)); nor = np.zeros_like(way); t = P[e[:, 1]] - P[e[:, 0]]; ln = np.linalg.norm(t, axis=1, keepdims=True); ok = ln[:, 0] > 1e-7; e, third, t = e[ok], third[ok], (t / np.maximum(ln, 1e-9))[ok]; n = N[e].mean(1); o = np.cross(t, n); o *= np.where(((P[third] - P[e[:, 0]]) * o).sum(1, keepdims=True) > 0, -1, 1); o /= np.maximum(np.linalg.norm(o, axis=1, keepdims=True), 1e-9)      # o: away from the cloth, along its surface
+    for q in range(2): np.add.at(way, inv[e[:, q]], o); np.add.at(nor, inv[e[:, q]], N[e[:, q]])
+    M = inv.max() + 1; ends = inv[e]; A_ = coo_matrix((np.ones(2 * len(ends)), (np.r_[ends[:, 0], ends[:, 1]], np.r_[ends[:, 1], ends[:, 0]])), shape=(M, M)).tocsr(); deg = np.asarray(A_.sum(1)).ravel(); pos = np.zeros((M, 3)); pos[inv] = P; line = pos.copy(); on_ = (deg > 0)[:, None]; dv = np.maximum(deg, 1)[:, None]
+    nor /= np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9); way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9)
+    for _ in range(14): way = np.where(on_, .5 * way + .5 * (A_ @ way) / dv, way); nor = np.where(on_, .5 * nor + .5 * (A_ @ nor) / dv, nor); line = np.where(on_, .5 * line + .5 * (A_ @ line) / dv, line) if _ < 6 else line
+    shift = line - pos      # the turned border follows the smooth line of the edge, not the teeth of its triangles
+    nl, lab = connected_components(A_, directed=False); hits = np.zeros(nl); size = np.zeros(nl); mesh_ = RayMeshIntersector(trimesh.Trimesh(P, F, process=False)); hid = mesh_.intersects_first(pos[deg > 0] + nor[deg > 0] * .0006, nor[deg > 0]); near__ = np.zeros(len(hid), bool)
+    for q, h_ in enumerate(hid):
+        if h_ >= 0: near__[q] = np.linalg.norm(P[F[h_]].mean(0) - pos[deg > 0][q]) < .02
+    np.add.at(hits, lab[deg > 0], near__); np.add.at(size, lab[deg > 0], 1); skip = (hits / np.maximum(size, 1) > .5) | (size < 9); print('   loops', [(int(a), round(float(h / a), 2)) for a, h in zip(size, hits) if a > 1]); go = ~skip[lab[ends[:, 0]]]; e, third = e[go], third[go]
+    way /= np.maximum(np.linalg.norm(way, axis=1, keepdims=True), 1e-9); nor /= np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9); vs = np.unique(e); w, v = way[inv[vs]], nor[inv[vs]]; pic = picture(J['materials'][d['q']['material']]['pbrMetallicRoughness']['baseColorTexture']['index']); H_ = pic.shape[0]; g_ = pic.mean(2); mu = cv2.blur(g_, (41, 41)); sd = cv2.blur((g_ - mu) ** 2, (41, 41)); uv = d['TEXCOORD_0']; X_ = np.clip((uv * H_).astype(int), 0, H_ - 1); tone_ = mu[X_[:, 1], X_[:, 0]]; calm = sd[X_[:, 1], X_[:, 0]]; plain = {c: uv[np.where(sel, calm, 9).argmin()] for c, sel in (('white', tone_ > .80), ('black', tone_ < .15))}; near_ = np.array([g_[max(y - 3, 0):y + 4, max(x - 3, 0):x + 4].mean() for x, y in X_[vs]])
+    for _ in range(3): z = np.zeros(M); z[inv[vs]] = near_; near_ = (.5 * z + .5 * (A_ @ z) / dv[:, 0])[inv[vs]]
+    UVs = np.where((near_ > .4)[:, None], plain['white'], plain['black']).astype('f4')      # the border takes one calm spot of its cloth: the rim of an island on the picture is full of odd colours
+    rings = [(0, 0, .15, 1.), (out * .75, -thick * .18, .7, .7), (out, -thick * .5, 1., 0.), (out * .55, -thick * .86, .6, -.8), (-back, -thick, .1, -1.)]; base = len(P); at = np.full(len(P), -1); at[vs] = np.arange(len(vs)); new = {k: [d[k]] for k in d if k not in ('F', 'q')}; T = [F]
+    for i, (a, b, c, f) in enumerate(rings):
+        for k in new: new[k].append((P[vs] + shift[inv[vs]] * (0. if i == 0 else .6 if i == 1 else 1.) + w * a + v * b).astype('f4') if k == 'POSITION' else (lambda z: (z / np.linalg.norm(z, axis=1, keepdims=True)).astype('f4'))(w * c + v * f) if k == 'NORMAL' else UVs if k == 'TEXCOORD_0' else d[k][vs])
+        if i == 0: continue
+        A = base + (i - 1) * len(vs) + at[e]; B = base + i * len(vs) + at[e]; T += [np.stack([A[:, 1], A[:, 0], B[:, 0]], 1), np.stack([A[:, 1], B[:, 0], B[:, 1]], 1)]
+    d.update({k: np.concatenate(x) for k, x in new.items()}); d['F'] = np.concatenate(T); print(name, 'edges rolled', len(e), 'triangles', len(F), '->', len(d['F']))
+flat = {k: v for k, v in prims['calle_vestido'].items()}; rolled('calle_vestido')
 S = J['skins'][0]; ibm = acc(S['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1); joint = {J['nodes'][k]['name'].replace('mixamorig:', ''): np.linalg.inv(ibm[i])[:3, 3] for i, k in enumerate(S['joints'])}
 images = {i: None for i in range(len(J['images']))}
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); lin = lambda c: np.where(c <= .04045, c / 12.92, ((np.maximum(c, 0) + .055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055)
@@ -55,7 +79,6 @@ class Chart:
 
 # ---- shade
 solid = [k for k in prims if not k.startswith('pelo') and k != 'calle_ojos']; tri = lambda ks: trimesh.Trimesh(np.concatenate([prims[k]['POSITION'] for k in ks]), np.concatenate([prims[k]['F'] + sum(len(prims[a]['POSITION']) for a in ks[:i]) for i, k in enumerate(ks)]), process=False)
-from trimesh.ray.ray_pyembree import RayMeshIntersector
 body, hair = RayMeshIntersector(tri(solid)), RayMeshIntersector(tri(['pelo', 'pelo_alfa', 'pelo_flequillo'])); rng = np.random.default_rng(4)
 def shade(P, n, far, rays=72, scene=body, lift=.0025):
     """0 open .. 1 shut, by what stands nearer than `far` metres."""
@@ -138,7 +161,7 @@ ch = Chart('calle_vestido', 1024); O = picture(8); sh = .55 * shade(ch.P, ch.n, 
 own = lin(cv2.resize(picture(7), (1024, 1024), interpolation=cv2.INTER_AREA))[ch.y, ch.x]; white = ss(.25, .5, own[:, 1]); shoe = ss(.17, .14, ch.P[:, 1]); o[:, 1] = np.where(shoe > .5, o[:, 1] * .72, white * .85 + (1 - white) * .65)      # matt cloth, elastic a little smoother, trainers smoother still
 V = picture(6)[::2, ::2]; g = V[..., :2] * 2 - 1; bend = cv2.GaussianBlur(np.gradient(g[..., 0], axis=1) - np.gradient(g[..., 1], axis=0), (0, 0), 3.); valley = np.clip(bend[ch.y, ch.x] * 9, -.5, 1.); o[:, 0] = np.clip((1 - sh) * (1 - .45 * np.maximum(valley, 0)), .06, 1); images[8] = ch.spread(o, np.where(np.ones_like(O) > 0, O * [0, 1, 1] + [1, 0, 0], O).astype('f4'))
 # seams: a line of thread beside every open edge of the cloth (neck, arms, cut, hem)
-d_ = prims['calle_vestido']; w_, inv = np.unique(np.round(d_['POSITION'] * 5e3).astype('i8'), axis=0, return_inverse=True); inv = inv.ravel(); fw = inv[d_['F']]; ed = np.sort(np.concatenate([fw[:, [0, 1]], fw[:, [1, 2]], fw[:, [2, 0]]]), 1); u_, cn = np.unique(ed, axis=0, return_counts=True); rim_ = u_[cn == 1]; pt = w_ / 5e3; seg = np.concatenate([pt[rim_[:, 0]] * (1 - t) + pt[rim_[:, 1]] * t for t in np.linspace(0, 1, 9)]); seg = seg[seg[:, 1] > .3]
+d_ = flat; w_, inv = np.unique(np.round(d_['POSITION'] * 5e3).astype('i8'), axis=0, return_inverse=True); inv = inv.ravel(); fw = inv[d_['F']]; ed = np.sort(np.concatenate([fw[:, [0, 1]], fw[:, [1, 2]], fw[:, [2, 0]]]), 1); u_, cn = np.unique(ed, axis=0, return_counts=True); rim_ = u_[cn == 1]; pt = w_ / 5e3; seg = np.concatenate([pt[rim_[:, 0]] * (1 - t) + pt[rim_[:, 1]] * t for t in np.linspace(0, 1, 9)]); seg = seg[seg[:, 1] > .3]
 from scipy.spatial import cKDTree
 big = Chart('calle_vestido', 2048); far_, _ = cKDTree(seg).query(big.P); I = picture(7); cloth = ss(.25, .5, lin(I[big.y, big.x])[:, 1]) * (big.P[:, 1] > .3); line = np.exp(-((far_ - .0085) / .0009) ** 2) * cloth; ridge = np.exp(-((far_ - .0060) / .0022) ** 2) * cloth; print('open edge', len(rim_), 'pieces; seam on', int((line > .5).sum()), 'texels')
 Nn = picture(6); nn = Nn[big.y, big.x] * 2 - 1; e = 3e-4; tr = cKDTree(seg); hh = lambda P: (lambda q: -.00055 * np.exp(-((q - .0085) / .0010) ** 2) + .00035 * np.exp(-((q - .0050) / .0024) ** 2))(tr.query(P)[0]); near_ = np.where((far_ < .016) & (cloth > .5))[0]; bt = big.B - big.n * (big.B * big.n).sum(1, keepdims=True); bt /= np.maximum(np.linalg.norm(bt, axis=1, keepdims=True), 1e-9); gu, gv = ((hh(big.P[near_] + e * ax[near_]) - hh(big.P[near_] - e * ax[near_])) / (2 * e) for ax in (big.T, bt)); nn[near_, 0] -= gu * 1.2; nn[near_, 1] += gv * 1.2; nn /= np.linalg.norm(nn, axis=1, keepdims=True); images[6] = big.spread(nn * .5 + .5, Nn, 3)
