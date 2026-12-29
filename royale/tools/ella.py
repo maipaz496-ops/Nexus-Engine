@@ -50,6 +50,28 @@ def rolled(name, low=.3, out=.0011, thick=.0030, back=.0075):
         A = base + (i - 1) * len(vs) + at[e]; B = base + i * len(vs) + at[e]; T += [np.stack([A[:, 1], A[:, 0], B[:, 0]], 1), np.stack([A[:, 1], B[:, 0], B[:, 1]], 1)]
     d.update({k: np.concatenate(x) for k, x in new.items()}); d['F'] = np.concatenate(T); print(name, 'edges rolled', len(e), 'triangles', len(F), '->', len(d['F']))
 flat = {k: v for k, v in prims['calle_vestido'].items()}; rolled('calle_vestido')
+def lashes():
+    """Twice as many upper lashes, longer and curled up, those that grew out of one point spread along the lid; lower ones that can be seen, two rows of them."""
+    d = prims['calle_cabeza']; U, P = d['TEXCOORD_0'], d['POSITION'].astype('f8'); i = np.where((abs(U[:, 0] - .275) < .004) & (U[:, 1] > .812) & (U[:, 1] < .836))[0].reshape(-1, 7); r = np.random.default_rng(5); s = np.array([0, 0, .36, .36, .7, .7, 1.]); more = {k: [d[k]] for k in d if k not in ('F', 'q')}; T = [d['F']]; n = len(P); one = d['F'][np.isin(d['F'][:, 0], i[0])] - i[0, 0]; count = 0
+    lid = np.array([[.0311, 1.5873, .0980], [.0284, 1.5857, .0974], [.0262, 1.5826, .0962], [.0245, 1.5799, .0953]])
+    for side in (-1, 1):
+        for up in (True, False):
+            g = [k for k in i if P[k[0], 0] * side > 0 and (P[k[6], 1] > P[k[0], 1]) == up]; g.sort(key=lambda k: abs(P[k[0], 0])); L = [P[k].copy() for k in g]
+            if up:
+                heap = [q for q, l in enumerate(L) if abs(abs(l[:2, 0].mean()) - .0311) < 2.5e-4]
+                for m, q in enumerate(heap): t = (len(heap) - 1 - m) / max(len(heap) - 1, 1) * 2.9; a = min(int(t), 2); at = (lid[a] + (lid[a + 1] - lid[a]) * (t - a)) * [side, 1, 1]; root = L[q][:2].mean(0); L[q] = at + (L[q] - root) * (1 - .17 * t)
+                L.sort(key=lambda l: abs(l[0, 0]))
+            grown = []
+            for q, l in enumerate(L):
+                root = l[:2].mean(0); k = r.uniform(1.06, 1.24) if up else r.uniform(1.45, 1.95); w = root + (l - root) * k; w[:, 1] += (.0011 if up else -.0002) * s ** 2; w[:, 0] += side * (.0004 if up else .0002) * s; w[:, 2] += (0 if up else .0009) * np.minimum(s * 3, 1); grown.append((g[q], w))
+                if q + 1 < len(L):
+                    b = L[q + 1]; m = .5 * (l + b); root = m[:2].mean(0); w = root + (m - root) * k * r.uniform(.68, .92); w[:, 0] += r.normal(0, .0005 if up else .00025) * s; w[:, 1] += (.0014 if up else 0) * s ** 2; w[:, 2] += .0004 * s + (0 if up else .0009) * np.minimum(s * 3, 1); grown.append((g[q], w))
+            for k, w in grown:
+                axis = w[[0, 2, 4]] - w[[1, 3, 5]]; c = .5 * (w[[0, 2, 4]] + w[[1, 3, 5]]); f = (np.array([.62, .55, .38]) if up else np.array([.25, .22, .15])) * .001 / np.maximum(np.linalg.norm(axis, axis=1), 1e-9); w[[0, 2, 4]] = c + axis * f[:, None] * .5; w[[1, 3, 5]] = c - axis * f[:, None] * .5      # one breadth for all, thinner to the tip
+                for a in more: more[a].append(w.astype('f4') if a == 'POSITION' else d[a][k])
+                T.append(one + n); n += 7; count += 1
+    old = np.isin(d['F'][:, 0], i); T[0] = d['F'][~old]; d.update({k: np.concatenate(v) for k, v in more.items()}); d['F'] = np.concatenate(T); print('lashes', len(i), '->', count)
+lashes()
 S = J['skins'][0]; ibm = acc(S['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1); joint = {J['nodes'][k]['name'].replace('mixamorig:', ''): np.linalg.inv(ibm[i])[:3, 3] for i, k in enumerate(S['joints'])}
 images = {i: None for i in range(len(J['images']))}
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); lin = lambda c: np.where(c <= .04045, c / 12.92, ((np.maximum(c, 0) + .055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055)
@@ -140,14 +162,18 @@ def curve(a, b, c, k):      # through three points of the picture
     t = np.linspace(0, 1, k)[:, None]; m = 2 * np.array(b) - .5 * (np.array(a) + np.array(c)); return (1 - t) ** 2 * np.array(a) + 2 * t * (1 - t) * m + t * t * np.array(c)
 def paint(im):      # what a brush adds on the picture of the face: brows in the colour of the hair, lower lashes, the line of the lids, rosy lips
     Z = 6; im = im.copy(); H, W = im.shape[:2]; r = np.random.default_rng(12); lum = im @ np.array([.3, .55, .15]); yy, xx = np.mgrid[0:H, 0:W].astype('f4')
-    brow = ss(.62, .42, lum) * (yy > 114) * (yy < 146) * (xx > 296) * (xx < 728); im = im * (1 - brow[..., None]) + np.clip(lum[..., None] * np.array([1.24, .72, .78]), 0, 1) * brow[..., None]
+    brow = ss(.62, .42, lum) * (yy > 114) * (yy < 146) * (xx > 296) * (xx < 728); hole = cv2.dilate((brow > .02).astype('u1'), np.ones((9, 13), 'u1')); im = np.where(cv2.GaussianBlur(hole.astype('f4'), (0, 0), 1.)[..., None] > .02, cv2.GaussianBlur(cv2.inpaint((im[..., :3] * 255).clip(0, 255).astype('u1'), hole * 255, 7, cv2.INPAINT_TELEA).astype('f4') / 255, (0, 0), .8), im)
+    hairs = np.zeros((H * Z, W * Z), 'f4'); soft = cv2.GaussianBlur(brow.astype('f4'), (0, 0), 1.6); X = np.arange(W); mass = brow.sum(0)      # the brows again, hair by hair, along the old ones
+    for x in np.concatenate([np.repeat(X[(mass > 1.5) & (X < 512)], 3), np.repeat(X[(mass > 1.5) & (X > 512)], 3)]):
+        rows = np.where(brow[:, x] > .4)[0]
+        if len(rows) < 2: continue
+        o = -1 if x < 512 else 1; span = X[(mass > 1.5) & ((X < 512) == (x < 512))]; t = np.clip((x - span[-1]) / (span[0] - span[-1]) if o < 0 else (x - span[0]) / (span[-1] - span[0]), 0, 1); y = r.uniform(rows[0], rows[-1] + 1); L = r.uniform(6, 10) * (1 - .35 * t); d = np.array([o * (.45 + .55 * min(t * 2.2, 1)), -.85 + 1.25 * min(t * 1.6, 1)]) + r.normal(0, .09, 2); d /= np.hypot(*d); a = np.array([x, y]) - d * L * .5; w = curve(a, a + d * L * .5 + np.array([0, -.35]), a + d * L, 6)
+        for k in range(5): cv2.line(hairs, tuple(int(v * Z * 16) for v in w[k]), tuple(int(v * Z * 16) for v in w[k + 1]), float(r.uniform(.55, .9)), max(1, int(round((.62 - .45 * k / 5) * Z))), cv2.LINE_AA, 4)
+    hairs = cv2.resize(hairs, (W, H), interpolation=cv2.INTER_AREA); brow = np.clip(np.maximum(hairs, soft * .58), 0, 1)[..., None]; im = im * (1 - brow) + np.array([.40, .19, .215]) * brow
     red = ss(1.38, 1.60, im[..., 0] / np.maximum(im[..., 1], .05)) * (yy > 366) * (yy < 442) * (xx > 418) * (xx < 606) * ss(.25, .45, lum); im *= 1 - cv2.GaussianBlur(red.astype('f4'), (0, 0), 1.)[..., None] * np.array([.02, .15, .07])
     ink = np.zeros((H * Z, W * Z), 'f4'); y0, x0 = 150 * Z, 300 * Z
     for a, b, c, o in (((325, 178), (388, 208.5), (436, 203.5), -1), ((700, 178), (634, 208.5), (588, 203.5), 1)):
-        line = curve(a, b, c, 60); cv2.polylines(ink, [np.round(line[2:46] * Z * 16).astype(int)], False, .55, int(1.1 * Z), cv2.LINE_AA, 4)
-        for i in range(17):
-            t = i / 16; q = line[int(2 + t * 43)]; L = r.uniform(6.5, 10.5) * (1 - .45 * t); d = np.array([o * (.72 - .62 * t) + r.normal(0, .10), 1 - .25 * (1 - t)]); d /= np.hypot(*d); e = q + d * L; m = (q + e) / 2 + np.array([-o * .9, .5]); w = curve(q, m, e, 9)
-            for k in range(8): cv2.line(ink, tuple(int(v * Z * 16) for v in w[k]), tuple(int(v * Z * 16) for v in w[k + 1]), .85, max(1, int(round((1.05 - .8 * k / 8) * Z * .62))), cv2.LINE_AA, 4)
+        line = curve(a, b, c, 60); cv2.polylines(ink, [np.round(line[2:46] * Z * 16).astype(int)], False, .16, int(1.6 * Z), cv2.LINE_AA, 4)
     ink = cv2.resize(ink, (W, H), interpolation=cv2.INTER_AREA)[..., None]; return im * (1 - ink) + np.array([.16, .075, .085]) * ink
 # the head: cheeks, nose, chin, ears; the shade the hair throws on the forehead and the neck
 ch = Chart('calle_cabeza', 1024); I, O = picture(10), picture(11); o = O[ch.y, ch.x].copy(); own = I[ch.y, ch.x]; eye = .5 * (joint['face_eye_L'] + joint['face_eye_R']); half = abs(joint['face_eye_L'][0] - joint['face_eye_R'][0]) / 2; P = ch.P; skin = ss(.30, .55, own[:, 1]) * ss(1.9, 1.35, own[:, 0] / np.maximum(own[:, 1], .05))
