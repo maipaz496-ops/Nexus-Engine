@@ -22,8 +22,9 @@ jobs:
         timeout-minutes: 45
         run: |
           mkdir -p pub; system_profiler SPDisplaysDataType | head -20 > pub/gpu.txt || true; royale/tools/metal_preview.sh build-metal > pub/metal-build.txt 2>&1 || { tail -40 pub/metal-build.txt; exit 1; }
-          [ -d royale/ios/build/royale ] || NX_NO_SPV=1 royale/tools/collect.sh "$PWD/royale/ios/build/royale"; mkdir -p shots save
-          NX_LEVEL=3,1 ./build-metal/play build-metal/nexus.metallib royale/ios/build/royale save build-metal/rules/rules.dylib shots/m 1170x540 lite < royale/tests/iphone.txt > pub/metal.txt 2>&1 || echo "exit $?" >> pub/metal.txt; tail -30 pub/metal.txt
+          NX_NO_SPV=1 royale/tools/collect.sh "$PWD/build-metal/royale"      # a Mac with Intel does not read ASTC: here the small pictures
+          mkdir -p shots save
+          NX_LEVEL=3,1 ./build-metal/play build-metal/nexus.metallib build-metal/royale save build-metal/rules/rules.dylib shots/m 1170x540 lite < royale/tests/iphone.txt > pub/metal.txt 2>&1 || echo "exit $?" >> pub/metal.txt; tail -30 pub/metal.txt
       - name: Open it on a simulated iPhone
         if: always()
         continue-on-error: true

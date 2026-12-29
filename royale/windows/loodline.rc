@@ -2,8 +2,8 @@
 1 ICON "loodline.ico"
 1 RT_MANIFEST "loodline.manifest"
 1 VERSIONINFO
-FILEVERSION 0,20,0,0
-PRODUCTVERSION 0,20,0,0
+FILEVERSION 0,21,0,0
+PRODUCTVERSION 0,21,0,0
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
@@ -11,9 +11,9 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "Aether Interactive"
       VALUE "FileDescription", "LOODLINE 2027"
-      VALUE "FileVersion", "0.20"
+      VALUE "FileVersion", "0.21"
       VALUE "ProductName", "LOODLINE 2027"
-      VALUE "ProductVersion", "0.20"
+      VALUE "ProductVersion", "0.21"
     END
   END
   BLOCK "VarFileInfo"

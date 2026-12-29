@@ -19,6 +19,7 @@ struct ModelImage {
   std::vector<uint8_t> encoded;      // embedded PNG/JPEG/... bytes
   Image decoded; bool decodeAttempted=false; std::string error;
   bool embedded()const{ return path.empty(); }
+  bool packed()const{ return encoded.size()>64&&encoded[0]==0xAB&&encoded[1]=='K'&&encoded[2]=='T'&&encoded[3]=='X'; }      // a KTX1 inside the GLB (ETC2 / ASTC with its smaller copies): goes to the GPU without being unpacked
 };
 enum class WrapMode:uint8_t { Repeat, ClampToEdge, MirroredRepeat };
 struct ModelTextureRef {

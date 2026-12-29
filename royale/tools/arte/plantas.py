@@ -2,10 +2,11 @@
 import math, os, sys, numpy as np, cv2, cairocffi as ca
 from PIL import Image, ImageDraw, ImageFont
 D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, D + '/..'); import assets; r = np.random.default_rng(21); OUT = []
+K = 4 if assets.HD else 1
 def sheet(n, w, h, draw, z=3):
-    s = ca.ImageSurface(ca.FORMAT_ARGB32, w * z, h * z); c = ca.Context(s); c.scale(z, z); c.set_line_cap(1); draw(c); a = np.frombuffer(s.get_data(), 'u1').reshape(h * z, w * z, 4).astype('f4'); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA); al = a[..., 3:] / 255; t = np.where(al > .02, a[..., :3] / np.maximum(al, .02), 0) * (al > .3); wt = (al[..., 0] > .3).astype('f4')
-    for _ in range(8): B, W = cv2.GaussianBlur(t, (0, 0), 3), cv2.GaussianBlur(wt, (0, 0), 3); hole = wt < .5; t[hole] = (B / np.maximum(W, 1e-4)[..., None])[hole] * (W[hole] > 1e-4)[..., None]; wt = np.maximum(wt, (W > 1e-4).astype('f4'))
-    t[wt < .5] = t[wt > .5].mean(0); assets.ktx(n, np.clip(t, 0, 255)[..., ::-1], True, a[..., 3]); OUT.append(np.where(a[..., 3:] > 90, t, 40))
+    w *= K; h *= K; s = ca.ImageSurface(ca.FORMAT_ARGB32, w * z, h * z); c = ca.Context(s); c.scale(z * K, z * K); c.set_line_cap(1); draw(c); a = np.frombuffer(s.get_data(), 'u1').reshape(h * z, w * z, 4).astype('f4'); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA); al = a[..., 3:] / 255; t = np.where(al > .02, a[..., :3] / np.maximum(al, .02), 0) * (al > .3); wt = (al[..., 0] > .3).astype('f4')
+    for _ in range(8): B, W = cv2.GaussianBlur(t, (0, 0), 3 * K), cv2.GaussianBlur(wt, (0, 0), 3 * K); hole = wt < .5; t[hole] = (B / np.maximum(W, 1e-4)[..., None])[hole] * (W[hole] > 1e-4)[..., None]; wt = np.maximum(wt, (W > 1e-4).astype('f4'))
+    t[wt < .5] = t[wt > .5].mean(0); a[..., 3] *= np.clip((h - 1 - np.arange(h)) / h / .02, 0, 1)[:, None] ** .5 if n.startswith('hojas') else 1; assets.ktx(n, np.clip(t, 0, 255)[..., ::-1], True, a[..., 3]); OUT.append(np.where(a[..., 3:] > 90, t, 40))
 def blade(c, x, h, b, w, col):      # one leaf of grass: wide foot, bent tip, a lighter rib
     for k, s in ((1, 1.), (.4, 1.22)): c.set_source_rgb(*[min(1, q * s) for q in col]); c.move_to(x - w * k, 256); c.curve_to(x - w * k * .8, 256 - h * .5, x + b * .35, 256 - h * .8, x + b, 256 - h); c.curve_to(x + b * .4 + w * k, 256 - h * .75, x + w * k, 256 - h * .45, x + w * k, 256); c.fill()
 def grass(c, n=120, top=235):
@@ -31,13 +32,13 @@ def fern(c):
             x, y = nx, ny
 sheet('hojas_pasto', 512, 256, meadow); sheet('hojas_flores', 256, 256, flowers); sheet('hojas_helecho', 256, 256, fern)
 # stencils, white on nothing, eaten by the weather: 1024 x 512. Rows of 128: three carriers and a warning, 512 wide; then sector, load, numbers; then stripes
-Z = 2; im = Image.new('L', (1024 * Z, 512 * Z)); d = ImageDraw.Draw(im); F = D + '/../../android/app/src/main/res/font/rajdhani_bold.ttf'
+Q = assets.K2; Z = 2 * Q; im = Image.new('L', (1024 * Z, 512 * Z)); d = ImageDraw.Draw(im); F = D + '/../../android/app/src/main/res/font/rajdhani_bold.ttf'
 def word(s, x, y, w, h, size=.92, slant=0):
     f = ImageFont.truetype(F, int(h * Z * size)); b = d.textbbox((0, 0), s, font=f); f = ImageFont.truetype(F, int(h * Z * size * min(1, w * Z * .94 / (b[2] - b[0])))); p = Image.new('L', (w * Z, h * Z)); ImageDraw.Draw(p).text((w * Z / 2, h * Z / 2), s, font=f, fill=255, anchor='mm'); p = p.transform(p.size, Image.AFFINE, (1, slant, -slant * h * Z / 2, 0, 1, 0)) if slant else p; im.paste(p, (x * Z, y * Z))
 word('AUSTRAL', 0, 0, 512, 128, 1.05); word('CÓNDOR', 512, 0, 512, 128, 1.05, .22); word('MARLÍN', 0, 128, 512, 128, 1.05); word('PELIGRO', 512, 128, 512, 128, 1.); word('SECTOR 7', 0, 256, 512, 128, .95); word('CARGA MÁX 24 T', 512, 256, 512, 64, .95); word('NO ESTACIONAR', 512, 320, 512, 64, .95)
 for i, s in enumerate(('01', '04', '07', '12')): word(s, i * 128, 384, 128, 128, 1.05)
 for i in range(-2, 18): x = 512 + i * 32; d.polygon([(max(512, x) * Z, 512 * Z), (min(1024, max(512, x + 16)) * Z, 512 * Z), (min(1024, max(512, x + 16 + 40)) * Z, 448 * Z), (min(1024, max(512, x + 40)) * Z, 448 * Z)], fill=255)
-d.polygon([(560 * Z, 440 * Z), (512 * Z, 440 * Z), (512 * Z, 440 * Z)], fill=0); a = np.asarray(im.resize((1024, 512), Image.LANCZOS)).astype('f4') / 255
+d.polygon([(560 * Z, 440 * Z), (512 * Z, 440 * Z), (512 * Z, 440 * Z)], fill=0); a = np.asarray(im.resize((1024 * Q, 512 * Q), Image.LANCZOS)).astype('f4') / 255
 def noise(h, w, s): return cv2.resize(r.normal(size=(h // s + 2, w // s + 2)).astype('f4'), (w, h), interpolation=cv2.INTER_CUBIC)
-n = noise(512, 1024, 26) + .8 * noise(512, 1024, 9) + .6 * noise(512, 1024, 3); a *= np.clip(1.0 - (n - 1.35) * 2.2, 0, 1); assets.ktx('marcas', np.full((512, 1024, 3), 232, 'u1') + 0 * a[..., None], True, a * 255)
+n = noise(512 * Q, 1024 * Q, 26 * Q) + .8 * noise(512 * Q, 1024 * Q, 9 * Q) + .6 * noise(512 * Q, 1024 * Q, 3 * Q) + (.35 * noise(1024, 2048, 2) if Q > 1 else 0); a *= np.clip(1.0 - (n - 1.35) * 2.2, 0, 1); assets.ktx('marcas', np.full((512 * Q, 1024 * Q, 3), 232, 'u1') + 0 * a[..., None], True, a * 255)
 cv2.imwrite('/tmp/plantas.jpg', np.vstack([np.hstack([cv2.resize(o.astype('f4'), (341, 341)) for o in OUT])[:, :1023], cv2.resize(cv2.cvtColor(a * 255, cv2.COLOR_GRAY2BGR), (1023, 512))]))

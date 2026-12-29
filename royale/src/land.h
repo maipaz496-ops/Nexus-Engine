@@ -24,6 +24,8 @@ private:
   void roads(); void paint(); MeshData piece(int cx,int cz,int step)const;
   std::vector<float> h_; std::vector<Bridge> bridges_; Image look_, road_, chart_; std::vector<GpuMesh> gpu_; std::vector<uint32_t> groups_; Entity root_, bed_, sea_; MaterialHandle mat_; Renderer* r_=nullptr; Scene* s_=nullptr; struct Body { int c; phys::BodyHandle b; }; std::vector<Body> bodies_; struct Block { Vec3 c,h; Quat r; }; std::vector<Block> blocks_; std::vector<std::pair<Vec3,Vec3>> crowns_;
 };
+std::string finest(const std::string& file);      // file_2k.ktx where the phone can take it and it is there, else file.ktx (in the pack for Apple that one is 2048 already: tools/pack2k.py)
+bool grains(Renderer& r,MaterialHandle m,const std::string& assets,std::string& err);      // suelo: the four grains of the land, also the grain of water and of what is far
 void picture(Renderer& r,MaterialHandle m,TextureSlot slot,const std::string& file);                // file.ktx, made by tools/assets.py
 float noise(float x,float z,int seed=0); float fbm(float x,float z,int octaves,int seed=0);      // -1..1, smooth
 inline float smooth(float a,float b,float x){ const float t=std::clamp((x-a)/(b-a),0.f,1.f); return t*t*(3-2*t); }

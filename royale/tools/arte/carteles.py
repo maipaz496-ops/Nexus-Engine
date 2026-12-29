@@ -1,7 +1,7 @@
 """The signs of Neon City, all invented: one picture of 1024 x 1024 (cells in src/street.cpp).  python3 royale/tools/arte/carteles.py"""
 import math, os, sys, numpy as np, cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, D + '/..'); F = D + '/../../android/app/src/main/res/font/rajdhani_bold.ttf'; Z = 2; im = Image.new('RGB', (1024 * Z, 1024 * Z)); r = np.random.default_rng(4)
+D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, D + '/..'); F = D + '/../../android/app/src/main/res/font/rajdhani_bold.ttf'; Q = 2 if os.environ.get('NX_2K') else 1; Z = 2 * Q; im = Image.new('RGB', (1024 * Z, 1024 * Z)); r = np.random.default_rng(4)
 def text(d, s, x, y, h, col, w=None, anchor='mm'):
     f = ImageFont.truetype(F, h)
     if w: b = d.textbbox((0, 0), s, font=f); f = ImageFont.truetype(F, int(h * min(1, w / (b[2] - b[0]))))
@@ -35,4 +35,4 @@ def spray(d, w, h):
     for c, k in (((30, 26, 30), 12), ((245, 90, 150), 0)): text(d, 'ZONA ROJA', w * .5 + k, h * .52 + k, int(h * .84), c, w * .92)
     [d.ellipse((x, y, x + s, y + s), fill=(80, 220, 235)) for x, y, s in zip(r.uniform(0, w, 26), r.uniform(0, h, 26), r.uniform(3, 14, 26))]
 cell(512, 896, 512, 128, (122, 118, 112), spray)
-import assets; a = np.asarray(im.resize((1024, 1024), Image.LANCZOS)); assets.ktx('carteles', a); cv2.imwrite('/tmp/carteles.jpg', a[..., ::-1])
+import assets; a = np.asarray(im.resize((1024 * Q, 1024 * Q), Image.LANCZOS)); assets.ktx('carteles', a); cv2.imwrite('/tmp/carteles.jpg', a[..., ::-1])

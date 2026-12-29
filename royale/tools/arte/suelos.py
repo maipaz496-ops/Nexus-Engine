@@ -10,7 +10,7 @@ def canvas(back):
 def grab(s): return cv2.resize(np.frombuffer(s.get_data(), 'u1').reshape(N * Z, N * Z, 4)[..., 2::-1], (N, N), interpolation=cv2.INTER_AREA).astype('f4') / 255
 def wrap(x, y, m): return [(x + i * N, y + j * N) for i in (-1, 0, 1) for j in (-1, 0, 1) if -m < x + i * N < N + m and -m < y + j * N < N + m]
 def both(n, L, h=None):
-    for name, q in ((n + '_2k', 1), (n, 2)): l = cv2.resize(L.astype('f4'), (N // q, N // q), interpolation=cv2.INTER_AREA); assets.ktx(name, np.clip(srgb(l), 0, 1) * 255, True, None if h is None else cv2.resize(h, (N // q, N // q), interpolation=cv2.INTER_AREA) * 255)
+    for name, q in (((n, 1),) if assets.HD else ((n + '_2k', 1), (n, 2))): l = cv2.resize(L.astype('f4'), (N // q, N // q), interpolation=cv2.INTER_AREA); assets.ktx(name, np.clip(srgb(l), 0, 1) * 255, True, None if h is None else cv2.resize(h, (N // q, N // q), interpolation=cv2.INTER_AREA) * 255)
 def save(n, rgb, h, soft):
     L = lin(np.clip(rgb, 0, 1)); big = np.stack([cv2.GaussianBlur(np.tile(L[..., k], (3, 3)), (0, 0), 120 * K)[N:2 * N, N:2 * N] for k in range(3)], -1); L = L / big * .25; L = .25 + (L - .25) * soft
     both(n, np.clip(L, 0, 1), np.clip(h, 0, 1).astype('f4'))

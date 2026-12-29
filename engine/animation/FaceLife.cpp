@@ -21,5 +21,5 @@ void FaceLife::update(Pose& pose,const BoneXform& root,float dt){
     if(ok(lid_[i])) pose.local[(size_t)lid_[i]].r=(sk_.bone(lid_[i]).bind.r*Quat::fromAxisAngle({1,0,0},shut*kLidClosed)).normalized();
     if(ok(fold_[i])){ const BoneXform& b=sk_.bone(fold_[i]).bind; BoneXform& o=pose.local[(size_t)fold_[i]]; o.r=(b.r*Quat::fromAxisAngle({1,0,0},shut*kLidClosed)).normalized(); o.t=b.t+b.r.rotate({0,0,-kFold*shut}); }
     if(ok(eye_[i])){ const BoneXform& b=sk_.bone(eye_[i]).bind; BoneXform& o=pose.local[(size_t)eye_[i]]; o.r=(b.r*Quat::fromAxisAngle({0,1,0},yaw_)*Quat::fromAxisAngle({1,0,0},pitch_)).normalized(); o.t=b.t+b.r.rotate({0,0,-kSink*std::min(1.f,shut*2.f)}); }
-    if(ok(mouth_[i])){ const BoneXform& b=sk_.bone(mouth_[i]).bind; pose.local[(size_t)mouth_[i]].t=b.t+b.r.rotate(Vec3{i?-.0011f:.0011f,.0019f,-.0008f}*smile_); } } }
+    if(ok(mouth_[i])){ const BoneXform& b=sk_.bone(mouth_[i]).bind; pose.local[(size_t)mouth_[i]].t=b.t+b.r.rotate(Vec3{i?-.0011f:.0011f,.0019f,-.0008f}*(smile_*cheer)); } } }
 }

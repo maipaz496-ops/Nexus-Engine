@@ -127,7 +127,8 @@ TextureId TextureManager::createCompressed(const std::string& key,const Compress
   CompressedImage c=ci; c.format=withSRGB(c.format,isSRGB(usage));
   if(!formatSupported(dev_.caps(),c.format)){ if(err) *err="device does not support this compressed format"; stats_.loadFailures++; return {}; }
   const bool streamable=streaming_.enabled&&std::max(c.width,c.height)>std::max(1u,streaming_.initialDim)&&c.levels.size()>1;
-  uint32_t cap=maxDim_?maxDim_:0xFFFFFFFFu; if(streamable) cap=std::min(cap,std::max(1u,streaming_.initialDim));
+  uint32_t cap=maxDim_?std::min(maxDim_*2,dev_.caps().maxTextureSize):0xFFFFFFFFu;      // in blocks, the double of the size still takes less memory than loose texels
+  if(streamable) cap=std::min(cap,std::max(1u,streaming_.initialDim));
   size_t first=0; { uint32_t w=c.width,h=c.height; while(first+1<c.levels.size()&&(w>cap||h>cap)){ first++; w=std::max(1u,w/2); h=std::max(1u,h/2); } }
   size_t full=0; { uint32_t w=c.width,h=c.height; for(size_t l=0;l<c.levels.size();l++){ full+=(size_t)w*h*4; w=std::max(1u,w/2); h=std::max(1u,h/2); } }
   Gpu g; if(!createGpuCompressed(c,first,key.c_str(),g)){ if(err) *err="GPU texture creation failed"; stats_.loadFailures++; return {}; }
