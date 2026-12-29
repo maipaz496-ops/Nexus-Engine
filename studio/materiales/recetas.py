@@ -41,10 +41,9 @@ def weathered(t):
 
 @material('corteza', 'Corteza', 'Bark', 'Madera', 1.0, dirt=('#140e0a', .85, 14), worn=(.25, 10))
 def bark(t):
-    at = t.warp(3, .035, 4, fv=2); at = t.warp(16, .010, 5, at, fv=7); at = t.warp(70, .0022, 4, at, fv=30); d1, d2, (a, b, c), x, y = t.cells(11, 3, 1.0, 1.0, at, True); e1, e2, (g, i, j), _, _ = t.cells(19, 9, 2.0, 1.0, at, True); f1, f2, (k, l, n), _, _ = t.cells(34, 22, 3.0, 1.0, at, True); fib = t.noise(95, 11, 7, .64, at=at); lump = t.noise(22, 7, 7, .62, at=at); grit = t.noise(210, 90, 4, .68)
-    e = (d2 - d1) * .5 + (lump - .5) * .10; plate = step(.0, .30, e); mid = step(.0, .24, (e2 - e1) * .5 + (fib - .5) * .10); small = step(.0, .28, (f2 - f1) * .5); lay = plate * 2.2 + a * 1.3 + lump * 1.6 + g * .7 * mid; k0 = floor(lay); flake = (k0 + step(.45, 1.0, lay - k0)) / 5.0
-    h = .013 * plate + .017 * flake * (.35 + .65 * plate) + .0050 * mid * plate + .0016 * small * plate + .0060 * (fib - .5) + .0016 * (grit - .5)
-    col = ramp(flake * .55 + .45 * fib + .12 * (grit - .5) - .10 * (1.0 - plate), [(.12, '#1c1410'), (.34, '#3f3025'), (.52, '#64503f'), (.70, '#86735e'), (.92, '#a8987f')]); col = hue(col, .490 + .02 * b, .62 + .45 * c, .80 + .36 * g); col = shade(col, .80 + .36 * grit); lichen = step(.57, .64, t.noise(9, det=9, rough=.70) * .8 + grit * .2) * step(.25, .7, plate); col = mix(col, ramp(grit, [(.3, '#76806a'), (.7, '#b4bba2')]), lichen * .70); col = mix(col, ramp(grit, [(.3, '#303d1c'), (.7, '#66763a')]), step(.55, .72, t.noise(4, det=8, rough=.62)) * (1.0 - .75 * plate) * .8)
+    at = t.warp(4, .022, 4, fv=2); at = t.warp(22, .007, 6, at, fv=9); at = t.warp(80, .0018, 4, at, fv=34); one = ab(t.noise(9, 2, 2.5, .45, at=at) - .5); two = ab(t.noise(15, 3, 3, .5, at=at) - .5); three = ab(t.noise(30, 8, 3, .5, at=at) - .5); furrow = low(step(.004, .105, one), .30 + .70 * step(.002, .070, two)); chap = step(.0, .050, three); f1, f2, (k, l, n), _, _ = t.cells(21, 15, 3.0, 1.0, at, True); cross_ = step(.0, .16, (f2 - f1) * .5); fib = t.noise(100, 10, 7, .64, at=at); lump = t.noise(20, 6, 7, .62, at=at); grit = t.noise(210, 100, 4, .68)
+    lay = furrow * 2.0 + lump * 3.4 + fib * .5; k0 = floor(lay); flake = (k0 + step(.35, 1.0, lay - k0)) / 5.4; h = .017 * furrow + .012 * flake * (.3 + .7 * furrow) + .0040 * chap * furrow + .0030 * cross_ * furrow + .0060 * (fib - .5) + .0018 * (grit - .5)
+    col = ramp(flake * .46 + .34 * fib + .16 * furrow + .16 * (grit - .5), [(.16, '#1e1611'), (.36, '#40322a'), (.52, '#66564a'), (.68, '#857565'), (.90, '#aa9d8a')]); col = mix(col, '#7c4e34', step(.52, .72, t.noise(14, 5, 6, .6)) * (1.0 - furrow * .4) * .40); col = shade(col, .74 + .24 * k * cross_ + .36 * grit); lichen = step(.57, .64, t.noise(9, det=9, rough=.70) * .8 + grit * .2) * step(.3, .8, furrow); col = mix(col, ramp(grit, [(.3, '#7a846c'), (.7, '#b6bda4')]), lichen * .65); col = mix(col, ramp(grit, [(.3, '#35421f'), (.7, '#6b7b3e')]), step(.56, .72, t.noise(5, 4, 8, .62)) * (1.0 - .7 * furrow) * .7)
     return col, h, .86 + .1 * (1.0 - fib), 0.0, 0.0
 
 
@@ -100,9 +99,11 @@ def veins(t, f, at, width, plus=None, det=4.0):
 
 @material('marmol_blanco', 'Mármol blanco', 'White marble', 'Piedra', 2.0)
 def marble(t):
-    at = t.warp(2, .11, 5); a2 = t.warp(7, .034, 7, at); a3 = t.warp(26, .006, 6, a2); wide = t.noise(5, det=4); big = lines(t, 3, a3, .004 + .030 * wide * wide * wide, 1.0); halo = lines(t, 3, t.warp(12, .02, 5, a2), .16, 1.0); mid = lines(t, 6, a3, .006 + .012 * wide, 2.0) * step(.46, .60, t.noise(4, det=4)); hair = lines(t, 11, t.warp(30, .008, 5, a2), .006, 3.0) * step(.48, .62, t.noise(5, det=3)); cloud = t.noise(4, det=9, rough=.62, at=a2); fine = t.noise(190, det=5, rough=.64); here = step(.36, .60, t.noise(3, det=4))
-    col = ramp(cloud * .85 + fine * .15, [(.28, '#b4b7bb'), (.42, '#d3d5d6'), (.56, '#e9e9e7'), (.80, '#f5f3ef')]); smoke = veins(t, 3, a2, .075, det=6.0) * step(.38, .62, t.noise(4, det=3)); wisp = veins(t, 6, a3, .022, det=6.0) * step(.44, .62, t.noise(4, det=3)); fade = step(.44, .60, t.noise(4, det=5)); col = mix(col, '#8f959d', halo * here * .60); col = mix(col, '#8b9199', smoke * .55 + wisp * .45); col = mix(col, ramp(fine, [(.3, '#474c54'), (.7, '#7f858e')]), big * fade * .88); col = mix(col, '#7d838b', mid * fade * .45); col = mix(col, '#a08f76', hair * .30); col = shade(col, .93 + .11 * fine)
-    return col, .00006 * (t.noise(9, det=5) - .5) - .00004 * big, .10 + .05 * t.noise(7, det=6) + .05 * big, 0.0, 0.0
+    at = t.warp(2, .13, 6); a2 = t.warp(8, .034, 8, at); a3 = t.warp(30, .007, 6, a2); fine = t.noise(190, det=5, rough=.64); cloud = t.noise(5, det=10, rough=.64, at=a2); on = [step(.40, .60, t.noise(f, det=4)) for f in (3, 4, 5)]
+    def vein(f, at, w): n = ab(t.noise(f, det=3, rough=.45, at=at) - .5); return 1.0 - step(0.0, w, n), 1.0 - step(0.0, w * 9.0, n)
+    v1, s1 = vein(3, a2, .010); v2, s2 = vein(5, a3, .006); v3, s3 = vein(9, a3, .004); w = lines(t, 3, a3, .010, 1.0) * step(.50, .62, t.noise(4, det=5))
+    col = ramp(cloud * .88 + fine * .12, [(.30, '#b9bcc0'), (.44, '#d8dadb'), (.57, '#ebebe9'), (.80, '#f6f4f0')]); col = mix(col, '#9aa0a8', (s1 * on[0] * .50 + s2 * on[1] * .30) * step(.25, .7, cloud)); col = mix(col, ramp(fine, [(.3, '#4a4f57'), (.7, '#868c95')]), clamp(v1 * on[0] * .85 + v2 * on[1] * .65 + w * .55)); col = mix(col, '#a3967f', v3 * on[2] * .50); col = shade(col, .93 + .11 * fine)
+    return col, .00006 * (t.noise(9, det=5) - .5) - .00004 * v1 * on[0], .10 + .05 * t.noise(7, det=6) + .05 * v1, 0.0, 0.0
 
 
 @material('marmol_negro', 'Mármol negro con oro', 'Black marble with gold', 'Piedra', 2.0)

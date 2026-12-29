@@ -25,7 +25,6 @@ int keyOf(unsigned short c){
 void key(int k,bool down){ if(!k) return; put({Event::Key,k,down}); auto it=std::find(held.begin(),held.end(),k); if(down&&it==held.end()) held.push_back(k); if(!down&&it!=held.end()) held.erase(it); }
 void letGo(){ for(int k:std::vector<int>(held)) key(k,false); }      // the Mac does not tell when a key is let go together with the command key
 void measure(){ if(!view) return; const CGFloat k=win.backingScaleFactor; const NSSize z=view.bounds.size; const uint32_t w=(uint32_t)lround(z.width*k), h=(uint32_t)lround(z.height*k); if(w!=W||h!=H||scale!=(float)k){ W=w; H=h; scale=(float)k; sized=true; layer.contentsScale=k; } }
-void picture(){ std::vector<uint8_t> px; uint32_t w=0,h=0; if(!dev->readbackDrawable(px,w,h)) return; if(FILE* f=std::fopen("ragon-mac.ppm","wb")){ std::fprintf(f,"P6 %u %u 255\n",w,h); std::vector<uint8_t> t((size_t)w*h*3); for(size_t i=0;i<(size_t)w*h;i++) for(size_t z=0;z<3;z++) t[i*3+z]=px[i*4+2-z]; std::fwrite(t.data(),1,t.size(),f); std::fclose(f); } }
 void begin(){
   std::string err; busy=true; try{
     setPlatformImageDecoder(&platform::decodeWithImageIO); dev=rhi::createMetalDeviceForLayer(layer,W,H); if(!dev){ dead="Metal no está disponible en esta Mac."; busy=false; return; }
@@ -39,7 +38,7 @@ void frame(){
     if(limit&&frames==20) app->create("Prueba",1); if(limit&&frames==limit/2) app->create("Isla",3); const auto t=Clock::now(); const float dt=std::chrono::duration<float>(t-last).count(); last=t; app->frame(dt>0?std::min(dt,.1f):.016f); frames++; if((kept+=dt)>60&&app->editor().dirty()&&!app->editor().isPlaying()&&app->editor().project().isOpen()){ kept=0; app->keep(); }
     if(frames%300==0){ const auto d=rhi::metalDiagnostics(*dev); NSLog(@"Ragon frame %d, gpu %.1f ms, %u errors",frames,dev->lastGpuFrameMs(),d.commandBufferErrors+d.pipelineFailures+d.missingFunctions); for(size_t i=0;i<d.messages.size()&&i<4;i++) NSLog(@"Ragon %s",d.messages[i].c_str()); }
   } catch(const std::exception& e){ dead=e.what(); }
-  busy=false; if(limit&&frames==limit) picture(); if(app->quit||(limit&&frames>=limit)) over=true; }
+  busy=false; if(app->quit||(limit&&frames>=limit)) over=true; }
 void finish(){ if(app&&dead.empty()&&!limit&&app->editor().dirty()&&app->editor().project().isOpen()){ if(app->editor().isPlaying()) app->editor().perform("play.stop"); app->keep(); } app.reset(); dev.reset(); }      // closing never loses the work
 }
 @interface Surface : NSView @end
