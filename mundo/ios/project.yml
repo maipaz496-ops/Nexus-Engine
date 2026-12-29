@@ -15,7 +15,7 @@ targets:
       - { path: ../../platform/ios/Shaders }                                  # made by tools/shaders/build_metal.py
       - { path: ../../royale/android/app/src/main/res/font, type: folder }
       - { path: ../android/app/src/main/res/drawable-nodpi, type: folder }
-      - { path: build/mundo, type: folder }                                 # the files of the game: tools/reunir.sh
+      - { path: build/datos, type: folder }                                 # the files of the game: tools/reunir.sh
     dependencies: [{ sdk: Metal.framework }, { sdk: MetalKit.framework }, { sdk: QuartzCore.framework }, { sdk: AVFoundation.framework }, { sdk: AVFAudio.framework }, { sdk: CoreText.framework }, { sdk: UIKit.framework }, { sdk: CoreGraphics.framework }]
     settings:
       base:

@@ -1,7 +1,7 @@
 #!/bin/bash
 # armar.sh phone|sim   On a Mac: the files, the project and the app -> build/<which>/Mundo.app, and build/MUNDO.ipa (unsigned) for the phone
 set -eo pipefail; cd "$(dirname "$0")"; W=$1; mkdir -p build; if [ "$W" = sim ]; then SDK=iphonesimulator; ARCH=x86_64; else SDK=iphoneos; ARCH=arm64; fi
-[ -d build/mundo/mundo ] || NX_ASTC=1 NX_NO_SPV=1 bash ../tools/reunir.sh "$PWD/build/mundo"
+[ -d build/datos/mundo ] || NX_ASTC=1 NX_NO_SPV=1 bash ../tools/reunir.sh "$PWD/build/datos"
 I=build/Assets.xcassets/AppIcon.appiconset; mkdir -p $I; sips -s format jpeg -z 1024 1024 ../android/app/src/main/res/drawable/icon.png --out build/i.jpg > /dev/null; sips -s format png build/i.jpg --out $I/icon.png > /dev/null      # an icon may not have transparency
 echo '{"images":[{"filename":"icon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > $I/Contents.json; echo '{"info":{"author":"xcode","version":1}}' > build/Assets.xcassets/Contents.json
 xcodegen generate -q

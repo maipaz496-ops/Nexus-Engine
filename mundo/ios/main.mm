@@ -60,7 +60,7 @@ void pause(bool p){ std::unique_lock<std::mutex> l(g.mu); g.paused=p; g.cv.notif
   CAMetalLayer* l=(CAMetalLayer*)game_.layer; l.contentsScale=k; l.opaque=YES; const uint32_t w=(uint32_t)lround(b.width*k), h=(uint32_t)lround(b.height*k); const UIEdgeInsets e=self.view.safeAreaInsets; const float inset=(float)(MAX(e.left,e.right)*.80*k);
   std::unique_lock<std::mutex> q(g.mu); if(g.started){ if(g.w!=w||g.h!=h||g.inset!=inset){ g.w=w; g.h=h; g.inset=inset; g.sized=true; } return; }
   NSFileManager* f=NSFileManager.defaultManager; NSURL* d=[[f URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject URLByAppendingPathComponent:@"save"]; [f createDirectoryAtURL:d withIntermediateDirectories:YES attributes:nil error:nil];
-  g.started=true; g.w=w; g.h=h; g.inset=inset; g.layer=l; g.save=d.path.UTF8String; g.assets=[NSBundle.mainBundle.bundlePath stringByAppendingString:@"/mundo"].UTF8String; q.unlock();
+  g.started=true; g.w=w; g.h=h; g.inset=inset; g.layer=l; g.save=d.path.UTF8String; g.assets=[NSBundle.mainBundle.bundlePath stringByAppendingString:@"/datos"].UTF8String; q.unlock();
   pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setstacksize(&a,8u<<20); pthread_attr_setdetachstate(&a,PTHREAD_CREATE_DETACHED); pthread_t t; pthread_create(&t,&a,entry,nullptr); pthread_attr_destroy(&a); }
 - (void)poll {
   std::string s; { std::lock_guard<std::mutex> l(g.mu); s=g.status; }

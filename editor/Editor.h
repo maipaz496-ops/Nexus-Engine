@@ -134,7 +134,7 @@ public:
   bool undo(); bool redo();
   bool canUndo()const{ return !undo_.empty(); } bool canRedo()const{ return !redo_.empty(); }
   std::string undoLabel()const{ return undo_.empty()?"":undo_.back().label; } std::string redoLabel()const{ return redo_.empty()?"":redo_.back().label; }
-  size_t undoDepth()const{ return undo_.size(); } uint64_t undoSerial()const{ return pushed_; } void joinUndo(uint64_t since,const std::string& label);      // joinUndo: everything done since that serial becomes one step (a brush stroke)
+  size_t undoDepth()const{ return undo_.size(); } uint64_t undoSerial()const{ return pushed_; } void forgetHistory(){ undo_.clear(); redo_.clear(); } void forgetLast(){ if(!undo_.empty()) undo_.pop_back(); } void joinUndo(uint64_t since,const std::string& label);      // joinUndo: everything done since that serial becomes one step (a brush stroke)
 
   // ---------------------------------------------------------------- viewport
   Tool tool=Tool::Move; Space space=Space::Global; SnapSettings snap;

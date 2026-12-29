@@ -16,7 +16,7 @@ targets:
       - { path: ../../platform/ios/App/ImageIODecoder.mm }
       - { path: ../../platform/ios/App/AppleAudioBackend.mm }
       - { path: ../../platform/ios/Shaders }                                  # made by tools/shaders/build_metal.py
-      - { path: build/ragon, type: folder }                                  # fonts, ground pictures, materials: tools/reunir.sh
+      - { path: build/datos, type: folder }                                  # fonts, ground pictures, materials: tools/reunir.sh
     dependencies: [{ sdk: Metal.framework }, { sdk: MetalKit.framework }, { sdk: QuartzCore.framework }, { sdk: AVFoundation.framework }, { sdk: AVFAudio.framework }, { sdk: ImageIO.framework }, { sdk: UIKit.framework }, { sdk: CoreGraphics.framework }, { sdk: UniformTypeIdentifiers.framework }]
     settings:
       base:
