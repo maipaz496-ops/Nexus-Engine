@@ -24,7 +24,7 @@ int main(int c,char** v){
   rhi::VulkanDeviceDesc d; d.width=g.width; d.height=g.height; d.shaderManifest=v[1]; d.enableValidation=std::getenv("NX_VALID")!=nullptr; std::string e; auto dev=rhi::createVulkanDevice(d,&e); 
 #endif
   if(!dev){ std::printf("device: %s\n",e.c_str()); return 1; } int bad=0;
-  { Game game; if(!game.start(*dev,g,e)){ std::printf("start: %s\n",e.c_str()); return 1; } if(game.island().dark()) std::printf("%zu models without their light\n",game.island().dark()); game.showStats=std::getenv("NX_STATS")!=nullptr; const float W=(float)g.width, H=(float)g.height, u=std::min(W,H)/720.f; std::string line; bool stick=false; std::vector<float> pcm;
+  { Game game; if(!game.start(*dev,g,e)){ std::printf("start: %s\n",e.c_str()); return 1; } if(game.island().dark()) std::printf("%zu models without their light\n",game.island().dark()); game.showStats=std::getenv("NX_STATS")!=nullptr; if(const char* in=std::getenv("NX_INSET")) game.resize(g.width,g.height,(float)std::atof(in)); const float W=(float)g.width, H=(float)g.height, u=std::min(W,H)/720.f; std::string line; bool stick=false; std::vector<float> pcm;
     while(std::getline(std::cin,line)){ std::istringstream in(line); std::string k; in>>k; float x=0,y=0,z=0; Ui& ui=game.ui();
       if(k=="run"){ int n=1; in>>n; const bool draw=std::getenv("NX_FAST")==nullptr; (void)draw; for(int i=0;i<n;i++){ game.frame(1.f/30.f); pcm.resize(pcm.size()+3200); game.sounds().pump(&pcm[pcm.size()-3200],1600); } }
       else if(k=="hold"){ in>>x>>y; const float bx=190*u, by=H-190*u; if(!stick){ ui.touch(1,0,bx,by); stick=true; } ui.touch(1,1,bx+x*92*u,by-y*92*u); } else if(k=="free"){ ui.touch(1,2,0,0); stick=false; }
