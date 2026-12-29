@@ -1,0 +1,7 @@
+device: Apple Paravirtual device (Metal)
+rules: C# 14, .NET 10.0.16, osx-x64
+at -200.00 4.02 -130.00 speed 0.00 stance 0 Idle | 
+slot|3|Manos libres||1|7|0|
+kills|0
+bag|0/100 | cam 3.10 | hp 100 breath 1.00 | drawn 668 tris 202696 calls 220 cpu 10.1 | shadows 2 views 22 casters, sun -0.83 0.54 0.13, 1 lights, 12017 drawables
+validation errors: 0
