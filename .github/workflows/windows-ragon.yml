@@ -1,0 +1,49 @@
+name: RAGON Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: ["windows-ragon*"]
+concurrency: { group: "windows-ragon-${{ github.ref }}", cancel-in-progress: true }
+permissions:
+  contents: write   # only to leave the program and the pictures on the branch `ragon-windows`
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 glslang-tools spirv-tools spirv-cross
+      - run: python3 tools/shaders/build_hlsl.py --check || echo "::warning::the HLSL differs with this version of the tools"
+      - name: The program, with DirectX 12
+        run: |
+          cmake -S . -B b -DCMAKE_TOOLCHAIN_FILE=$PWD/studio/windows/mingw.cmake -DCMAKE_BUILD_TYPE=Release -DNX_BUILD_TESTS=OFF -DNX_CXX_STANDARD=20
+          cmake --build b -j4 --target ragon ragon_preview; x86_64-w64-mingw32-strip b/studio/*.exe
+          NX_NO_SPV=1 studio/tools/reunir.sh $PWD/prog/datos; rm -rf prog/datos/shaders; cp b/studio/RAGON.exe studio/windows/LEEME.txt prog/; cp b/studio/ragon_preview.exe .; ls -la prog
+      - uses: actions/upload-artifact@v4
+        with: { name: half, path: "prog\nragon_preview.exe", compression-level: 1, retention-days: 2 }
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: half }
+      - run: python tools/shaders/dxc.py prog/datos/shaders
+      - name: The debug layer of DirectX
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: pwsh
+        run: Add-WindowsCapability -Online -Name "Tools.Graphics.DirectX~~~~0.0.1.0"
+      - name: Pictures from DirectX 12 (the software GPU of Windows)
+        run: |
+          mkdir -p pub casa; export NX_WARP=1 NX_VALID=1; timeout 1500 ./ragon_preview.exe prog/datos/shaders prog/datos casa pub/ 1600x900 1 < studio/tests/pc.txt > pub/pc.log 2>&1 || echo "::warning::the pictures ended badly"; tail -40 pub/pc.log
+      - name: Open the program itself
+        run: |
+          export NX_WARP=1 NX_FRAMES=60 NX_SIZE=1600x900; timeout 600 ./prog/RAGON.exe; echo "exit $?" | tee pub/salida.txt; cp "$LOCALAPPDATA/RAGON/ragon.log" pub/ || true; cat pub/ragon.log || true; mv prog/ragon.ppm pub/ventana.ppm || true
+      - name: Leave everything on the orphan branch ragon-windows
+        if: always()
+        run: |
+          pip install pillow -q; python -c "import glob,os;from PIL import Image;[(Image.open(f).save(f[:-4]+'.jpg',quality=93),os.remove(f)) for f in glob.glob('pub/*.ppm')]"; mv prog RAGON; 7z a -tzip -mx=7 RAGON-Windows.zip RAGON > /dev/null; split -b 90m RAGON-Windows.zip pub/RAGON-Windows.zip.; cd pub; echo "Built from $GITHUB_SHA" > README.md; ls -la
+          git init -q -b ragon-windows && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "RAGON Windows $GITHUB_SHA"; git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" ragon-windows

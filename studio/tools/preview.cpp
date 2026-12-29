@@ -1,14 +1,24 @@
 // RAGON without a window: a script on stdin, pictures out.   ragon_preview <manifest> <assets> <home> <out prefix> [WxH] [scale] [phone]
 //   run n | new name sample | open folder | click x y | drag x y x y | finger x y | fdrag x y x y | right x y dx dy | do action {json} | tab name | shot name | say panel        (units of the interface, not pixels)
 #include "studio.h"
+#ifdef NX_D3D12
+#include "rhi/d3d12/D3D12Device.h"
+#else
 #include "rhi/vulkan/VulkanDevice.h"
+#endif
 #include <cstdio>
 #include <iostream>
 #include <sstream>
 #include <thread>
 using namespace nx;
 int main(int c,char** v){
-  if(c<5) return 2; ragon::StudioDesc g; g.assets=v[2]; g.home=v[3]; if(c>5) std::sscanf(v[5],"%ux%u",&g.width,&g.height); if(c>6) g.scale=(float)std::atof(v[6]); g.phone=c>7; rhi::VulkanDeviceDesc d; d.width=g.width; d.height=g.height; d.shaderManifest=v[1]; d.enableValidation=std::getenv("NX_VALID")!=nullptr; std::string e; auto dev=rhi::createVulkanDevice(d,&e); if(!dev){ std::printf("device: %s\n",e.c_str()); return 1; } g.gpu=dev->deviceName(); if(g.phone){ g.left=g.right=44*g.scale; }
+  if(c<5) return 2; ragon::StudioDesc g; g.assets=v[2]; g.home=v[3]; if(c>5) std::sscanf(v[5],"%ux%u",&g.width,&g.height); if(c>6) g.scale=(float)std::atof(v[6]); g.phone=c>7; std::string e;
+#ifdef NX_D3D12
+  rhi::D3D12DeviceDesc d; d.width=g.width; d.height=g.height; d.shaders=v[1]; d.software=std::getenv("NX_WARP")!=nullptr; d.debug=std::getenv("NX_VALID")!=nullptr; auto dev=rhi::createD3D12Device(d,&e);
+#else
+  rhi::VulkanDeviceDesc d; d.width=g.width; d.height=g.height; d.shaderManifest=v[1]; d.enableValidation=std::getenv("NX_VALID")!=nullptr; auto dev=rhi::createVulkanDevice(d,&e);
+#endif
+  if(!dev){ std::printf("device: %s\n",e.c_str()); return 1; } g.gpu=dev->deviceName(); if(g.phone){ g.left=g.right=44*g.scale; }
   { ragon::Studio s(*dev); if(!s.start(g,e)){ std::printf("start: %s\n",e.c_str()); return 1; } const auto run=[&](int n){ for(int i=0;i<n;i++) s.frame(1.f/30); }; const float k=g.scale; std::string line; while(std::getline(std::cin,line)){ std::istringstream in(line); std::string w; in>>w; float x=0,y=0,a=0,b=0;
       if(w=="run"){ int n=1; in>>n; run(n); } else if(w=="wait"){ int n=1; in>>n; for(int i=0;i<n;i++){ std::this_thread::sleep_for(std::chrono::milliseconds(200)); run(1); } } else if(w=="new"){ std::string n; int q=0; in>>n>>q; std::printf("new %s: %d\n",n.c_str(),s.create(n,q)); } else if(w=="open"){ std::string f; std::getline(in>>std::ws,f); std::printf("open: %d\n",s.open(f)); } else if(w=="tab"){ std::string n; in>>n; s.tab(n); run(2); }
       else if(w=="click"||w=="right"||w=="drag"){ in>>x>>y>>a>>b; const int q=w=="right"?1:0; s.mouse(x*k,y*k); run(2); s.button(q,true); run(1); if(w!="click"){ const float ex=w=="drag"?a:x+a, ey=w=="drag"?b:y+b; for(int i=1;i<=6;i++){ s.mouse((x+(ex-x)*(float)i/6)*k,(y+(ey-y)*(float)i/6)*k); run(1); } } s.button(q,false); run(2); }

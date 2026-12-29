@@ -1,0 +1,14 @@
+RAGON 0.1 para Windows 10 y 11 (64 bits)
+
+1. Descomprimí la carpeta entera (clic derecho, Extraer todo).
+2. Abrí RAGON.exe. La primera vez Windows puede avisar que no conoce el programa:
+   "Más información" y después "Ejecutar de todas formas".
+3. Necesita una placa de video con DirectX 12.
+
+Tus proyectos quedan en Documentos\RAGON.
+Si algo falla, el detalle queda en %LOCALAPPDATA%\RAGON\ragon.log
+
+Mouse: clic elige, clic derecho y mover gira la cámara, rueda acerca.
+F11: pantalla completa.
+
+AETHER INTERACTIVE

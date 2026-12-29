@@ -1,0 +1,17 @@
+run 5
+shot 1-inicio
+new Prueba 1
+run 12
+click 790 330
+run 4
+shot 2-fisica
+do play.start
+run 60
+shot 3-jugando
+do play.stop
+new Sierra 2
+run 16
+shot 4-montanas
+new Isla 3
+run 16
+shot 5-isla
