@@ -184,6 +184,13 @@ if(NX_BUILD_VULKAN AND Vulkan_FOUND)
     add_test(NAME vulkan COMMAND vulkan_tests)
   endif()
 endif()
+# DirectX 12, native (Windows only): the shaders come from tools/shaders/build_hlsl.py
+if(WIN32)
+  add_library(nexus_rhi_d3d12 STATIC engine/rhi/d3d12/D3D12Device.cpp)
+  target_include_directories(nexus_rhi_d3d12 PUBLIC engine)
+  target_link_libraries(nexus_rhi_d3d12 PUBLIC d3d12 dxgi)
+  target_compile_options(nexus_rhi_d3d12 PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
+endif()
 # ---- E03 end ----
 #
 #
@@ -206,7 +213,7 @@ if(NX_BUILD_VULKAN AND Vulkan_FOUND)
   endif()
 endif()
 # ---- E04 end ----
-if(NX_BUILD_VULKAN AND Vulkan_FOUND)
+if(WIN32 OR (NX_BUILD_VULKAN AND Vulkan_FOUND))
   add_subdirectory(royale)
 endif()
 #

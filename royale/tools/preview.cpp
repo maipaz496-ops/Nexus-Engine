@@ -7,6 +7,8 @@
 #include "core/Profiler.h"
 #ifdef NX_METAL      // the same pictures from the Metal code of the iPhone: the first argument is the .metallib
 #include "MetalPreview.h"
+#elif defined NX_D3D12      // from the DirectX 12 code of Windows: the first argument is the folder of the shaders
+#include "rhi/d3d12/D3D12Device.h"
 #else
 #include "rhi/vulkan/VulkanDevice.h"
 #endif
@@ -17,9 +19,11 @@
 #include <sstream>
 using namespace royale;
 int main(int c,char** v){
-  if(c<6){ std::printf("usage: preview manifest assets save rules out [WxH] [lite|high]\n"); return 2; } GameDesc g; g.assets=v[2]; g.save=v[3]; g.rules=v[4]; g.fixedResolution=true; g.seed=7; g.log=[](const char* s){ std::printf("%s\n",s); }; if(c>6) std::sscanf(v[6],"%ux%u",&g.width,&g.height); if(c>7) g.lite=std::string(v[7])!="high"; if(const char* q=std::getenv("NX_LEVEL")) std::sscanf(q,"%d,%f",&g.hold,&g.holdScale);
+  if(c<6){ std::printf("usage: preview manifest assets save rules out [WxH] [lite|high]\n"); return 2; } GameDesc g; g.assets=v[2]; g.save=v[3]; g.rules=v[4]; g.fixedResolution=true; g.seed=7; g.log=[](const char* s){ std::printf("%s\n",s); }; if(c>6) std::sscanf(v[6],"%ux%u",&g.width,&g.height); g.pc=std::getenv("NX_PC")!=nullptr; if(c>7) g.lite=std::string(v[7])!="high"; if(const char* q=std::getenv("NX_LEVEL")) std::sscanf(q,"%d,%f",&g.hold,&g.holdScale);
 #ifdef NX_METAL
   std::string e; auto dev=MetalPreview::create(g.width,g.height,v[1],&e); g.gpu="Apple"; 
+#elif defined NX_D3D12
+  rhi::D3D12DeviceDesc d; d.width=g.width; d.height=g.height; d.shaders=v[1]; d.software=std::getenv("NX_WARP")!=nullptr; d.debug=std::getenv("NX_VALID")!=nullptr; std::string e; auto dev=rhi::createD3D12Device(d,&e); if(dev) std::printf("%s on %s\n",dev->backendName(),dev->deviceName().c_str());
 #else
   rhi::VulkanDeviceDesc d; d.width=g.width; d.height=g.height; d.shaderManifest=v[1]; d.enableValidation=std::getenv("NX_VALID")!=nullptr; std::string e; auto dev=rhi::createVulkanDevice(d,&e); 
 #endif
