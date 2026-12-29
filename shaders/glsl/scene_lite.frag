@@ -45,6 +45,9 @@ const bool kGround = false;
 layout(set = 2, binding = 2) uniform mediump texture2D tMetal;
 layout(set = 2, binding = 5) uniform mediump texture2D tEmissive;
 layout(set = 2, binding = 7) uniform texture2D tAtlas;
+#ifdef NX_PC      // computers with a card of their own (tools/shaders/build_hlsl.py): what corners keep of the light, worked out from the picture itself
+layout(set = 2, binding = 10) uniform mediump texture2D tCorner;
+#endif
 layout(set = 2, binding = 14) uniform mediump texture2D tSunMap;
 layout(set = 3, binding = 0) uniform sampler smp;
 layout(set = 3, binding = 2) uniform samplerShadow cmp;
@@ -70,6 +73,13 @@ mediump float sunShadow(uint li, vec3 N) {
   vec2 uv = c.xy * vec2(0.5, -0.5) + 0.5; if (any(greaterThan(abs(uv - 0.5), vec2(0.5))) || c.z > 1.0) return wide;
   vec4 r = views[vi].atlasRect; float t = f.shadowParams.x; uv = clamp(r.xy + uv * r.zw, r.xy + 2.0 * t, r.xy + r.zw - 2.0 * t);
   if (THRIFT) return min(wide, mix(1.0, texture(sampler2DShadow(tAtlas, cmp), vec3(uv, c.z)), fade * lights[li].spot.w));
+#ifdef NX_PC   // sharp where a thing touches the ground, softer the further the shadow falls: looks for what is in the way, then opens the kernel by how far it stands
+  { float turn = 6.2831853 * ign(gl_FragCoord.xy), ct = cos(turn), st = sin(turn), far_ = 0.0, hits = 0.0, texelW = max(views[vi].params.x, 1e-4), range = 1.0 / max(length(vec3(views[vi].viewProj[0].z, views[vi].viewProj[1].z, views[vi].viewProj[2].z)), 1e-6), gap = 0.03 / range, reach = clamp(0.34 / texelW, 2.0, 26.0) * t; vec2 lo = r.xy + 1.5 * t, hi = r.xy + r.zw - 1.5 * t, sz = vec2(1.0 / t);
+    for (int i = 0; i < 12; i++) { float q = sqrt((float(i) + 0.5) / 12.0), w = float(i) * 2.3999632; vec2 o = vec2(cos(w), sin(w)) * q; o = vec2(o.x * ct - o.y * st, o.x * st + o.y * ct); float z = texelFetch(sampler2D(tAtlas, smp), ivec2(clamp(uv + o * reach, lo, hi) * sz), 0).r; if (z < c.z - gap) { far_ += z; hits += 1.0; } }
+    if (hits < 0.5) return wide; float metres = (c.z - far_ / hits) * range, soft = clamp(metres * 0.030 / texelW, max(kTap * 1.6, 0.9), 22.0) * t; float s2 = 0.0;
+    for (int i = 0; i < 24; i++) { float q = sqrt((float(i) + 0.5) / 24.0), w = float(i) * 2.3999632; vec2 o = vec2(cos(w), sin(w)) * q; o = vec2(o.x * ct - o.y * st, o.x * st + o.y * ct); s2 += texture(sampler2DShadow(tAtlas, cmp), vec3(clamp(uv + o * soft, lo, hi), c.z)); }
+    return min(wide, mix(1.0, s2 / 24.0, fade * lights[li].spot.w)); }
+#endif
   mediump float s = 0.0;                                   // 4 bilinear comparisons = a smooth 3x3 texel kernel
   s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-kTap, -kTap) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(kTap, -kTap) * t, c.z));
   s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-kTap, kTap) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(kTap, kTap) * t, c.z));
@@ -368,6 +378,9 @@ void main() {
   mediump vec3 amb = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.5 + 0.5 * N.y) * f.skyZenith.w;
 #ifdef NX_BAKED   // corners and rooms get less of the sky; lamps reach what is near them
   { mediump float open_ = 0.12 + 0.88 * vUV1.x; amb *= mix(vec3(0.92, 0.90, 0.86) * open_, vec3(open_), open_); lit += vec3(1.0, 0.80, 0.55) * (vUV1.y * 1.35); }
+#endif
+#if defined(NX_PC) && !defined(NX_TRANSLUCENT)
+  if (f.aoParams.x > 0.5) { mediump float corner = textureLod(sampler2D(tCorner, smp), gl_FragCoord.xy / f.cameraParams.zw, 0.0).r; amb *= mix(vec3(corner * corner, corner, corner) , vec3(corner), 0.6 + 0.4 * corner); lit *= 0.55 + 0.45 * corner; }
 #endif
 #ifdef NX_CHAR   // never a black cut-out: a soft light from the camera where no other light falls, and a rim from the sky behind
 #ifdef NX_SKIN   // shut-in places keep a warm rest of the light that bounces between skin and skin; the down of the skin shows as a breath of light on the outline

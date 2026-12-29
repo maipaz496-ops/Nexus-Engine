@@ -9,9 +9,9 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 OUT = os.path.join(ROOT, "platform", "windows", "Shaders")
 def main():
     tmp = tempfile.mkdtemp(prefix="nxhl_")
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "shaders", "build_shaders.py"), "--out", tmp], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "shaders", "build_shaders.py"), "--pc", "--out", tmp], capture_output=True, text=True)
     if r.returncode: print(r.stdout + r.stderr); return 1
-    fn = json.load(open(os.path.join(ROOT, "shaders", "manifest.json")))["functions"]
+    fn = json.load(open(os.path.join(tmp, "manifest.json")))["functions"]
     files, table, bad = {}, [], 0
     for n, f in sorted(fn.items()):
         c = subprocess.run(["spirv-cross", os.path.join(tmp, n + ".spv"), "--hlsl", "--shader-model", "60", "--hlsl-support-nonzero-basevertex-baseinstance", "--hlsl-basevertex-baseinstance-binding", "15", "9"], capture_output=True, text=True)

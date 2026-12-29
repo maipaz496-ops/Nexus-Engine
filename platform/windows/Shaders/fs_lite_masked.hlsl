@@ -70,8 +70,8 @@ cbuffer NxFrameBlock : register(b1, space1)
 
 ByteAddressBuffer _382 : register(t5, space1);
 ByteAddressBuffer _499 : register(t6, space1);
-ByteAddressBuffer _819 : register(t2, space1);
-ByteAddressBuffer _831 : register(t3, space1);
+ByteAddressBuffer _1075 : register(t2, space1);
+ByteAddressBuffer _1087 : register(t3, space1);
 Texture2D<float4> tSunMap : register(t14, space2);
 SamplerState smp : register(s0, space3);
 Texture2D<float4> tAtlas : register(t7, space2);
@@ -80,6 +80,7 @@ Texture2D<float4> tBase : register(t0, space2);
 Texture2D<float4> tMetal : register(t2, space2);
 Texture2D<float4> tEmissive : register(t5, space2);
 Texture2D<float4> tNormal : register(t1, space2);
+Texture2D<float4> tCorner : register(t10, space2);
 
 static float4 gl_FragCoord;
 static bool gl_FrontFacing;
@@ -262,17 +263,50 @@ float sunShadow(uint li, float3 N)
         float _605 = min(wide, lerp(1.0f, tAtlas.SampleCmp(cmp, _594.xy, _594.z), fade * asfloat(_382.Load(li * 80 + 60))));
         return _605;
     }
-    float s = 0.0f;
-    float3 _621 = float3(uv + ((-0.5f).xx * t), c.z);
-    s += tAtlas.SampleCmp(cmp, _621.xy, _621.z);
-    float3 _637 = float3(uv + (float2(0.5f, -0.5f) * t), c.z);
-    s += tAtlas.SampleCmp(cmp, _637.xy, _637.z);
-    float3 _654 = float3(uv + (float2(-0.5f, 0.5f) * t), c.z);
-    s += tAtlas.SampleCmp(cmp, _654.xy, _654.z);
-    float3 _670 = float3(uv + (0.5f.xx * t), c.z);
-    s += tAtlas.SampleCmp(cmp, _670.xy, _670.z);
-    float _684 = lerp(wide, s * 0.25f, fade * asfloat(_382.Load(li * 80 + 60)));
-    return _684;
+    float2 param_3 = gl_FragCoord.xy;
+    float turn = 6.283185482025146484375f * ign(param_3);
+    float ct = cos(turn);
+    float st = sin(turn);
+    float far_ = 0.0f;
+    float hits = 0.0f;
+    float texelW = max(asfloat(_499.Load(vi * 96 + 80)), 9.9999997473787516355514526367188e-05f);
+    float range = 1.0f / max(length(float3(asfloat(_499.Load(vi * 96 + 8)), asfloat(_499.Load(vi * 96 + 24)), asfloat(_499.Load(vi * 96 + 40)))), 9.9999999747524270787835121154785e-07f);
+    float gap = 0.02999999932944774627685546875f / range;
+    float reach = clamp(0.3400000035762786865234375f / texelW, 2.0f, 26.0f) * t;
+    float2 lo = r.xy + (1.5f * t).xx;
+    float2 hi = (r.xy + r.zw) - (1.5f * t).xx;
+    float2 sz = (1.0f / t).xx;
+    for (int i = 0; i < 12; i++)
+    {
+        float q = sqrt((float(i) + 0.5f) / 12.0f);
+        float w = float(i) * 2.3999631404876708984375f;
+        float2 o = float2(cos(w), sin(w)) * q;
+        o = float2((o.x * ct) - (o.y * st), (o.x * st) + (o.y * ct));
+        float z = tAtlas.Load(int3(int2(clamp(uv + (o * reach), lo, hi) * sz), 0)).x;
+        if (z < (c.z - gap))
+        {
+            far_ += z;
+            hits += 1.0f;
+        }
+    }
+    if (hits < 0.5f)
+    {
+        return wide;
+    }
+    float metres = (c.z - (far_ / hits)) * range;
+    float soft = clamp((metres * 0.02999999932944774627685546875f) / texelW, 0.89999997615814208984375f, 22.0f) * t;
+    float s2 = 0.0f;
+    for (int i_1 = 0; i_1 < 24; i_1++)
+    {
+        float q_1 = sqrt((float(i_1) + 0.5f) / 24.0f);
+        float w_1 = float(i_1) * 2.3999631404876708984375f;
+        float2 o_1 = float2(cos(w_1), sin(w_1)) * q_1;
+        o_1 = float2((o_1.x * ct) - (o_1.y * st), (o_1.x * st) + (o_1.y * ct));
+        float3 _846 = float3(clamp(uv + (o_1 * soft), lo, hi), c.z);
+        s2 += tAtlas.SampleCmp(cmp, _846.xy, _846.z);
+    }
+    float _863 = min(wide, lerp(1.0f, s2 / 24.0f, fade * asfloat(_382.Load(li * 80 + 60))));
+    return _863;
 }
 
 float spotAttenuation(float cosAngle, float cosOuter, float invDelta)
@@ -300,92 +334,92 @@ float3 skyAt(float3 d)
 {
     float param = d.y;
     float param_1 = 0.5f + (d.y * 2.0f);
-    float3 _717 = lerp(_260_f.groundColor.xyz, lerp(_260_f.skyHorizon.xyz, _260_f.skyZenith.xyz, saturate(param).xxx), saturate(param_1).xxx) * _260_f.skyZenith.w;
-    return _717;
+    float3 _974 = lerp(_260_f.groundColor.xyz, lerp(_260_f.skyHorizon.xyz, _260_f.skyZenith.xyz, saturate(param).xxx), saturate(param_1).xxx) * _260_f.skyZenith.w;
+    return _974;
 }
 
 void frag_main()
 {
-    uint mi = _819.Load(vInstance * 160 + 128);
-    uint flags = _831.Load(mi * 96 + 80);
-    uint uvSets = _831.Load(mi * 96 + 84);
-    uint fw = _819.Load(vInstance * 160 + 140);
+    uint mi = _1075.Load(vInstance * 160 + 128);
+    uint flags = _1087.Load(mi * 96 + 80);
+    uint uvSets = _1087.Load(mi * 96 + 84);
+    uint fw = _1075.Load(vInstance * 160 + 140);
     if ((fw & 4u) != 0u)
     {
         float t = float(fw >> uint(24)) * 0.0039215688593685626983642578125f;
         float2 param = gl_FragCoord.xy;
         float n = ign(param);
-        bool _866;
+        bool _1121;
         if ((fw & 8u) != 0u)
         {
-            _866 = n < t;
+            _1121 = n < t;
         }
         else
         {
-            _866 = n >= t;
+            _1121 = n >= t;
         }
-        if (_866)
+        if (_1121)
         {
             discard;
         }
     }
-    float4 xf = asfloat(_831.Load4(mi * 96 + 64));
+    float4 xf = asfloat(_1087.Load4(mi * 96 + 64));
     float2 uv0 = (vUV * xf.xy) + xf.zw;
     float2 uv1 = (vUV1 * xf.xy) + xf.zw;
-    bool2 _914 = (((uvSets >> 0u) & 1u) != 0u).xx;
-    float4 base = tBase.Sample(smp, float2(_914.x ? uv1.x : uv0.x, _914.y ? uv1.y : uv0.y)) * asfloat(_831.Load4(mi * 96 + 0));
+    bool2 _1169 = (((uvSets >> 0u) & 1u) != 0u).xx;
+    float4 base = tBase.Sample(smp, float2(_1169.x ? uv1.x : uv0.x, _1169.y ? uv1.y : uv0.y)) * asfloat(_1087.Load4(mi * 96 + 0));
     if (vUV1.y < (-0.89999997615814208984375f))
     {
         float param_1 = 2.0f + vUV1.y;
-        float4 _932 = base;
-        float3 _934 = _932.xyz * saturate(param_1);
-        base.x = _934.x;
-        base.y = _934.y;
-        base.z = _934.z;
+        float4 _1187 = base;
+        float3 _1189 = _1187.xyz * saturate(param_1);
+        base.x = _1189.x;
+        base.y = _1189.y;
+        base.z = _1189.z;
     }
     if (!(_260_f.aoParams.y > 0.75f))
     {
-        float _952_tmp = tBase.CalculateLevelOfDetail(smp, uv0);
-        float2 _952 = _952_tmp.xx;
-        float ql = _952.x;
+        float _1207_tmp = tBase.CalculateLevelOfDetail(smp, uv0);
+        float2 _1207 = _1207_tmp.xx;
+        float ql = _1207.x;
         if (ql > (-0.5f))
         {
-            float4 _958 = base;
+            float4 _1213 = base;
             float param_2 = (ql * 0.699999988079071044921875f) - 0.3499999940395355224609375f;
-            float3 _984 = lerp(_958.xyz, tBase.SampleLevel(smp, uv0, max(ql, 0.0f) + 1.2000000476837158203125f).xyz * asfloat(_831.Load4(mi * 96 + 0)).xyz, (0.4000000059604644775390625f * saturate(param_2)).xxx);
-            base.x = _984.x;
-            base.y = _984.y;
-            base.z = _984.z;
+            float3 _1239 = lerp(_1213.xyz, tBase.SampleLevel(smp, uv0, max(ql, 0.0f) + 1.2000000476837158203125f).xyz * asfloat(_1087.Load4(mi * 96 + 0)).xyz, (0.4000000059604644775390625f * saturate(param_2)).xxx);
+            base.x = _1239.x;
+            base.y = _1239.y;
+            base.z = _1239.z;
         }
     }
-    float _995_tmp = tBase.CalculateLevelOfDetail(smp, uv0);
-    float2 _995 = _995_tmp.xx;
-    base.w *= (1.0f + (0.300000011920928955078125f * max(0.0f, _995.x)));
+    float _1250_tmp = tBase.CalculateLevelOfDetail(smp, uv0);
+    float2 _1250 = _1250_tmp.xx;
+    base.w *= (1.0f + (0.300000011920928955078125f * max(0.0f, _1250.x)));
     float3 gn = cross(ddx(vWorldPos), ddy(vWorldPos));
     float e = dot(gn, _260_f.cameraPos.xyz - vWorldPos);
     base.w *= smoothstep(0.0040000001899898052215576171875f, 0.0599999986588954925537109375f, (e * e) / max(dot(gn, gn) * dot(_260_f.cameraPos.xyz - vWorldPos, _260_f.cameraPos.xyz - vWorldPos), 9.9999996826552253889678874634872e-21f));
-    float param_3 = ((base.w - asfloat(_831.Load(mi * 96 + 52))) / max(fwidth(base.w), 9.9999997473787516355514526367188e-05f)) + 0.5f;
+    float param_3 = ((base.w - asfloat(_1087.Load(mi * 96 + 52))) / max(fwidth(base.w), 9.9999997473787516355514526367188e-05f)) + 0.5f;
     float cover = saturate(param_3);
     if (cover < 0.0199999995529651641845703125f)
     {
         discard;
     }
-    float4 mr = asfloat(_831.Load4(mi * 96 + 32));
+    float4 mr = asfloat(_1087.Load4(mi * 96 + 32));
     float metallic = mr.x;
     float rough = mr.y;
     if ((flags & 129u) != 0u)
     {
-        bool2 _1094 = (((uvSets >> 2u) & 1u) != 0u).xx;
-        float3 rgb = tMetal.Sample(smp, float2(_1094.x ? uv1.x : uv0.x, _1094.y ? uv1.y : uv0.y)).xyz;
+        bool2 _1348 = (((uvSets >> 2u) & 1u) != 0u).xx;
+        float3 rgb = tMetal.Sample(smp, float2(_1348.x ? uv1.x : uv0.x, _1348.y ? uv1.y : uv0.y)).xyz;
         rough *= rgb.y;
         metallic *= rgb.z;
     }
     float3 emissive = 0.0f.xxx;
-    float4 em = asfloat(_831.Load4(mi * 96 + 16));
+    float4 em = asfloat(_1087.Load4(mi * 96 + 16));
     if ((em.w * ((em.x + em.y) + em.z)) > 0.0f)
     {
-        bool2 _1137 = (((uvSets >> 5u) & 1u) != 0u).xx;
-        emissive = (tEmissive.Sample(smp, float2(_1137.x ? uv1.x : uv0.x, _1137.y ? uv1.y : uv0.y)).xyz * em.xyz) * em.w;
+        bool2 _1391 = (((uvSets >> 5u) & 1u) != 0u).xx;
+        emissive = (tEmissive.Sample(smp, float2(_1391.x ? uv1.x : uv0.x, _1391.y ? uv1.y : uv0.y)).xyz * em.xyz) * em.w;
     }
     float3 N = normalize(vNormal);
     if (!gl_FrontFacing)
@@ -395,28 +429,28 @@ void frag_main()
     float3 toEye = _260_f.cameraPos.xyz - vWorldPos;
     float dist = length(toEye);
     float3 V = toEye / dist.xxx;
-    bool _1177 = ((flags & 8u) != 0u) && true;
-    bool _1184;
-    if (_1177)
+    bool _1431 = ((flags & 8u) != 0u) && true;
+    bool _1438;
+    if (_1431)
     {
-        _1184 = !(_260_f.aoParams.y > 0.75f);
+        _1438 = !(_260_f.aoParams.y > 0.75f);
     }
     else
     {
-        _1184 = _1177;
+        _1438 = _1431;
     }
-    if (_1184)
+    if (_1438)
     {
-        bool2 _1198 = (((uvSets >> 1u) & 1u) != 0u).xx;
-        float3 nt = (tNormal.Sample(smp, float2(_1198.x ? uv1.x : uv0.x, _1198.y ? uv1.y : uv0.y)).xyz * 2.0f) - 1.0f.xxx;
+        bool2 _1452 = (((uvSets >> 1u) & 1u) != 0u).xx;
+        float3 nt = (tNormal.Sample(smp, float2(_1452.x ? uv1.x : uv0.x, _1452.y ? uv1.y : uv0.y)).xyz * 2.0f) - 1.0f.xxx;
         if ((flags & 2u) == 0u)
         {
             nt.y = -nt.y;
         }
-        float3 _1216 = nt;
-        float2 _1218 = _1216.xy * mr.w;
-        nt.x = _1218.x;
-        nt.y = _1218.y;
+        float3 _1470 = nt;
+        float2 _1472 = _1470.xy * mr.w;
+        nt.x = _1472.x;
+        nt.y = _1472.y;
         float3 T = normalize(vTangent.xyz - (N * dot(N, vTangent.xyz)));
         N = normalize(((T * nt.x) + (cross(N, T) * (vTangent.w * nt.y))) + (N * nt.z));
     }
@@ -433,11 +467,11 @@ void frag_main()
             float3 param_8 = vWorldPos;
             float3 param_9 = toEye / dist.xxx;
             float3 param_10 = sky0;
-            float3 _1306 = nxInterior(param_4, param_5, param_6, param_7, param_8, param_9, param_10);
-            float3 _1318 = _1306 + ((((base.xyz * 0.300000011920928955078125f) + 0.0199999995529651641845703125f.xxx) * sky0) * smoothstep(10.0f, 40.0f, dist));
-            outColor.x = _1318.x;
-            outColor.y = _1318.y;
-            outColor.z = _1318.z;
+            float3 _1560 = nxInterior(param_4, param_5, param_6, param_7, param_8, param_9, param_10);
+            float3 _1572 = _1560 + ((((base.xyz * 0.300000011920928955078125f) + 0.0199999995529651641845703125f.xxx) * sky0) * smoothstep(10.0f, 40.0f, dist));
+            outColor.x = _1572.x;
+            outColor.y = _1572.y;
+            outColor.z = _1572.z;
             float dens = _260_f.fogColor.w;
             float fd = dist - _260_f.fogParams.z;
             if ((dens > 0.0f) && (fd > 0.0f))
@@ -445,21 +479,21 @@ void frag_main()
                 float k = max(_260_f.fogParams.x, 9.9999997473787516355514526367188e-05f);
                 float dh = k * (vWorldPos.y - _260_f.cameraPos.y);
                 float e0 = exp((-k) * (_260_f.cameraPos.y - _260_f.fogParams.y));
-                float _1370;
+                float _1624;
                 if (abs(dh) > 0.001000000047497451305389404296875f)
                 {
-                    _1370 = (e0 * (1.0f - exp(-dh))) / dh;
+                    _1624 = (e0 * (1.0f - exp(-dh))) / dh;
                 }
                 else
                 {
-                    _1370 = e0;
+                    _1624 = e0;
                 }
-                float fh = _1370;
-                float4 _1384 = outColor;
-                float3 _1402 = lerp(_1384.xyz, _260_f.fogColor.xyz, min(1.0f - exp(((-dens) * fd) * max(fh, 0.0f)), _260_f.fogParams.w).xxx);
-                outColor.x = _1402.x;
-                outColor.y = _1402.y;
-                outColor.z = _1402.z;
+                float fh = _1624;
+                float4 _1638 = outColor;
+                float3 _1656 = lerp(_1638.xyz, _260_f.fogColor.xyz, min(1.0f - exp(((-dens) * fd) * max(fh, 0.0f)), _260_f.fogParams.w).xxx);
+                outColor.x = _1656.x;
+                outColor.y = _1656.y;
+                outColor.z = _1656.z;
             }
         }
         return;
@@ -493,10 +527,10 @@ void frag_main()
         float param_16 = (NoL * 0.7799999713897705078125f) + 0.2199999988079071044921875f;
         lit += (asfloat(_382.Load4(i * 80 + 32)).xyz * ((sh * ((saturate(param_16) * 1.08000004291534423828125f) + ((0.550000011920928955078125f * back) * back))) * 0.3183098733425140380859375f));
     }
-    uint n_1 = _819.Load(vInstance * 160 + 136) & 255u;
+    uint n_1 = _1075.Load(vInstance * 160 + 136) & 255u;
     for (uint k_1 = 0u; k_1 < n_1; k_1++)
     {
-        uint li = (_819.Load(vInstance * 160 + (k_1 >> uint(2)) * 4 + 144) >> ((k_1 & 3u) * 8u)) & 255u;
+        uint li = (_1075.Load(vInstance * 160 + (k_1 >> uint(2)) * 4 + 144) >> ((k_1 & 3u) * 8u)) & 255u;
         float3 d_1 = asfloat(_382.Load4(li * 80 + 0)).xyz - vWorldPos;
         float d2 = dot(d_1, d_1);
         float rg = asfloat(_382.Load(li * 80 + 12));
@@ -519,6 +553,12 @@ void frag_main()
         lit += (asfloat(_382.Load4(li * 80 + 32)).xyz * (att * 0.3183098733425140380859375f));
     }
     float3 amb = lerp(_260_f.groundColor.xyz, _260_f.skyHorizon.xyz, (0.5f + (0.5f * N.y)).xxx) * _260_f.skyZenith.w;
+    if (_260_f.aoParams.x > 0.5f)
+    {
+        float corner = tCorner.SampleLevel(smp, gl_FragCoord.xy / _260_f.cameraParams.zw, 0.0f).x;
+        amb *= lerp(float3(corner * corner, corner, corner), corner.xxx, (0.60000002384185791015625f + (0.4000000059604644775390625f * corner)).xxx);
+        lit *= (0.550000011920928955078125f + (0.449999988079071044921875f * corner));
+    }
     float3 col = ((diffuse * (lit + amb)) + spec) + emissive;
     if (rough >= 0.60000002384185791015625f)
     {
@@ -527,18 +567,18 @@ void frag_main()
     else
     {
         float3 R = reflect(-V, N);
-        float3 _1796;
+        float3 _2088;
         if (glass)
         {
             float3 param_25 = R;
-            _1796 = glassSky(param_25);
+            _2088 = glassSky(param_25);
         }
         else
         {
             float3 param_26 = R;
-            _1796 = skyAt(param_26);
+            _2088 = skyAt(param_26);
         }
-        col += (_1796 * (f0 + (((1.0f.xxx - f0) * fr) * (1.0f - rough))));
+        col += (_2088 * (f0 + (((1.0f.xxx - f0) * fr) * (1.0f - rough))));
     }
     float dens_1 = _260_f.fogColor.w;
     float fd_1 = dist - _260_f.fogParams.z;
@@ -548,16 +588,16 @@ void frag_main()
         float h0 = _260_f.cameraPos.y - _260_f.fogParams.y;
         float dh_1 = k_2 * (vWorldPos.y - _260_f.cameraPos.y);
         float e0_1 = exp((-k_2) * h0);
-        float _1863;
+        float _2155;
         if (abs(dh_1) > 0.001000000047497451305389404296875f)
         {
-            _1863 = (e0_1 * (1.0f - exp(-dh_1))) / dh_1;
+            _2155 = (e0_1 * (1.0f - exp(-dh_1))) / dh_1;
         }
         else
         {
-            _1863 = e0_1;
+            _2155 = e0_1;
         }
-        float fh_1 = _1863;
+        float fh_1 = _2155;
         float amount = min(1.0f - exp(((-dens_1) * fd_1) * max(fh_1, 0.0f)), _260_f.fogParams.w);
         float param_27 = -dot(V, _260_f.sunDir.xyz);
         float s = saturate(param_27);

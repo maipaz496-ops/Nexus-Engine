@@ -7,21 +7,21 @@ fs_depth_masked fragment b2 b3 s0 t0
 fs_dof fragment c0 c1 s0 t0 t1
 fs_fxaa fragment c0 s0 t0
 fs_fxaa_lite fragment c0 s0 t0
-fs_lite fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_arm fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_baked fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_blend fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_char fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_city fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_cloth fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_eye fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_folk fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_ground fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t3 t4 t5 t7 t14
-fs_lite_hair fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_hair_masked fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_masked fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_paint fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
-fs_lite_skin fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t14
+fs_lite fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_arm fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_baked fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_blend fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_char fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_city fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_cloth fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_eye fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_folk fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_ground fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t3 t4 t5 t7 t10 t14
+fs_lite_hair fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_hair_masked fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_masked fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_paint fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_skin fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
 fs_masked fragment b2 b3 b4 b5 b6 c1 q8 q9 s0 s1 s2 t0 t1 t2 t3 t4 t5 t6 t7 t10 t12 t13
 fs_masked_gb fragment b2 b3 b4 b5 b6 c1 q8 q9 s0 s1 s2 t0 t1 t2 t3 t4 t5 t6 t7 t10 t12 t13
 fs_motion_blur fragment c0 c1 s0 t0 t1

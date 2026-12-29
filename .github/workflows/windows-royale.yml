@@ -24,7 +24,7 @@ jobs:
   windows:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
@@ -42,7 +42,7 @@ jobs:
         run: Add-WindowsCapability -Online -Name "Tools.Graphics.DirectX~~~~0.0.1.0"
       - name: Pictures from DirectX 12 (the software GPU of Windows)
         run: |
-          mkdir -p pub save; export NX_WARP=1 NX_VALID=1 NX_PC=1 NX_LEVEL=4,1; timeout 1500 ./royale_preview.exe game/datos/shaders game/datos save game/rules.dll pub/ 1280x720 lite < royale/tests/pc.txt > pub/pc.log 2>&1 || echo "::warning::the pictures ended badly"; tail -30 pub/pc.log
+          mkdir -p pub save; export NX_WARP=1 NX_VALID=1 NX_PC=1 NX_LEVEL=4,1; timeout 2400 ./royale_preview.exe game/datos/shaders game/datos save game/rules.dll pub/ 1280x720 lite < royale/tests/pc.txt > pub/pc.log 2>&1 || echo "::warning::the pictures ended badly"; tail -30 pub/pc.log
       - name: Open the game itself
         run: |
           export NX_WARP=1 NX_FRAMES=40 NX_SIZE=1280x720; timeout 600 "./game/LOODLINE 2027.exe"; echo "exit $?" | tee pub/game-exit.txt; cp "$LOCALAPPDATA/LOODLINE 2027/loodline.log" pub/ || true; cat pub/loodline.log || true; cp "$USERPROFILE/Pictures/LOODLINE 2027/"*.png pub/juego.png || true

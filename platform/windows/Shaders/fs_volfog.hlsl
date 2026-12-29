@@ -31,7 +31,7 @@ struct FrameUniforms
 
 cbuffer NxFrameBlock : register(b1, space1)
 {
-    FrameUniforms _181_f : packoffset(c0);
+    FrameUniforms _53_f : packoffset(c0);
 };
 
 cbuffer NxVolFogParams : register(b0, space1)
@@ -76,80 +76,75 @@ float ign(float2 pixel)
     return frac(52.98291778564453125f * frac(dot(pixel, float2(0.067110560834407806396484375f, 0.005837149918079376220703125f))));
 }
 
-float vfHash(inout float3 q)
-{
-    q = frac((q * 0.31830990314483642578125f) + 0.100000001490116119384765625f.xxx);
-    q *= 17.0f;
-    return frac(((q.x * q.y) * q.z) * ((q.x + q.y) + q.z));
-}
-
-float vfNoise(float3 x)
-{
-    float3 i = floor(x);
-    float3 fr = frac(x);
-    fr = (fr * fr) * (3.0f.xxx - (fr * 2.0f));
-    float3 param = i;
-    float _86 = vfHash(param);
-    float3 param_1 = i + float3(1.0f, 0.0f, 0.0f);
-    float _93 = vfHash(param_1);
-    float3 param_2 = i + float3(0.0f, 1.0f, 0.0f);
-    float _101 = vfHash(param_2);
-    float3 param_3 = i + float3(1.0f, 1.0f, 0.0f);
-    float _106 = vfHash(param_3);
-    float3 param_4 = i + float3(0.0f, 0.0f, 1.0f);
-    float _117 = vfHash(param_4);
-    float3 param_5 = i + float3(1.0f, 0.0f, 1.0f);
-    float _122 = vfHash(param_5);
-    float3 param_6 = i + float3(0.0f, 1.0f, 1.0f);
-    float _130 = vfHash(param_6);
-    float3 param_7 = i + 1.0f.xxx;
-    float _135 = vfHash(param_7);
-    return lerp(lerp(lerp(_86, _93, fr.x), lerp(_101, _106, fr.x), fr.y), lerp(lerp(_117, _122, fr.x), lerp(_130, _135, fr.x), fr.y), fr.z);
-}
-
 void frag_main()
 {
     float3 scene = tColor.Sample(smp, vUV).xyz;
-    float d = tDepth.Sample(smp, vUV).x;
-    float4 w = mul(float4((vUV.x * 2.0f) - 1.0f, 1.0f - (vUV.y * 2.0f), d, 1.0f), _181_f.invViewProj);
-    float3 P = w.xyz / w.w.xxx;
-    float3 ro = _181_f.cameraPos.xyz;
-    float3 rd = P - ro;
-    float len = length(rd);
-    if (len < 9.9999997473787516355514526367188e-05f)
+    float4 c = mul(float4(_53_f.cameraPos.xyz + (_53_f.sunDir.xyz * 1000.0f), 1.0f), _53_f.viewProj);
+    bool _83 = c.w <= 0.0f;
+    bool _93;
+    if (!_83)
+    {
+        _93 = _53_f.sunDir.y < 0.00999999977648258209228515625f;
+    }
+    else
+    {
+        _93 = _83;
+    }
+    if (_93)
     {
         outColor = float4(scene, 1.0f);
         return;
     }
-    rd /= len.xxx;
-    len = min(len, p_maxDistance);
-    uint n = max(p_steps, 4u);
-    float dt = len / float(n);
-    float2 param = gl_FragCoord.xy + (float(_181_f.counts.w & 63u) * 5.587999820709228515625f).xx;
-    float jitter = ign(param);
-    float cosT = dot(rd, _181_f.sunDir.xyz);
-    float g = p_anisotropy;
-    float phase = (1.0f - (g * g)) / (12.56637096405029296875f * pow(max((1.0f + (g * g)) - ((2.0f * g) * cosT), 0.001000000047497451305389404296875f), 1.5f));
-    float3 scatter = 0.0f.xxx;
-    float trans = 1.0f;
-    float k = max(p_heightFalloff, 9.9999997473787516355514526367188e-05f);
-    for (uint i = 0u; i < n; i++)
+    float2 sun = float2(((c.x / c.w) * 0.5f) + 0.5f, 0.5f - ((c.y / c.w) * 0.5f));
+    float2 way = sun - vUV;
+    float aspect = _53_f.cameraParams.z / _53_f.cameraParams.w;
+    float apart = length(way * float2(aspect, 1.0f));
+    float2 off = max(abs(sun - 0.5f.xx) - 0.5f.xx, 0.0f.xx);
+    float seen = 1.0f - smoothstep(0.0f, 0.449999988079071044921875f, max(off.x, off.y));
+    if (seen <= 0.0f)
     {
-        float t = (float(i) + jitter) * dt;
-        float3 q = ro + (rd * t);
-        float dens = p_density * exp((-k) * max(q.y - p_heightOffset, 0.0f));
-        if (p_noiseAmount > 0.0f)
-        {
-            float3 param_1 = (q * p_noiseScale) + float3(_181_f.cameraParams.y * 0.0199999995529651641845703125f, 0.0f, 0.0f);
-            dens *= lerp(1.0f, vfNoise(param_1) * 2.0f, p_noiseAmount);
-        }
-        float ext = max(dens, 0.0f) * dt;
-        float stepT = exp(-ext);
-        float3 inscatter = ((((((_181_f.sunColor.xyz * phase) * 4.0f) * 3.1415927410125732421875f) * 0.25f) + ((_181_f.skyZenith.xyz * _181_f.skyZenith.w) * 0.25f)) * p_tint.xyz) * p_intensity;
-        scatter += (inscatter * (trans * (1.0f - stepT)));
-        trans *= stepT;
+        outColor = float4(scene, 1.0f);
+        return;
     }
-    outColor = float4((scene * trans) + scatter, 1.0f);
+    way *= min(1.0f, 0.550000011920928955078125f / max(apart, 0.001000000047497451305389404296875f));
+    float2 param = gl_FragCoord.xy;
+    float jitter = ign(param);
+    float sky = 0.0f;
+    float total = 0.0f;
+    for (int i = 0; i < 40; i++)
+    {
+        float t = (float(i) + jitter) / 40.0f;
+        float2 q = vUV + (way * t);
+        bool _212 = any(bool2(q.x < 0.0f.xx.x, q.y < 0.0f.xx.y));
+        bool _220;
+        if (!_212)
+        {
+            _220 = any(bool2(q.x > 1.0f.xx.x, q.y > 1.0f.xx.y));
+        }
+        else
+        {
+            _220 = _212;
+        }
+        if (_220)
+        {
+            break;
+        }
+        float w = 1.0f - (0.75f * t);
+        total += w;
+        sky += ((tDepth.Sample(smp, q).x >= 1.0f) ? w : 0.0f);
+    }
+    float _249;
+    if (total > 0.0f)
+    {
+        _249 = sky / total;
+    }
+    else
+    {
+        _249 = 0.0f;
+    }
+    sky = _249;
+    float glow = exp((-apart) * 2.599999904632568359375f);
+    outColor = float4(scene + ((_53_f.sunColor.xyz * float3(1.0f, 0.86000001430511474609375f, 0.660000026226043701171875f)) * (((((sky * sky) * glow) * seen) * p_intensity) * 0.02999999932944774627685546875f)), 1.0f);
 }
 
 SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)

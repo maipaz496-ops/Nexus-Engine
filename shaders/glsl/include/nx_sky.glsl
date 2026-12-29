@@ -52,7 +52,9 @@ vec3 cloudSlab(vec3 d, vec3 col, float day) {
   float mu = saturate(dot(d, Ld)), seam = mu * mu; seam *= seam; seam *= seam; float s4 = seam * seam; s4 *= s4; vec3 up = f.skyZenith.rgb, side = f.skyHorizon.rgb;
   float ci = textureLod(sampler2D(tSkyMap, sSky), p * vec2(0.055, 0.075) + w * 0.6 + 0.3, 1.0).b; ci = smoothstep(0.50, 1.0, ci) * 0.05 * low; col = mix(col, side * 0.85 + beam * (0.75 + 1.6 * seam), ci);
   float th = 1.02 - cov * 1.02, T = 1.0; vec3 sum = vec3(0.0); vec2 toSun = Ld.xz * (0.030 / (0.25 + abs(Ld.y))); float jit = 0.5 + 0.09 * (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5);
-#ifdef NX_LITE
+#ifdef NX_PC
+  const int n = 24;
+#elif defined(NX_LITE)
   const int n = 4;
 #else
   const int n = 6;
