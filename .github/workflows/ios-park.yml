@@ -4,7 +4,7 @@ name: iOS Nexus Park
 on:
   workflow_dispatch:
   push:
-    branches: ["ios-*", "!ios-metal-editor*", "!ios-metal-fotos*"]
+    branches: ["ios-*", "!ios-metal-editor*", "!ios-metal-fotos*", "!ios-royale*"]
 permissions:
   contents: write   # only for the test pictures on the branch `ipa-build`
 jobs:
