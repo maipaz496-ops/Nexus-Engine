@@ -12,7 +12,7 @@ targets:
     sources:
       - { path: App }
       - { path: Resources/Assets.xcassets }       # AppIcon + Logo + launch colour (shared by both apps)
-      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**"] }  # Vulkan backend is desktop-only; iOS uses Metal (App/MetalDevice.mm)
+      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**", "rhi/d3d12/**"] }  # Vulkan backend is desktop-only; iOS uses Metal (App/MetalDevice.mm)
       - { path: ../../assets, type: folder }        # copied as <bundle>/assets (textures/ used by SampleScene)
     dependencies:
       - sdk: Metal.framework
@@ -53,7 +53,7 @@ targets:
     sources:
       - { path: Editor }
       - { path: Resources/Assets.xcassets }
-      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**"] }  # Vulkan backend is desktop-only; iOS uses Metal (App/MetalDevice.mm)
+      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**", "rhi/d3d12/**"] }  # Vulkan backend is desktop-only; iOS uses Metal (App/MetalDevice.mm)
       - { path: ../../editor, excludes: ["**/*.md"] }
       - { path: App/MetalDevice.mm }
       - { path: App/MetalDevice.h }
@@ -99,7 +99,7 @@ targets:
     sources:
       - { path: Park }
       - { path: Resources/Assets.xcassets }
-      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**"] }
+      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**", "rhi/d3d12/**"] }
       - { path: App/MetalDevice.mm }
       - { path: App/MetalDevice.h }
       - { path: Shaders }
