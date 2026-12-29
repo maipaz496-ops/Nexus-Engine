@@ -18,10 +18,10 @@ jobs:
         continue-on-error: true
         timeout-minutes: 15
         run: |
-          mkdir -p casa; NX_FRAMES=240 NX_HOME=$PWD/casa studio/mac/build/RAGON.app/Contents/MacOS/RAGON > mac-log.txt 2>&1 & P=$!; sleep 75; screencapture -x pantalla.png || true; for i in $(seq 60); do kill -0 $P 2>/dev/null || break; sleep 5; done; kill -0 $P 2>/dev/null && echo "still open" >> mac-log.txt; tail -20 mac-log.txt; ls -la *.ppm || true
+          mkdir -p casa; NX_FRAMES=2700 NX_HOME=$PWD/casa studio/mac/build/RAGON.app/Contents/MacOS/RAGON > mac-log.txt 2>&1 & P=$!; for i in 1 2 3 4 5 6; do sleep 15; screencapture -x pantalla-$i.png || true; done; for i in $(seq 60); do kill -0 $P 2>/dev/null || break; sleep 5; done; if kill -0 $P 2>/dev/null; then echo "still open" >> mac-log.txt; else wait $P; echo "exit $?" >> mac-log.txt; fi; tail -20 mac-log.txt
       - name: Leave everything on the branch ragon-mac-<mac>
         if: always()
         run: |
-          mkdir -p pub; python3 -c "import PIL" 2>/dev/null || pip3 install -q --break-system-packages pillow || true; [ -f ragon-mac.ppm ] && python3 -c "from PIL import Image;Image.open('ragon-mac.ppm').save('pub/ragon-mac.jpg',quality=92)"; [ -f pantalla.png ] && sips -s format jpeg pantalla.png --out pub/pantalla.jpg > /dev/null; cp mac-log.txt pub/ || true; tail -c 100000 studio/mac/build/mac.log > pub/build.txt || true
+          mkdir -p pub; python3 -c "import PIL" 2>/dev/null || pip3 install -q --break-system-packages pillow || true; for f in pantalla-*.png; do [ -f "$f" ] && sips -s format jpeg "$f" --out "pub/${f%.png}.jpg" > /dev/null; done; cp mac-log.txt pub/ || true; tail -c 100000 studio/mac/build/mac.log > pub/build.txt || true
           for f in ~/Library/Logs/DiagnosticReports/RAGON*; do [ -f "$f" ] && head -c 60000 "$f" > pub/crash.txt; done; [ -f studio/mac/build/RAGON-Mac.zip ] && split -b 90m studio/mac/build/RAGON-Mac.zip pub/RAGON-Mac.zip.; cd pub; echo "Built from $GITHUB_SHA on ${{ matrix.mac }}" > README.md; ls -la; git init -q -b out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "RAGON Mac $GITHUB_SHA"
           for n in 1 2 3; do git -c http.postBuffer=157286400 push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" out:ragon-mac-${{ matrix.mac }} && break; sleep 20; done

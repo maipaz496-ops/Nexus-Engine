@@ -36,6 +36,6 @@ targets:
       properties:
         CFBundleDisplayName: RAGON
         CFBundleShortVersionString: "0.1"
-        CFBundleVersion: "4"
+        CFBundleVersion: "5"
         NSHighResolutionCapable: true
         LSApplicationCategoryType: public.app-category.developer-tools
