@@ -5,7 +5,11 @@
 #include "../src/game.h"
 #include "core/Log.h"
 #include "core/Profiler.h"
+#ifdef NX_METAL      // the same pictures from the Metal code of the iPhone: the first argument is the .metallib
+#include "MetalPreview.h"
+#else
 #include "rhi/vulkan/VulkanDevice.h"
+#endif
 #include <cstdio>
 #include <fstream>
 #include <iostream>
@@ -14,7 +18,12 @@
 using namespace royale;
 int main(int c,char** v){
   if(c<6){ std::printf("usage: preview manifest assets save rules out [WxH] [lite|high]\n"); return 2; } GameDesc g; g.assets=v[2]; g.save=v[3]; g.rules=v[4]; g.fixedResolution=true; g.seed=7; g.log=[](const char* s){ std::printf("%s\n",s); }; if(c>6) std::sscanf(v[6],"%ux%u",&g.width,&g.height); if(c>7) g.lite=std::string(v[7])!="high"; if(const char* q=std::getenv("NX_LEVEL")) std::sscanf(q,"%d,%f",&g.hold,&g.holdScale);
-  rhi::VulkanDeviceDesc d; d.width=g.width; d.height=g.height; d.shaderManifest=v[1]; d.enableValidation=std::getenv("NX_VALID")!=nullptr; std::string e; auto dev=rhi::createVulkanDevice(d,&e); if(!dev){ std::printf("device: %s\n",e.c_str()); return 1; } int bad=0;
+#ifdef NX_METAL
+  std::string e; auto dev=MetalPreview::create(g.width,g.height,v[1],&e); g.gpu="Apple"; 
+#else
+  rhi::VulkanDeviceDesc d; d.width=g.width; d.height=g.height; d.shaderManifest=v[1]; d.enableValidation=std::getenv("NX_VALID")!=nullptr; std::string e; auto dev=rhi::createVulkanDevice(d,&e); 
+#endif
+  if(!dev){ std::printf("device: %s\n",e.c_str()); return 1; } int bad=0;
   { Game game; if(!game.start(*dev,g,e)){ std::printf("start: %s\n",e.c_str()); return 1; } if(game.island().dark()) std::printf("%zu models without their light\n",game.island().dark()); game.showStats=std::getenv("NX_STATS")!=nullptr; const float W=(float)g.width, H=(float)g.height, u=std::min(W,H)/720.f; std::string line; bool stick=false; std::vector<float> pcm;
     while(std::getline(std::cin,line)){ std::istringstream in(line); std::string k; in>>k; float x=0,y=0,z=0; Ui& ui=game.ui();
       if(k=="run"){ int n=1; in>>n; const bool draw=std::getenv("NX_FAST")==nullptr; (void)draw; for(int i=0;i<n;i++){ game.frame(1.f/30.f); pcm.resize(pcm.size()+3200); game.sounds().pump(&pcm[pcm.size()-3200],1600); } }

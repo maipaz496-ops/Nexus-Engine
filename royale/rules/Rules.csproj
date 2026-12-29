@@ -21,4 +21,5 @@
     <PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack>
     <RemoveSections>true</RemoveSections>
   </PropertyGroup>
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('ios'))"><PublishAotUsingRuntimePack>true</PublishAotUsingRuntimePack></PropertyGroup>
 </Project>

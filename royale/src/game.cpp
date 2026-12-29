@@ -13,7 +13,8 @@ void apply(RenderSettings& s,int level){
   s.samples=level>=3?4:level==2?2:1; s.bloom.enabled=level>=2; auto& h=s.shadows; h.cascadeCount=level>=2?2:1; h.maxDistance=level>=2?32.f:level==1?20.f:12.f; h.cascadeResolution=level>=1?1024:512; h.atlasSize=level>=2?2048:level==1?2048:1024; h.peopleOnly=level<1;
   s.economy=level<1?1.f:0.f; s.lod.bias=level<1?.6f:level==1?.8f:1.f; s.lod.reach=level<1?.50f:level==1?.8f:1.f; s.lod.cullScreenSize=level<1?.011f:level==1?.007f:.004f; auto& d=s.dynamicResolution; d.minScale=level>=2?.65f:level==1?.60f:.50f; d.maxScale=level<1?.80f:1.f; d.targetFrameMs=level>=2?20.f:15.f; }
 // Where a phone starts when nobody chose: by the family of its GPU. What it learns afterwards is kept with the settings.
-int guess(const std::string& gpu,uint64_t memory){ for(const char* n:{"Mali-G31","Mali-G51","Mali-G52","Mali-G57","Mali-T","Mali-4","Adreno (TM) 5","Adreno (TM) 61","Adreno (TM) 60","PowerVR","IMG"}) if(gpu.find(n)!=gpu.npos) return 0; return memory&&memory<3000000000ull?1:memory&&memory<6500000000ull?2:3; }
+int guess(const std::string& gpu,uint64_t memory){ if(gpu.find("Apple")!=gpu.npos) return memory&&memory<4600000000ull?2:3;      // iPhone 12 and older: Media, the Pro ones: Alta
+  for(const char* n:{"Mali-G31","Mali-G51","Mali-G52","Mali-G57","Mali-T","Mali-4","Adreno (TM) 5","Adreno (TM) 61","Adreno (TM) 60","PowerVR","IMG"}) if(gpu.find(n)!=gpu.npos) return 0; return memory&&memory<3000000000ull?1:memory&&memory<6500000000ull?2:3; }
 }
 // The lobby: she waits on the bridge over the river, the lake and the mountain behind her; a finger turns her round. Nothing of the match runs.
 namespace { constexpr Vec3 kLobbyAt{-210.15f,0,-270.15f}, kLobbyEye{-213.05f,1.02f,-269.05f}; }
@@ -60,7 +61,7 @@ bool Game::start(rhi::IRenderDevice& d,const GameDesc& g,std::string& err){
   if(const TextureId clouds=renderer_->textures().load(g.assets+"/models/park/nubes.png",TextureUsage::Data);clouds.valid()) renderer_->setCloudTexture(clouds);
   { std::vector<Place> p; for(const auto& l:island_.loot()) p.push_back({l.at.x,l.at.y,l.at.z,l.tier}); rules_.places(p.data(),(int)p.size(),g.seed); } far(84); if(!bots_.create(*renderer_,*scene_,world_,sounds_,land_,combat_,kind_,g.assets,err)) return false; bots_.canopy(sky_.canopy(),combat_.material()); land_.solid(world_,{0,0,26},true);
   camera_.set(0,-.14f); can_=rules_.step({.z=26.f},hud_.text); renderer_->setUi(&ui_.layer()); resize(g.width,g.height); world_.step(); level_.syncProps(); ready_=true; if(g.lobby) enterLobby(); if(g.progress) g.progress(100); return true; }
-void Game::resize(uint32_t w,uint32_t h){ if(!w||!h) return; w_=(float)w; h_=(float)h; renderer_->resize(w,h); ui_.resize(w_,h_); }
+void Game::resize(uint32_t w,uint32_t h,float inset){ if(!w||!h) return; w_=(float)w; h_=(float)h; renderer_->resize(w,h); ui_.resize(w_,h_,inset); }
 Vec3 Game::toScreen(Vec3 p)const{ const Camera& c=camera_.get(); const Vec3 d=p-c.position; const float z=dot(d,c.forward()), x=dot(d,c.right()), y=dot(d,cross(c.right(),c.forward())), k=1.f/std::tan(c.fovY*.5f); return {w_*.5f+x/std::max(z,.01f)*k*h_*.5f,h_*.5f-y/std::max(z,.01f)*k*h_*.5f,z>.05f?z:x>0?-1.f:-2.f}; }      // z: distance ahead; -1 behind to the right, -2 to the left
 void Game::hear(int h){
   static const struct { int bit; const char* name; float volume; } kSaid[]={{kEmpty,"sin_balas",.7f},{kMagOut,"recarga_saca",.7f},{kMagIn,"recarga_pone",.8f},{kShell,"cartucho",.8f},{kPick,"toma",.7f},{kSwitch,"cambia",.6f},{kBandage,"cura",.6f},{kHealed,"toma",.6f},{kHurt,"herida",.9f}}; for(const auto& q:kSaid) if(h&q.bit) sounds_.play(q.name,q.volume,sounds_.vary()); if((h&kRack)&&!(h&kMagIn)) sounds_.play("recarga_monta",.7f); }

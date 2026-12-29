@@ -15,7 +15,7 @@ namespace royale {
 struct GameDesc { std::string gpu;      /* the name of the GPU: where the quality starts */ std::string assets, save, rules; uint32_t width=1600, height=720; uint64_t deviceMemory=0; bool lite=true; bool fixedResolution=false; int seed=0; bool lobby=false; int hold=-1; float holdScale=1;      /* tools: this level and this size of the picture, whatever happens */ Rules::Log log=nullptr; void (*progress)(int percent)=nullptr; };
 class Game {
 public:
-  ~Game(); bool start(rhi::IRenderDevice& d,const GameDesc& g,std::string& err); void resize(uint32_t w,uint32_t h); void frame(float dt,const Input& extra={});
+  ~Game(); bool start(rhi::IRenderDevice& d,const GameDesc& g,std::string& err); void resize(uint32_t w,uint32_t h,float inset=0); void frame(float dt,const Input& extra={});
   bool attachAudio(std::unique_ptr<audio::IAudioBackend> b){ return sounds_.attach(std::move(b)); } int buzz(){ const int b=buzz_; buzz_=0; return b; } Sounds& sounds(){ return sounds_; } const Combat& combat()const{ return combat_; }
   Ui& ui(){ return ui_; } const Player& player()const{ return player_; } Player& player(){ return player_; } FollowCamera& camera(){ return camera_; } const RulesOut& rules()const{ return can_; } const std::string& text()const{ return hud_.text; } const RenderStats& stats()const{ return stats_; } std::string figure()const{ return figure_.state(); } float cpuMs()const{ return cpu_; } bool showStats=true, showUi=true; const Camera* film=nullptr;      // film: pictures from another place (tools)
   Renderer& renderer(){ return *renderer_; } const Land& land()const{ return land_; } phys::PhysicsWorld& world(){ return world_; } size_t solids()const{ return island_.solids(); } const Island& island()const{ return island_; }

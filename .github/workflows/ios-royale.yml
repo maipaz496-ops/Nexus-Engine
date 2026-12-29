@@ -1,0 +1,38 @@
+name: Royale iPhone
+# LOODLINE 2027 for iPhone, unsigned (the owner signs it on her phone). Only on Intel Macs: the owner asked for macOS 15 or 26 Intel, whichever GitHub gives.
+on: { workflow_dispatch: {}, push: { branches: ["ios-royale*"] } }
+permissions: { contents: write }      # only to leave the IPA in parts and the test pictures on the branch royale-ios-<mac>
+jobs:
+  iphone:
+    strategy: { fail-fast: false, matrix: { mac: [macos-26-intel, macos-15-intel] } }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - name: Tools, already compiled
+        run: |
+          curl -fsSL --retry 4 -o /tmp/xg.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip && unzip -q /tmp/xg.zip -d /tmp/xg; echo "/tmp/xg/xcodegen/bin" >> $GITHUB_PATH
+          xcodebuild -version; xcodebuild -downloadComponent MetalToolchain 2>&1 | tail -2 || true; which cmake python3
+      - run: bash royale/ios/armar.sh phone
+      - name: Draw the game on this Mac with the Metal code of the iPhone
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 45
+        run: |
+          mkdir -p pub; system_profiler SPDisplaysDataType | head -20 > pub/gpu.txt || true; royale/tools/metal_preview.sh build-metal > pub/metal-build.txt 2>&1 || { tail -40 pub/metal-build.txt; exit 1; }
+          [ -d royale/ios/build/royale ] || NX_NO_SPV=1 royale/tools/collect.sh "$PWD/royale/ios/build/royale"; mkdir -p shots save
+          NX_LEVEL=3,1 ./build-metal/play build-metal/nexus.metallib royale/ios/build/royale save build-metal/rules/rules.dylib shots/m 1170x540 lite < royale/tests/iphone.txt > pub/metal.txt 2>&1 || echo "exit $?" >> pub/metal.txt; tail -30 pub/metal.txt
+      - name: Open it on a simulated iPhone
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 50
+        run: bash royale/ios/armar.sh sim && bash royale/tests/simulador.sh
+      - name: Leave the IPA and the pictures on the branch royale-ios-<mac>
+        if: always()
+        run: |
+          mkdir -p pub; python3 -c "import PIL" 2>/dev/null || pip3 install -q --break-system-packages pillow || true
+          for f in shots/*.ppm; do [ -f "$f" ] && python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2],quality=92)" "$f" "pub/$(basename "${f%.ppm}").jpg" || true; done; for f in sim-*.png; do [ -f "$f" ] && sips -s format jpeg -s formatOptions 88 "$f" --out "pub/${f%.png}.jpg" > /dev/null; done; cp sim-*.txt pub/ 2>/dev/null || true; cp royale/ios/build/*.log pub/ 2>/dev/null || true; for f in pub/*.log; do [ -f "$f" ] && tail -c 200000 "$f" > "$f.txt" && rm "$f"; done
+          [ -f royale/ios/build/LOODLINE.ipa ] && split -b 90m royale/ios/build/LOODLINE.ipa pub/LOODLINE.ipa.; cd pub; echo "Built from $GITHUB_SHA on ${{ matrix.mac }}" > README.md; ls -la; git init -q -b out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "LOODLINE iPhone $GITHUB_SHA"
+          for n in 1 2 3; do git -c http.postBuffer=157286400 push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" out:royale-ios-${{ matrix.mac }} && break; sleep 20; done

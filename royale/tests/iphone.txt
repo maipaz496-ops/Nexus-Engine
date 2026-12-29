@@ -1,0 +1,37 @@
+lobby
+run 40
+shot 00_lobby
+press play0
+run 6
+shot 01_avion
+skip 12
+run 4
+press jump
+run 40
+shot 02_caida
+tp -300 -99 18
+view 20 -10
+run 25
+shot 03_ciudad
+tp 200 -99 -300
+view 280 -4
+run 25
+shot 04_nieve
+tp -230 -99 -345
+view 60 -4
+run 25
+shot 05_bosque
+tp -430 -99 60
+view 90 -4
+run 25
+shot 06_mar
+tp -200 -99 -130
+view 60 -5
+run 25
+film 12 2.05 1.38 1.12
+run 3
+shot 07_ella
+film 12 .95 1.55 1.50
+run 3
+shot 08_cara
+say
