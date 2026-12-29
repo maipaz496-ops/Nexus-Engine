@@ -40,6 +40,7 @@ fs_sky_lite fragment c1 s0 t11
 fs_ssao fragment c0 c1 s0 t0
 fs_ssao_blur fragment c0 c1 s0 t0 t1
 fs_ssr fragment c0 c1 s0 t0 t1 t2
+fs_studio fragment c0 s0 t0
 fs_tonemap fragment c0 s0 t0 t1
 fs_tonemap_lite fragment c0 s0 t0 t1
 fs_translucent fragment b2 b3 b4 b5 b6 c1 q8 q9 s0 s1 s2 t0 t1 t2 t3 t4 t5 t6 t7 t10 t12 t13
@@ -55,4 +56,5 @@ vs_particle vertex b0 c1
 vs_shadow vertex b2 c7
 vs_shadow_skinned vertex b2 b9 c7
 vs_sky vertex
+vs_studio vertex b0 b1 c2
 vs_ui vertex b0 c1

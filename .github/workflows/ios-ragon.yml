@@ -1,0 +1,32 @@
+name: RAGON iPhone
+# RAGON for iPhone, unsigned (the owner signs it on her phone). Only on Intel Macs: the owner asked for macOS 15 or 26 Intel, whichever GitHub gives.
+on: { workflow_dispatch: {}, push: { branches: ["ios-ragon*"] } }
+permissions: { contents: write }      # only to leave the IPA in parts and the test pictures on the branch ragon-ios-<mac>
+jobs:
+  iphone:
+    strategy: { fail-fast: false, matrix: { mac: [macos-26-intel, macos-15-intel] } }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools, already compiled
+        run: |
+          curl -fsSL --retry 4 -o /tmp/xg.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip && unzip -q /tmp/xg.zip -d /tmp/xg; echo "/tmp/xg/xcodegen/bin" >> $GITHUB_PATH
+          xcodebuild -version; xcodebuild -downloadComponent MetalToolchain 2>&1 | tail -2 || true; which cmake python3
+      - run: bash studio/ios/armar.sh phone
+      - name: The IPA first, on the branch ragon-ipa-<mac> (the tests take much longer)
+        run: |
+          mkdir -p ipa; split -b 90m studio/ios/build/RAGON.ipa ipa/RAGON.ipa.; cd ipa; echo "Built from $GITHUB_SHA on ${{ matrix.mac }}" > README.md; git init -q -b out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "RAGON iPhone $GITHUB_SHA"
+          for n in 1 2 3; do git -c http.postBuffer=157286400 push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" out:ragon-ipa-${{ matrix.mac }} && break; sleep 20; done
+      - name: Open it on a simulated iPhone
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 50
+        run: bash studio/ios/armar.sh sim && bash studio/tests/simulador.sh
+      - name: Leave the IPA and the pictures on the branch ragon-ios-<mac>
+        if: always()
+        run: |
+          mkdir -p pub; python3 -c "import PIL" 2>/dev/null || pip3 install -q --break-system-packages pillow || true
+          for f in shots/*.ppm; do [ -f "$f" ] && python3 -c "import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2],quality=92)" "$f" "pub/$(basename "${f%.ppm}").jpg" || true; done; for f in sim-*.png; do [ -f "$f" ] && sips -s format jpeg -s formatOptions 88 "$f" --out "pub/${f%.png}.jpg" > /dev/null; done; cp sim-*.mov sim-*.txt pub/ 2>/dev/null || true; cp studio/ios/build/*.log pub/ 2>/dev/null || true; for f in pub/*.log; do [ -f "$f" ] && tail -c 200000 "$f" > "$f.txt" && rm "$f"; done
+          [ -f studio/ios/build/RAGON.ipa ] && split -b 90m studio/ios/build/RAGON.ipa pub/RAGON.ipa.; cd pub; echo "Built from $GITHUB_SHA on ${{ matrix.mac }}" > README.md; ls -la; git init -q -b out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "RAGON iPhone $GITHUB_SHA"
+          for n in 1 2 3; do git -c http.postBuffer=157286400 push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" out:ragon-ios-${{ matrix.mac }} && break; sleep 20; done
