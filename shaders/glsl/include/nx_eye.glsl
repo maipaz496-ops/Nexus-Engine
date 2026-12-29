@@ -23,12 +23,12 @@
   // the iris lies flat behind the cornea: the line of sight, bent by the water, meets it further away from the viewer
   vec3 Vt = vec3(dot(V, T), dot(V, B), max(dot(V, N), 0.25)); vec2 p = q - Vt.xy * (kDepth * 0.075 * flat_ / Vt.z); float pr = length(p) / IR, open_ = mix(0.60, 0.34, seen / (seen + 0.55)) * (0.4 + 1.2 * kPupil);
   if (pr < 1.0) { float t = pr < open_ ? pr / open_ * PUPIL : PUPIL + (pr - open_) / (1.0 - open_) * (1.0 - PUPIL); p *= t / max(pr, 1e-3); }
-  mediump vec3 eye = TEX(tBase, p + 0.5).rgb * materials[mi].baseColor.rgb; eye *= 1.0 - 0.35 * iris * kDepth * smoothstep(0.55, 1.0, r2);   // the rim of the cornea shades the edge of the iris
+  mediump vec3 eye = TEX(tBase, p + 0.5).rgb * materials[mi].baseColor.rgb; eye *= 1.0 - 0.62 * iris * kDepth * smoothstep(0.50, 1.0, r2);   // the rim of the cornea shades the edge of the iris
   { mediump float strong = dot(lit, vec3(0.3, 0.5, 0.2)); lit /= 1.0 + 0.75 * iris * strong; }      // full sun does not wash the colour out of the iris
   col = eye * (lit * mix(1.0, 1.25, iris) + fill) * (lid * corner);
   // the wet surface: the sky, a soft window of light that makes the look alive in the shade too, and the line of tears on the lower lid
   mediump float fr = 1.0 - NoV; fr *= fr; fr *= fr; mediump float F = (0.03 + 0.03 * kWet) + 0.8 * fr; vec3 H = normalize(2.0 * V + vec3(0.0, 0.62, 0.0) + cross(vec3(0.0, 1.0, 0.0), V) * 0.40);
   vec2 at = clamp(q + vec2(dot(H - Nc, T), dot(H - Nc, B)) * 0.32, vec2(-0.085, -0.105), vec2(0.085, -0.065));   // it slides with the camera but never leaves the iris
-  mediump float window = smoothstep(0.036, 0.024, length((q - at) * vec2(1.0, 0.82))); col += (skyAt(R) * (F * 1.6) + (max(amb, vec3(0.10)) + f.aoParams.w) * (window * 2.2 * kWet)) * mix(1.0, lid, 0.4) + spec * mix(1.0, lid, 0.5);
+  mediump float window = smoothstep(0.031, 0.025, length((q - at) * vec2(1.0, 0.82))); col += (skyAt(R) * (F * 1.6) + (max(amb, vec3(0.10)) + f.aoParams.w) * (window * 4.2 * kWet)) * mix(1.0, lid, 0.4) + spec * mix(1.0, lid, 0.5);
   mediump float tear = (q.y - 0.186 + 0.55 * q.x * q.x) * 70.0; col += (amb * 0.55 + lit * 0.5) * (kWet * 0.5 * exp(-tear * tear));
 }

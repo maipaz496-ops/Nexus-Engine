@@ -18,6 +18,14 @@ def picture(i): v = J['bufferViews'][J['images'][i]['bufferView']]; o = v.get('b
 prims = {}
 for q in J['meshes'][0]['primitives']:
     d = {k: acc(v) for k, v in q['attributes'].items()}; d['F'] = acc(q['indices']).reshape(-1, 3).astype('i8'); d['q'] = q; prims[J['materials'][q['material']]['name']] = d
+def whole(name, path):      # the skin of the arms is cut away inside the sleeves of the dress, and the cut shows: take it whole from the undressed body
+    global BIN, J
+    d = prims[name]; keep_ = BIN, J; b = open(path, 'rb').read(); k = struct.unpack('<I', b[12:16])[0]; mine = [J['nodes'][i]['name'] for i in J['skins'][0]['joints']]; J = json.loads(b[20:20 + k]); BIN = b[20 + k + 8:]
+    for m in J['meshes']:
+        for q in m['primitives']:
+            if J['materials'][q['material']]['name'] == name: new = {a: acc(v) for a, v in q['attributes'].items() if a in d}; new['F'] = acc(q['indices']).reshape(-1, 3).astype('i8'); names = [J['nodes'][i]['name'] for i in J['skins'][0]['joints']]
+    to = np.array([mine.index(n) if n in mine else 0 for n in names], 'u1'); new['JOINTS_0'] = to[new['JOINTS_0']]; BIN, J = keep_; print(name, len(d['F']), '->', len(new['F']), 'triangles'); d.update(new)
+whole('calle_piel', D + '/../../assets/models/callejera_cuerpo.glb')
 S = J['skins'][0]; ibm = acc(S['inverseBindMatrices']).reshape(-1, 4, 4).transpose(0, 2, 1); joint = {J['nodes'][k]['name'].replace('mixamorig:', ''): np.linalg.inv(ibm[i])[:3, 3] for i, k in enumerate(S['joints'])}
 images = {i: None for i in range(len(J['images']))}
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); lin = lambda c: np.where(c <= .04045, c / 12.92, ((np.maximum(c, 0) + .055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055)
@@ -80,15 +88,16 @@ def blood(P, n):      # how near the blood is: 0..1
         v += .30 * ball(P, wrist, .03)
     return np.clip(v, 0, 1)
 def tone(rgb, P, n, sh, face=0.):
-    c = lin(rgb); b = blood(P, n) + face; m1, m2, m3 = noise(P, 14), noise(P, 45), noise(P, 130); b = np.clip(b + .10 * m1 + .10 * np.maximum(m2, 0), 0, 1.2)[:, None]
+    c = lin(rgb); c = c * (1 + np.reshape(face, (-1, 1)) * np.array([.02, -.18, -.10])); b = blood(P, n); m1, m2, m3 = noise(P, 14), noise(P, 45), noise(P, 130); b = np.clip(b + .10 * m1 + .10 * np.maximum(m2, 0), 0, 1.2)[:, None]
     c = c * (1 + b * np.array([-.06, -.27, -.27])) * (1 + .035 * m1 + .030 * m2 + .022 * m3)[:, None] * np.array([.86, .83, .81]); return srgb(np.clip(c * (1 - sh[:, None] * np.array([.10, .22, .26])), 0, 1))
 for name, base, orm, N in (('calle_piel', 1, 2, 2048), ('calle_piel_piernas', 4, 5, 1024)):
-    ch = Chart(name, 1024); sh = .75 * shade(ch.P, ch.n, .16) + .25 * shade(ch.P, ch.n, .035); sh = np.clip(soft(ch, sh, 1.6) * 1.25 - .06, 0, .9); hr = soft(ch, shade(ch.P, ch.n, .12, 32, hair, .004), 3.) * .35 * (ch.P[:, 1] > 1.28); shut = np.maximum(sh, hr); O = picture(orm); o = O[ch.y, ch.x].copy(); b = blood(ch.P, ch.n)
+    ch = Chart(name, 1024); sh = .75 * shade(ch.P, ch.n, .16) + .25 * shade(ch.P, ch.n, .035); sh = np.clip(soft(ch, sh, 2.6) * 1.25 - .06, 0, .9); hr = soft(ch, shade(ch.P, ch.n, .12, 32, hair, .004), 3.) * .35 * (ch.P[:, 1] > 1.28); shut = np.maximum(sh, hr); O = picture(orm); o = O[ch.y, ch.x].copy(); b = blood(ch.P, ch.n)
     if name == 'calle_piel_piernas': o[:] = np.median(O[:600].reshape(-1, 3), 0)      # no shorts in the picture of the legs: under the hem there is skin
     o[:, 2] = np.maximum(o[:, 2], shut); o[:, 1] = np.clip(o[:, 1] * (1 + .10 * b + .05 * noise(ch.P, 60)), 0, 1); images[orm] = ch.spread(o, O)
     big = Chart(name, N); I = picture(base); own = I[big.y, big.x]; s2 = cv2.resize(ch.spread(shut, np.zeros((1024, 1024))), (N, N), interpolation=cv2.INTER_LINEAR)[big.y, big.x]
+    if name == 'calle_piel': waist = np.median(lin(own[(big.P[:, 1] > 1.255) & (big.P[:, 1] < 1.285) & (abs(big.P[:, 0]) < .14)]), 0)      # the two halves of the body meet here
     if name == 'calle_piel_piernas':      # one colour, the same as the arms
-        ref = np.median(lin(picture(1)[:900, :600]).reshape(-1, 3), 0); own = np.broadcast_to(srgb(ref), own.shape)
+        ref = np.median(lin(picture(1)[:900, :600]).reshape(-1, 3), 0); up_ = ss(1.12, 1.24, big.P[:, 1])[:, None]; own = srgb(ref * (1 - up_) + waist * up_)
         # relief: height in metres, worked out in space
         def h(P):
             v = 0
@@ -104,15 +113,36 @@ for name, base, orm, N in (('calle_piel', 1, 2, 2048), ('calle_piel_piernas', 4,
         dip = np.clip(-h(big.P) / .0026, 0, 1); s2 = np.maximum(s2, .35 * dip)
     images[base] = big.spread(tone(own, big.P, big.n, s2 * .55), I)
     print(name, 'shade', float(shut.mean()).__round__(3))
+def curve(a, b, c, k):      # through three points of the picture
+    t = np.linspace(0, 1, k)[:, None]; m = 2 * np.array(b) - .5 * (np.array(a) + np.array(c)); return (1 - t) ** 2 * np.array(a) + 2 * t * (1 - t) * m + t * t * np.array(c)
+def paint(im):      # what a brush adds on the picture of the face: brows in the colour of the hair, lower lashes, the line of the lids, rosy lips
+    Z = 6; im = im.copy(); H, W = im.shape[:2]; r = np.random.default_rng(12); lum = im @ np.array([.3, .55, .15]); yy, xx = np.mgrid[0:H, 0:W].astype('f4')
+    brow = ss(.62, .42, lum) * (yy > 114) * (yy < 146) * (xx > 296) * (xx < 728); im = im * (1 - brow[..., None]) + np.clip(lum[..., None] * np.array([1.24, .72, .78]), 0, 1) * brow[..., None]
+    red = ss(1.38, 1.60, im[..., 0] / np.maximum(im[..., 1], .05)) * (yy > 366) * (yy < 442) * (xx > 418) * (xx < 606) * ss(.25, .45, lum); im *= 1 - cv2.GaussianBlur(red.astype('f4'), (0, 0), 1.)[..., None] * np.array([.02, .15, .07])
+    ink = np.zeros((H * Z, W * Z), 'f4'); y0, x0 = 150 * Z, 300 * Z
+    for a, b, c, o in (((325, 178), (388, 208.5), (436, 203.5), -1), ((700, 178), (634, 208.5), (588, 203.5), 1)):
+        line = curve(a, b, c, 60); cv2.polylines(ink, [np.round(line[2:46] * Z * 16).astype(int)], False, .55, int(1.1 * Z), cv2.LINE_AA, 4)
+        for i in range(17):
+            t = i / 16; q = line[int(2 + t * 43)]; L = r.uniform(6.5, 10.5) * (1 - .45 * t); d = np.array([o * (.72 - .62 * t) + r.normal(0, .10), 1 - .25 * (1 - t)]); d /= np.hypot(*d); e = q + d * L; m = (q + e) / 2 + np.array([-o * .9, .5]); w = curve(q, m, e, 9)
+            for k in range(8): cv2.line(ink, tuple(int(v * Z * 16) for v in w[k]), tuple(int(v * Z * 16) for v in w[k + 1]), .85, max(1, int(round((1.05 - .8 * k / 8) * Z * .62))), cv2.LINE_AA, 4)
+    ink = cv2.resize(ink, (W, H), interpolation=cv2.INTER_AREA)[..., None]; return im * (1 - ink) + np.array([.16, .075, .085]) * ink
 # the head: cheeks, nose, chin, ears; the shade the hair throws on the forehead and the neck
 ch = Chart('calle_cabeza', 1024); I, O = picture(10), picture(11); o = O[ch.y, ch.x].copy(); own = I[ch.y, ch.x]; eye = .5 * (joint['face_eye_L'] + joint['face_eye_R']); half = abs(joint['face_eye_L'][0] - joint['face_eye_R'][0]) / 2; P = ch.P; skin = ss(.30, .55, own[:, 1]) * ss(1.9, 1.35, own[:, 0] / np.maximum(own[:, 1], .05))
 sh = np.clip(soft(ch, shade(P, ch.n, .05), 2.) * .8 - .05, 0, .6); hr = np.clip(soft(ch, shade(P, ch.n, .075, 64, hair, .003), 4.) * .85 - .06, 0, .62); shut = np.maximum(o[:, 2], np.maximum(sh * .7, hr)); mx = abs(P[:, 0]) - 0
 cheek = sum(ball(P, eye + [s * half * 1.25, -.034, .012], [.017, .012, .03]) for s in (-1, 1)); face = .62 * cheek + .50 * ball(P, eye + [0, -.032, .040], [.009, .009, .02]) + .22 * ball(P, eye + [0, -.090, .02], [.014, .009, .03]) + .35 * ss(half * 1.9, half * 2.4, mx) * (P[:, 1] < eye[1] + .03) * (P[:, 1] > eye[1] - .05)
-lips = ss(1.42, 1.62, own[:, 0] / np.maximum(own[:, 1], .05)) * ball(P, eye + [0, -.065, .03], [.020, .010, .04]); o[:, 2] = shut; new = tone(own, P, ch.n, shut * .55, face); new = own + (new - own) * skin[:, None]; new = new * (1 - lips[:, None] * np.array([.02, .20, .14])); o[:, 1] = np.clip(o[:, 1] * (1 - .22 * lips), 0, 1); images[10], images[11] = ch.spread(new, I, 2), ch.spread(o, O, 2); print('calle_cabeza shade', float(shut.mean()).__round__(3))
+lips = ss(1.42, 1.62, own[:, 0] / np.maximum(own[:, 1], .05)) * ball(P, eye + [0, -.065, .03], [.020, .010, .04]); o[:, 2] = shut; new = tone(own, P, ch.n, shut * .30, face); new = own + (new - own) * skin[:, None]; new = new * (1 - lips[:, None] * np.array([.02, .20, .14])); o[:, 1] = np.clip(o[:, 1] * (1 - .22 * lips), 0, 1); images[10], images[11] = paint(ch.spread(new, I, 2)), ch.spread(o, O, 2); print('calle_cabeza shade', float(shut.mean()).__round__(3))
+# the iris: a clear blue that leans to green, with a dark ring
+E_ = picture(18); y_, x_ = np.mgrid[0:E_.shape[0], 0:E_.shape[1]] / E_.shape[0] - .5; r_ = np.hypot(x_, y_) / .204; i_ = ss(1.04, .94, r_)[..., None]; ring = (ss(.70, .98, r_) * ss(1.06, .98, r_))[..., None]; images[18] = E_ * (1 - i_ + i_ * np.array([.93, 1.03, .94])) * (1 - .38 * ring)
 # dress and trainers: red = how open; the white is a cloth in the sun, not a lamp, and its folds hold a little colour
 ch = Chart('calle_vestido', 1024); O = picture(8); sh = .55 * shade(ch.P, ch.n, .14) + .45 * shade(ch.P, ch.n, .025); sh = np.clip(soft(ch, sh, 1.4) * 1.3 - .06, 0, .92); o = O[ch.y, ch.x].copy()
+own = lin(cv2.resize(picture(7), (1024, 1024), interpolation=cv2.INTER_AREA))[ch.y, ch.x]; white = ss(.25, .5, own[:, 1]); shoe = ss(.17, .14, ch.P[:, 1]); o[:, 1] = np.where(shoe > .5, o[:, 1] * .72, white * .85 + (1 - white) * .65)      # matt cloth, elastic a little smoother, trainers smoother still
 V = picture(6)[::2, ::2]; g = V[..., :2] * 2 - 1; bend = cv2.GaussianBlur(np.gradient(g[..., 0], axis=1) - np.gradient(g[..., 1], axis=0), (0, 0), 3.); valley = np.clip(bend[ch.y, ch.x] * 9, -.5, 1.); o[:, 0] = np.clip((1 - sh) * (1 - .45 * np.maximum(valley, 0)), .06, 1); images[8] = ch.spread(o, np.where(np.ones_like(O) > 0, O * [0, 1, 1] + [1, 0, 0], O).astype('f4'))
-I = picture(7); a = cv2.resize(images[8][..., 0], (2048, 2048), interpolation=cv2.INTER_LINEAR)[..., None]; w = ss(.35, .6, I[..., 1:2]); L = lin(I); L = L * (1 + w * (np.array([.80, .785, .76]) * (1 - (1 - a) * np.array([.22, .27, .28])) - 1)); images[7] = srgb(np.clip(L, 0, 1)).astype('f4'); print('dress open', float(o[:, 0].mean()).__round__(3))
+# seams: a line of thread beside every open edge of the cloth (neck, arms, cut, hem)
+d_ = prims['calle_vestido']; w_, inv = np.unique(np.round(d_['POSITION'] * 5e3).astype('i8'), axis=0, return_inverse=True); inv = inv.ravel(); fw = inv[d_['F']]; ed = np.sort(np.concatenate([fw[:, [0, 1]], fw[:, [1, 2]], fw[:, [2, 0]]]), 1); u_, cn = np.unique(ed, axis=0, return_counts=True); rim_ = u_[cn == 1]; pt = w_ / 5e3; seg = np.concatenate([pt[rim_[:, 0]] * (1 - t) + pt[rim_[:, 1]] * t for t in np.linspace(0, 1, 9)]); seg = seg[seg[:, 1] > .3]
+from scipy.spatial import cKDTree
+big = Chart('calle_vestido', 2048); far_, _ = cKDTree(seg).query(big.P); I = picture(7); cloth = ss(.25, .5, lin(I[big.y, big.x])[:, 1]) * (big.P[:, 1] > .3); line = np.exp(-((far_ - .0085) / .0009) ** 2) * cloth; ridge = np.exp(-((far_ - .0060) / .0022) ** 2) * cloth; print('open edge', len(rim_), 'pieces; seam on', int((line > .5).sum()), 'texels')
+Nn = picture(6); nn = Nn[big.y, big.x] * 2 - 1; e = 3e-4; tr = cKDTree(seg); hh = lambda P: (lambda q: -.00055 * np.exp(-((q - .0085) / .0010) ** 2) + .00035 * np.exp(-((q - .0050) / .0024) ** 2))(tr.query(P)[0]); near_ = np.where((far_ < .016) & (cloth > .5))[0]; bt = big.B - big.n * (big.B * big.n).sum(1, keepdims=True); bt /= np.maximum(np.linalg.norm(bt, axis=1, keepdims=True), 1e-9); gu, gv = ((hh(big.P[near_] + e * ax[near_]) - hh(big.P[near_] - e * ax[near_])) / (2 * e) for ax in (big.T, bt)); nn[near_, 0] -= gu * 1.2; nn[near_, 1] += gv * 1.2; nn /= np.linalg.norm(nn, axis=1, keepdims=True); images[6] = big.spread(nn * .5 + .5, Nn, 3)
+I = I.copy(); I[big.y, big.x] *= (1 - .13 * line)[:, None]; a = cv2.resize(images[8][..., 0], (2048, 2048), interpolation=cv2.INTER_LINEAR)[..., None]; w = ss(.35, .6, I[..., 1:2]); L = lin(I); L = L * (1 + w * (np.array([.665, .672, .672]) * (1 - (1 - a) * np.array([.30, .28, .24])) - 1)); images[7] = srgb(np.clip(L, 0, 1)).astype('f4'); print('dress open', float(o[:, 0].mean()).__round__(3))
 
 # ---- the fringe: a gap opens little by little from a point
 F16 = picture(16)
@@ -161,6 +191,13 @@ def ribbons(name, most=3, turn=.24):
         ii = np.arange(n_ * C).reshape(n_, C); a_, b_, c_, d_ = ii[:-1, :-1].ravel(), ii[:-1, 1:].ravel(), ii[1:, :-1].ravel(), ii[1:, 1:].ravel(); t = np.concatenate([np.stack([a_, b_, d_], 1), np.stack([a_, d_, c_], 1)]); t = t[:, ::-1] if flip else t; V.append(Y.reshape(-1, A.shape[1])); T.append(t + base); base += n_ * C
     V, T = np.concatenate(V), np.concatenate(T); w = V[:, 10:]; k = np.argsort(-w, 1)[:, :4]; ww = np.take_along_axis(w, k, 1); ww /= ww.sum(1, keepdims=True); N_ = V[:, 3:6]; N_ /= np.linalg.norm(N_, axis=1, keepdims=True); print(name, len(F), '->', len(T), 'triangles;', kept, 'of', nc, 'ribbons left as they were')
     d.update(POSITION=V[:, :3].astype('f4'), NORMAL=N_.astype('f4'), TEXCOORD_0=V[:, 6:8].astype('f4'), TEXCOORD_1=V[:, 8:10].astype('f4'), JOINTS_0=k.astype('u1'), WEIGHTS_0=ww.astype('f4'), F=T)
+for i in (13, 14, 12, 15, 16, 17):      # smoothed along the strands only: no dots
+    q = images[i] if images[i] is not None else picture(i); q = np.array(q, 'f4'); k = 7. if q.shape[0] == 1024 else 9.; images[i] = cv2.GaussianBlur(q, (0, 0), sigmaX=1.1, sigmaY=k) if i in (12, 14, 15, 17) else np.concatenate([cv2.GaussianBlur(q[..., :3], (0, 0), sigmaX=.65, sigmaY=k), cv2.GaussianBlur(q[..., 3], (1, 0), sigmaX=.01, sigmaY=k)[..., None]], 2) if i not in (16,) else np.concatenate([cv2.GaussianBlur(q[..., :3], (1, 0), sigmaX=.01, sigmaY=k), cv2.GaussianBlur(q[..., 3], (1, 0), sigmaX=.01, sigmaY=2.5)[..., None]], 2)
+def close(a, w):      # slits thinner than w texels would only flicker as dark dots
+    k = np.ones((1, w), 'u1'); return cv2.erode(cv2.dilate(a, k, borderType=cv2.BORDER_REPLICATE), k, borderType=cv2.BORDER_REPLICATE)
+for i, w, parts in ((13, 9, 1), (16, 7, 2)):
+    A = images[i][..., 3]; H = A.shape[0] // parts
+    for q in range(parts): B_ = A[q * H:(q + 1) * H]; v = (np.arange(H) / H)[:, None]; k = ss(.80, .45, v).astype('f4'); B_[:] = B_ * (1 - k) + close(B_, w) * k
 ribbons('pelo_alfa'); ribbons('pelo_flequillo', 2)
 
 # ---- the file again

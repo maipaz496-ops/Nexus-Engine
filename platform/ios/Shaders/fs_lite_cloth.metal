@@ -214,20 +214,20 @@ float sunShadow(thread const uint& li, thread const float3& N, constant NxFrameB
     {
         vi++;
     }
-    float3 P = vWorldPos + (N * (((device float*)&v_210.lights[li].shadow)[0u] * ((device float*)&v_327.views[vi].params)[0u]));
+    float3 P = vWorldPos + (N * ((((device float*)&v_210.lights[li].shadow)[0u] * ((device float*)&v_327.views[vi].params)[0u]) * 1.0));
     float4 c = v_327.views[vi].viewProj * float4(P, 1.0);
     float2 uv = (c.xy * float2(0.5, -0.5)) + float2(0.5);
-    bool _359 = any(abs(uv - float2(0.5)) > float2(0.5));
-    bool _366;
-    if (!_359)
+    bool _360 = any(abs(uv - float2(0.5)) > float2(0.5));
+    bool _367;
+    if (!_360)
     {
-        _366 = c.z > 1.0;
+        _367 = c.z > 1.0;
     }
     else
     {
-        _366 = _359;
+        _367 = _360;
     }
-    if (_366)
+    if (_367)
     {
         return wide;
     }
@@ -236,21 +236,21 @@ float sunShadow(thread const uint& li, thread const float3& N, constant NxFrameB
     uv = fast::clamp(r.xy + (uv * r.zw), r.xy + float2(2.0 * t), (r.xy + r.zw) - float2(2.0 * t));
     if (v_82.f.aoParams.y > 0.75)
     {
-        float3 _423 = float3(uv, c.z);
-        float _434 = fast::min(wide, mix(1.0, tAtlas.sample_compare(cmp, _423.xy, _423.z), fade * ((device float*)&v_210.lights[li].spot)[3u]));
-        return _434;
+        float3 _424 = float3(uv, c.z);
+        float _435 = fast::min(wide, mix(1.0, tAtlas.sample_compare(cmp, _424.xy, _424.z), fade * ((device float*)&v_210.lights[li].spot)[3u]));
+        return _435;
     }
     float s = 0.0;
-    float3 _450 = float3(uv + (float2(-0.5) * t), c.z);
-    s += tAtlas.sample_compare(cmp, _450.xy, _450.z);
-    float3 _466 = float3(uv + (float2(0.5, -0.5) * t), c.z);
-    s += tAtlas.sample_compare(cmp, _466.xy, _466.z);
-    float3 _483 = float3(uv + (float2(-0.5, 0.5) * t), c.z);
-    s += tAtlas.sample_compare(cmp, _483.xy, _483.z);
-    float3 _499 = float3(uv + (float2(0.5) * t), c.z);
-    s += tAtlas.sample_compare(cmp, _499.xy, _499.z);
-    float _513 = mix(wide, s * 0.25, fade * ((device float*)&v_210.lights[li].spot)[3u]);
-    return _513;
+    float3 _451 = float3(uv + (float2(-0.5) * t), c.z);
+    s += tAtlas.sample_compare(cmp, _451.xy, _451.z);
+    float3 _467 = float3(uv + (float2(0.5, -0.5) * t), c.z);
+    s += tAtlas.sample_compare(cmp, _467.xy, _467.z);
+    float3 _484 = float3(uv + (float2(-0.5, 0.5) * t), c.z);
+    s += tAtlas.sample_compare(cmp, _484.xy, _484.z);
+    float3 _500 = float3(uv + (float2(0.5) * t), c.z);
+    s += tAtlas.sample_compare(cmp, _500.xy, _500.z);
+    float _514 = mix(wide, s * 0.25, fade * ((device float*)&v_210.lights[li].spot)[3u]);
+    return _514;
 }
 
 static inline __attribute__((always_inline))
@@ -281,32 +281,34 @@ float3 skyAt(thread const float3& d, constant NxFrameBlock& v_82)
 {
     float param = d.y;
     float param_1 = 0.5 + (d.y * 2.0);
-    float3 _546 = mix(v_82.f.groundColor.xyz, mix(v_82.f.skyHorizon.xyz, v_82.f.skyZenith.xyz, float3(saturate0(param))), float3(saturate0(param_1))) * v_82.f.skyZenith.w;
-    return _546;
+    float3 _547 = mix(v_82.f.groundColor.xyz, mix(v_82.f.skyHorizon.xyz, v_82.f.skyZenith.xyz, float3(saturate0(param))), float3(saturate0(param_1))) * v_82.f.skyZenith.w;
+    return _547;
 }
 
-fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], constant NxFrameBlock& v_82 [[buffer(1)]], const device NxInstances& _650 [[buffer(2)]], const device NxMaterials& _662 [[buffer(3)]], const device NxLights& v_210 [[buffer(5)]], const device NxShadowViews& v_327 [[buffer(6)]], texture2d<float> tBase [[texture(0)]], texture2d<float> tNormal [[texture(1)]], texture2d<float> tMetal [[texture(2)]], texture2d<float> tEmissive [[texture(5)]], depth2d<float> tAtlas [[texture(7)]], texture2d<float> tSunMap [[texture(14)]], sampler smp [[sampler(0)]], sampler cmp [[sampler(2)]], float4 gl_FragCoord [[position]], bool gl_FrontFacing [[front_facing]])
+fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], constant NxFrameBlock& v_82 [[buffer(1)]], const device NxInstances& _651 [[buffer(2)]], const device NxMaterials& _663 [[buffer(3)]], const device NxLights& v_210 [[buffer(5)]], const device NxShadowViews& v_327 [[buffer(6)]], texture2d<float> tBase [[texture(0)]], texture2d<float> tNormal [[texture(1)]], texture2d<float> tMetal [[texture(2)]], texture2d<float> tEmissive [[texture(5)]], depth2d<float> tAtlas [[texture(7)]], texture2d<float> tSunMap [[texture(14)]], sampler smp [[sampler(0)]], sampler cmp [[sampler(2)]], float4 gl_FragCoord [[position]], bool gl_FrontFacing [[front_facing]])
 {
     fs_lite_cloth_out out = {};
-    uint mi = ((device uint*)&_650.inst[in.vInstance].meta)[0u];
-    uint flags = ((device uint*)&_662.materials[mi].flags)[0u];
-    uint uvSets = ((device uint*)&_662.materials[mi].flags)[1u];
-    uint2 flagsZW = _662.materials[mi].flags.zw;
-    float4 xf = _662.materials[mi].uvTransform;
+    uint mi = ((device uint*)&_651.inst[in.vInstance].meta)[0u];
+    uint flags = ((device uint*)&_663.materials[mi].flags)[0u];
+    uint uvSets = ((device uint*)&_663.materials[mi].flags)[1u];
+    uint2 flagsZW = _663.materials[mi].flags.zw;
+    float4 xf = _663.materials[mi].uvTransform;
     float2 uv0 = (in.vUV * xf.xy) + xf.zw;
     float2 uv1 = (in.vUV1 * xf.xy) + xf.zw;
-    float4 base = tBase.sample(smp, select(uv0, uv1, bool2(((uvSets >> 0u) & 1u) != 0u))) * _662.materials[mi].baseColor;
-    float4 mr = _662.materials[mi].mrsn;
+    float4 base = tBase.sample(smp, select(uv0, uv1, bool2(((uvSets >> 0u) & 1u) != 0u))) * _663.materials[mi].baseColor;
+    float4 mr = _663.materials[mi].mrsn;
     float metallic = mr.x;
     float rough = mr.y;
+    float open1 = 1.0;
     if ((flags & 129u) != 0u)
     {
-        float2 gb = tMetal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 2u) & 1u) != 0u))).yz;
-        rough *= gb.x;
-        metallic *= gb.y;
+        float3 rgb = tMetal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 2u) & 1u) != 0u))).xyz;
+        rough *= rgb.y;
+        metallic *= rgb.z;
+        open1 = mix(1.0, rgb.x, ((device float*)&_663.materials[mi].aoClip)[0u]);
     }
     float3 emissive = float3(0.0);
-    float4 em = _662.materials[mi].emissive;
+    float4 em = _663.materials[mi].emissive;
     if ((em.w * ((em.x + em.y) + em.z)) > 0.0)
     {
         emissive = (tEmissive.sample(smp, select(uv0, uv1, bool2(((uvSets >> 5u) & 1u) != 0u))).xyz * em.xyz) * em.w;
@@ -327,10 +329,10 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
         {
             nt.y = -nt.y;
         }
-        float3 _865 = nt;
-        float2 _867 = _865.xy * mr.w;
-        nt.x = _867.x;
-        nt.y = _867.y;
+        float3 _873 = nt;
+        float2 _875 = _873.xy * mr.w;
+        nt.x = _875.x;
+        nt.y = _875.y;
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
@@ -340,8 +342,8 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
     float r4 = rough * rough;
     r4 = (r4 * r4) + turn;
     rough = sqrt(sqrt(fast::min(r4, 1.0)));
-    float kDetail = ((device float*)&_662.materials[mi].aoClip)[2u];
-    float kSheen = ((device float*)&_662.materials[mi].aoClip)[3u];
+    float kDetail = ((device float*)&_663.materials[mi].aoClip)[2u];
+    float kSheen = ((device float*)&_663.materials[mi].aoClip)[3u];
     float kAniso = as_type<float>(flagsZW.x);
     float grain = 1.0;
     float3 Tg = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
@@ -349,10 +351,10 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
     {
         float3 nd = (tEmissive.sample(smp, (in.vUV * (as_type<float>(flagsZW.y) * 256.0))).xyz * 2.0) - float3(1.0);
         float param = 1.60000002384185791015625 - (dist * 0.4000000059604644775390625);
-        float3 _990 = nd;
-        float2 _992 = _990.xy * (kDetail * saturate0(param));
-        nd.x = _992.x;
-        nd.y = _992.y;
+        float3 _998 = nd;
+        float2 _1000 = _998.xy * (kDetail * saturate0(param));
+        nd.x = _1000.x;
+        nd.y = _1000.y;
         float param_1 = dot(nd.xy, nd.xy);
         grain = 1.0 - (saturate0(param_1) * 0.5);
         N = fast::normalize((N + (Tg * nd.x)) - (cross(N, Tg) * (in.vTangent.w * nd.y)));
@@ -425,11 +427,11 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
             spec += ((rad * ((kAniso * s) * (0.25 + (0.75 * b)))) * (float3(0.0350000001490116119384765625) + (base.xyz * 0.300000011920928955078125)));
         }
     }
-    uint n = ((device uint*)&_650.inst[in.vInstance].meta)[2u] & 255u;
+    uint n = ((device uint*)&_651.inst[in.vInstance].meta)[2u] & 255u;
     float3 before = lit;
     for (uint k = 0u; k < n; k++)
     {
-        uint li = (((device uint*)&_650.inst[in.vInstance].lights)[k >> uint(2)] >> ((k & 3u) * 8u)) & 255u;
+        uint li = (((device uint*)&_651.inst[in.vInstance].lights)[k >> uint(2)] >> ((k & 3u) * 8u)) & 255u;
         float3 d_2 = v_210.lights[li].positionRange.xyz - in.vWorldPos;
         float d2 = dot(d_2, d_2);
         float rg = ((device float*)&v_210.lights[li].positionRange)[3u];
@@ -454,14 +456,22 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
     lit = before + (q_1 / float3(1.0 + (0.89999997615814208984375 * fast::max(q_1.x, fast::max(q_1.y, q_1.z)))));
     float3 amb = mix(v_82.f.groundColor.xyz, v_82.f.skyHorizon.xyz, float3(0.5 + (0.5 * N.y))) * v_82.f.skyZenith.w;
     float3 rim = ((amb * 0.3499999940395355224609375) + float3(v_82.f.aoParams.w * 1.5)) * (fr * (0.60000002384185791015625 + (0.4000000059604644775390625 * N.y)));
-    float param_22 = 1.0 - (2.0 * lit.y);
-    amb += float3((v_82.f.aoParams.w * (0.3499999940395355224609375 + (0.64999997615814208984375 * NoV))) * saturate0(param_22));
+    if (dirs > 0u)
+    {
+        float param_22 = 0.3499999940395355224609375 - dot(v_210.lights[0].directionType.xyz, N);
+        float param_23 = dot(V, v_210.lights[0].directionType.xyz) + 0.60000002384185791015625;
+        rim += (v_210.lights[0].color.xyz * (((fr * saturate0(param_22)) * (0.3499999940395355224609375 + (0.64999997615814208984375 * saturate0(param_23)))) * 0.085000000894069671630859375));
+    }
+    float param_24 = 1.0 - (2.0 * lit.y);
+    amb += float3((v_82.f.aoParams.w * (0.3499999940395355224609375 + (0.64999997615814208984375 * NoV))) * saturate0(param_24));
+    amb *= mix(float3(0.800000011920928955078125, 0.86000001430511474609375, 0.959999978542327880859375) * open1, float3(1.0), float3(open1));
+    lit *= (0.449999988079071044921875 + (0.550000011920928955078125 * open1));
     spec += (amb * ((float3(0.119999997317790985107421875) + (base.xyz * 0.75)) * edge));
     if (kAniso > 0.0)
     {
         float t_1 = dot(across, V);
-        float param_23 = 1.0 - (t_1 * t_1);
-        float s_1 = saturate0(param_23);
+        float param_25 = 1.0 - (t_1 * t_1);
+        float s_1 = saturate0(param_25);
         s_1 *= s_1;
         spec += ((amb * (((kAniso * s_1) * s_1) * 0.2199999988079071044921875)) * (float3(0.100000001490116119384765625) + base.xyz));
     }
@@ -474,18 +484,18 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
     else
     {
         float3 R = reflect(-V, N);
-        float3 _1722;
+        float3 _1779;
         if (false)
         {
-            float3 param_24 = R;
-            _1722 = glassSky(param_24, v_82);
+            float3 param_26 = R;
+            _1779 = glassSky(param_26, v_82);
         }
         else
         {
-            float3 param_25 = R;
-            _1722 = skyAt(param_25, v_82);
+            float3 param_27 = R;
+            _1779 = skyAt(param_27, v_82);
         }
-        col += (_1722 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
+        col += (_1779 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
     }
     float dens = v_82.f.fogColor.w;
     float fd = dist - v_82.f.fogParams.z;
@@ -495,19 +505,19 @@ fragment fs_lite_cloth_out fs_lite_cloth(fs_lite_cloth_in in [[stage_in]], const
         float h0 = v_82.f.cameraPos.y - v_82.f.fogParams.y;
         float dh = k_1 * (in.vWorldPos.y - v_82.f.cameraPos.y);
         float e0 = exp((-k_1) * h0);
-        float _1793;
+        float _1850;
         if (abs(dh) > 0.001000000047497451305389404296875)
         {
-            _1793 = (e0 * (1.0 - exp(-dh))) / dh;
+            _1850 = (e0 * (1.0 - exp(-dh))) / dh;
         }
         else
         {
-            _1793 = e0;
+            _1850 = e0;
         }
-        float fh = _1793;
+        float fh = _1850;
         float amount = fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_82.f.fogParams.w);
-        float param_26 = -dot(V, v_82.f.sunDir.xyz);
-        float s_2 = saturate0(param_26);
+        float param_28 = -dot(V, v_82.f.sunDir.xyz);
+        float s_2 = saturate0(param_28);
         s_2 *= s_2;
         s_2 *= s_2;
         s_2 *= s_2;

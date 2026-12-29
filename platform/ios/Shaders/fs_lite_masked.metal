@@ -239,20 +239,20 @@ float sunShadow(thread const uint& li, thread const float3& N, constant NxFrameB
     {
         vi++;
     }
-    float3 P = vWorldPos + (N * (((device float*)&v_382.lights[li].shadow)[0u] * ((device float*)&v_499.views[vi].params)[0u]));
+    float3 P = vWorldPos + (N * ((((device float*)&v_382.lights[li].shadow)[0u] * ((device float*)&v_499.views[vi].params)[0u]) * 1.0));
     float4 c = v_499.views[vi].viewProj * float4(P, 1.0);
     float2 uv = (c.xy * float2(0.5, -0.5)) + float2(0.5);
-    bool _531 = any(abs(uv - float2(0.5)) > float2(0.5));
-    bool _538;
-    if (!_531)
+    bool _532 = any(abs(uv - float2(0.5)) > float2(0.5));
+    bool _539;
+    if (!_532)
     {
-        _538 = c.z > 1.0;
+        _539 = c.z > 1.0;
     }
     else
     {
-        _538 = _531;
+        _539 = _532;
     }
-    if (_538)
+    if (_539)
     {
         return wide;
     }
@@ -261,21 +261,21 @@ float sunShadow(thread const uint& li, thread const float3& N, constant NxFrameB
     uv = fast::clamp(r.xy + (uv * r.zw), r.xy + float2(2.0 * t), (r.xy + r.zw) - float2(2.0 * t));
     if (v_260.f.aoParams.y > 0.75)
     {
-        float3 _593 = float3(uv, c.z);
-        float _604 = fast::min(wide, mix(1.0, tAtlas.sample_compare(cmp, _593.xy, _593.z), fade * ((device float*)&v_382.lights[li].spot)[3u]));
-        return _604;
+        float3 _594 = float3(uv, c.z);
+        float _605 = fast::min(wide, mix(1.0, tAtlas.sample_compare(cmp, _594.xy, _594.z), fade * ((device float*)&v_382.lights[li].spot)[3u]));
+        return _605;
     }
     float s = 0.0;
-    float3 _620 = float3(uv + (float2(-0.5) * t), c.z);
-    s += tAtlas.sample_compare(cmp, _620.xy, _620.z);
-    float3 _636 = float3(uv + (float2(0.5, -0.5) * t), c.z);
-    s += tAtlas.sample_compare(cmp, _636.xy, _636.z);
-    float3 _653 = float3(uv + (float2(-0.5, 0.5) * t), c.z);
-    s += tAtlas.sample_compare(cmp, _653.xy, _653.z);
-    float3 _669 = float3(uv + (float2(0.5) * t), c.z);
-    s += tAtlas.sample_compare(cmp, _669.xy, _669.z);
-    float _683 = mix(wide, s * 0.25, fade * ((device float*)&v_382.lights[li].spot)[3u]);
-    return _683;
+    float3 _621 = float3(uv + (float2(-0.5) * t), c.z);
+    s += tAtlas.sample_compare(cmp, _621.xy, _621.z);
+    float3 _637 = float3(uv + (float2(0.5, -0.5) * t), c.z);
+    s += tAtlas.sample_compare(cmp, _637.xy, _637.z);
+    float3 _654 = float3(uv + (float2(-0.5, 0.5) * t), c.z);
+    s += tAtlas.sample_compare(cmp, _654.xy, _654.z);
+    float3 _670 = float3(uv + (float2(0.5) * t), c.z);
+    s += tAtlas.sample_compare(cmp, _670.xy, _670.z);
+    float _684 = mix(wide, s * 0.25, fade * ((device float*)&v_382.lights[li].spot)[3u]);
+    return _684;
 }
 
 static inline __attribute__((always_inline))
@@ -306,89 +306,89 @@ float3 skyAt(thread const float3& d, constant NxFrameBlock& v_260)
 {
     float param = d.y;
     float param_1 = 0.5 + (d.y * 2.0);
-    float3 _716 = mix(v_260.f.groundColor.xyz, mix(v_260.f.skyHorizon.xyz, v_260.f.skyZenith.xyz, float3(saturate0(param))), float3(saturate0(param_1))) * v_260.f.skyZenith.w;
-    return _716;
+    float3 _717 = mix(v_260.f.groundColor.xyz, mix(v_260.f.skyHorizon.xyz, v_260.f.skyZenith.xyz, float3(saturate0(param))), float3(saturate0(param_1))) * v_260.f.skyZenith.w;
+    return _717;
 }
 
-fragment fs_lite_masked_out fs_lite_masked(fs_lite_masked_in in [[stage_in]], constant NxFrameBlock& v_260 [[buffer(1)]], const device NxInstances& _818 [[buffer(2)]], const device NxMaterials& _830 [[buffer(3)]], const device NxLights& v_382 [[buffer(5)]], const device NxShadowViews& v_499 [[buffer(6)]], texture2d<float> tBase [[texture(0)]], texture2d<float> tNormal [[texture(1)]], texture2d<float> tMetal [[texture(2)]], texture2d<float> tEmissive [[texture(5)]], depth2d<float> tAtlas [[texture(7)]], texture2d<float> tSunMap [[texture(14)]], sampler smp [[sampler(0)]], sampler cmp [[sampler(2)]], float4 gl_FragCoord [[position]], bool gl_FrontFacing [[front_facing]])
+fragment fs_lite_masked_out fs_lite_masked(fs_lite_masked_in in [[stage_in]], constant NxFrameBlock& v_260 [[buffer(1)]], const device NxInstances& _819 [[buffer(2)]], const device NxMaterials& _831 [[buffer(3)]], const device NxLights& v_382 [[buffer(5)]], const device NxShadowViews& v_499 [[buffer(6)]], texture2d<float> tBase [[texture(0)]], texture2d<float> tNormal [[texture(1)]], texture2d<float> tMetal [[texture(2)]], texture2d<float> tEmissive [[texture(5)]], depth2d<float> tAtlas [[texture(7)]], texture2d<float> tSunMap [[texture(14)]], sampler smp [[sampler(0)]], sampler cmp [[sampler(2)]], float4 gl_FragCoord [[position]], bool gl_FrontFacing [[front_facing]])
 {
     fs_lite_masked_out out = {};
-    uint mi = ((device uint*)&_818.inst[in.vInstance].meta)[0u];
-    uint flags = ((device uint*)&_830.materials[mi].flags)[0u];
-    uint uvSets = ((device uint*)&_830.materials[mi].flags)[1u];
-    uint fw = ((device uint*)&_818.inst[in.vInstance].meta)[3u];
+    uint mi = ((device uint*)&_819.inst[in.vInstance].meta)[0u];
+    uint flags = ((device uint*)&_831.materials[mi].flags)[0u];
+    uint uvSets = ((device uint*)&_831.materials[mi].flags)[1u];
+    uint fw = ((device uint*)&_819.inst[in.vInstance].meta)[3u];
     if ((fw & 4u) != 0u)
     {
         float t = float(fw >> uint(24)) * 0.0039215688593685626983642578125;
         float2 param = gl_FragCoord.xy;
         float n = ign(param);
-        bool _865;
+        bool _866;
         if ((fw & 8u) != 0u)
         {
-            _865 = n < t;
+            _866 = n < t;
         }
         else
         {
-            _865 = n >= t;
+            _866 = n >= t;
         }
-        if (_865)
+        if (_866)
         {
             discard_fragment();
         }
     }
-    float4 xf = _830.materials[mi].uvTransform;
+    float4 xf = _831.materials[mi].uvTransform;
     float2 uv0 = (in.vUV * xf.xy) + xf.zw;
     float2 uv1 = (in.vUV1 * xf.xy) + xf.zw;
-    float4 base = tBase.sample(smp, select(uv0, uv1, bool2(((uvSets >> 0u) & 1u) != 0u))) * _830.materials[mi].baseColor;
+    float4 base = tBase.sample(smp, select(uv0, uv1, bool2(((uvSets >> 0u) & 1u) != 0u))) * _831.materials[mi].baseColor;
     if (in.vUV1.y < (-0.89999997615814208984375))
     {
         float param_1 = 2.0 + in.vUV1.y;
-        float4 _931 = base;
-        float3 _933 = _931.xyz * saturate0(param_1);
-        base.x = _933.x;
-        base.y = _933.y;
-        base.z = _933.z;
+        float4 _932 = base;
+        float3 _934 = _932.xyz * saturate0(param_1);
+        base.x = _934.x;
+        base.y = _934.y;
+        base.z = _934.z;
     }
     if (!(v_260.f.aoParams.y > 0.75))
     {
-        float2 _951;
-        _951.x = tBase.calculate_clamped_lod(smp, uv0);
-        _951.y = tBase.calculate_unclamped_lod(smp, uv0);
-        float ql = _951.x;
+        float2 _952;
+        _952.x = tBase.calculate_clamped_lod(smp, uv0);
+        _952.y = tBase.calculate_unclamped_lod(smp, uv0);
+        float ql = _952.x;
         if (ql > (-0.5))
         {
-            float4 _957 = base;
+            float4 _958 = base;
             float param_2 = (ql * 0.699999988079071044921875) - 0.3499999940395355224609375;
-            float3 _983 = mix(_957.xyz, tBase.sample(smp, uv0, level(fast::max(ql, 0.0) + 1.2000000476837158203125)).xyz * _830.materials[mi].baseColor.xyz, float3(0.4000000059604644775390625 * saturate0(param_2)));
-            base.x = _983.x;
-            base.y = _983.y;
-            base.z = _983.z;
+            float3 _984 = mix(_958.xyz, tBase.sample(smp, uv0, level(fast::max(ql, 0.0) + 1.2000000476837158203125)).xyz * _831.materials[mi].baseColor.xyz, float3(0.4000000059604644775390625 * saturate0(param_2)));
+            base.x = _984.x;
+            base.y = _984.y;
+            base.z = _984.z;
         }
     }
-    float2 _994;
-    _994.x = tBase.calculate_clamped_lod(smp, uv0);
-    _994.y = tBase.calculate_unclamped_lod(smp, uv0);
-    base.w *= (1.0 + (0.300000011920928955078125 * fast::max(0.0, _994.x)));
+    float2 _995;
+    _995.x = tBase.calculate_clamped_lod(smp, uv0);
+    _995.y = tBase.calculate_unclamped_lod(smp, uv0);
+    base.w *= (1.0 + (0.300000011920928955078125 * fast::max(0.0, _995.x)));
     float3 gn = cross(dfdx(in.vWorldPos), dfdy(in.vWorldPos));
     float e = dot(gn, v_260.f.cameraPos.xyz - in.vWorldPos);
     base.w *= smoothstep(0.0040000001899898052215576171875, 0.0599999986588954925537109375, (e * e) / fast::max(dot(gn, gn) * dot(v_260.f.cameraPos.xyz - in.vWorldPos, v_260.f.cameraPos.xyz - in.vWorldPos), 9.9999996826552253889678874634872e-21));
-    float param_3 = ((base.w - ((device float*)&_830.materials[mi].aoClip)[1u]) / fast::max(fwidth(base.w), 9.9999997473787516355514526367188e-05)) + 0.5;
+    float param_3 = ((base.w - ((device float*)&_831.materials[mi].aoClip)[1u]) / fast::max(fwidth(base.w), 9.9999997473787516355514526367188e-05)) + 0.5;
     float cover = saturate0(param_3);
     if (cover < 0.0199999995529651641845703125)
     {
         discard_fragment();
     }
-    float4 mr = _830.materials[mi].mrsn;
+    float4 mr = _831.materials[mi].mrsn;
     float metallic = mr.x;
     float rough = mr.y;
     if ((flags & 129u) != 0u)
     {
-        float2 gb = tMetal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 2u) & 1u) != 0u))).yz;
-        rough *= gb.x;
-        metallic *= gb.y;
+        float3 rgb = tMetal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 2u) & 1u) != 0u))).xyz;
+        rough *= rgb.y;
+        metallic *= rgb.z;
     }
     float3 emissive = float3(0.0);
-    float4 em = _830.materials[mi].emissive;
+    float4 em = _831.materials[mi].emissive;
     if ((em.w * ((em.x + em.y) + em.z)) > 0.0)
     {
         emissive = (tEmissive.sample(smp, select(uv0, uv1, bool2(((uvSets >> 5u) & 1u) != 0u))).xyz * em.xyz) * em.w;
@@ -401,27 +401,27 @@ fragment fs_lite_masked_out fs_lite_masked(fs_lite_masked_in in [[stage_in]], co
     float3 toEye = v_260.f.cameraPos.xyz - in.vWorldPos;
     float dist = length(toEye);
     float3 V = toEye / float3(dist);
-    bool _1176 = ((flags & 8u) != 0u) && true;
-    bool _1183;
-    if (_1176)
+    bool _1177 = ((flags & 8u) != 0u) && true;
+    bool _1184;
+    if (_1177)
     {
-        _1183 = !(v_260.f.aoParams.y > 0.75);
+        _1184 = !(v_260.f.aoParams.y > 0.75);
     }
     else
     {
-        _1183 = _1176;
+        _1184 = _1177;
     }
-    if (_1183)
+    if (_1184)
     {
         float3 nt = (tNormal.sample(smp, select(uv0, uv1, bool2(((uvSets >> 1u) & 1u) != 0u))).xyz * 2.0) - float3(1.0);
         if ((flags & 2u) == 0u)
         {
             nt.y = -nt.y;
         }
-        float3 _1215 = nt;
-        float2 _1217 = _1215.xy * mr.w;
-        nt.x = _1217.x;
-        nt.y = _1217.y;
+        float3 _1216 = nt;
+        float2 _1218 = _1216.xy * mr.w;
+        nt.x = _1218.x;
+        nt.y = _1218.y;
         float3 T = fast::normalize(in.vTangent.xyz - (N * dot(N, in.vTangent.xyz)));
         N = fast::normalize(((T * nt.x) + (cross(N, T) * (in.vTangent.w * nt.y))) + (N * nt.z));
     }
@@ -438,11 +438,11 @@ fragment fs_lite_masked_out fs_lite_masked(fs_lite_masked_in in [[stage_in]], co
             float3 param_8 = in.vWorldPos;
             float3 param_9 = toEye / float3(dist);
             float3 param_10 = sky0;
-            float3 _1305 = nxInterior(param_4, param_5, param_6, param_7, param_8, param_9, param_10);
-            float3 _1317 = _1305 + ((((base.xyz * 0.300000011920928955078125) + float3(0.0199999995529651641845703125)) * sky0) * smoothstep(10.0, 40.0, dist));
-            out.outColor.x = _1317.x;
-            out.outColor.y = _1317.y;
-            out.outColor.z = _1317.z;
+            float3 _1306 = nxInterior(param_4, param_5, param_6, param_7, param_8, param_9, param_10);
+            float3 _1318 = _1306 + ((((base.xyz * 0.300000011920928955078125) + float3(0.0199999995529651641845703125)) * sky0) * smoothstep(10.0, 40.0, dist));
+            out.outColor.x = _1318.x;
+            out.outColor.y = _1318.y;
+            out.outColor.z = _1318.z;
             float dens = v_260.f.fogColor.w;
             float fd = dist - v_260.f.fogParams.z;
             if ((dens > 0.0) && (fd > 0.0))
@@ -450,21 +450,21 @@ fragment fs_lite_masked_out fs_lite_masked(fs_lite_masked_in in [[stage_in]], co
                 float k = fast::max(v_260.f.fogParams.x, 9.9999997473787516355514526367188e-05);
                 float dh = k * (in.vWorldPos.y - v_260.f.cameraPos.y);
                 float e0 = exp((-k) * (v_260.f.cameraPos.y - v_260.f.fogParams.y));
-                float _1369;
+                float _1370;
                 if (abs(dh) > 0.001000000047497451305389404296875)
                 {
-                    _1369 = (e0 * (1.0 - exp(-dh))) / dh;
+                    _1370 = (e0 * (1.0 - exp(-dh))) / dh;
                 }
                 else
                 {
-                    _1369 = e0;
+                    _1370 = e0;
                 }
-                float fh = _1369;
-                float4 _1383 = out.outColor;
-                float3 _1401 = mix(_1383.xyz, v_260.f.fogColor.xyz, float3(fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_260.f.fogParams.w)));
-                out.outColor.x = _1401.x;
-                out.outColor.y = _1401.y;
-                out.outColor.z = _1401.z;
+                float fh = _1370;
+                float4 _1384 = out.outColor;
+                float3 _1402 = mix(_1384.xyz, v_260.f.fogColor.xyz, float3(fast::min(1.0 - exp(((-dens) * fd) * fast::max(fh, 0.0)), v_260.f.fogParams.w)));
+                out.outColor.x = _1402.x;
+                out.outColor.y = _1402.y;
+                out.outColor.z = _1402.z;
             }
         }
         return out;
@@ -498,10 +498,10 @@ fragment fs_lite_masked_out fs_lite_masked(fs_lite_masked_in in [[stage_in]], co
         float param_16 = (NoL * 0.7799999713897705078125) + 0.2199999988079071044921875;
         lit += (v_382.lights[i].color.xyz * ((sh * ((saturate0(param_16) * 1.08000004291534423828125) + ((0.550000011920928955078125 * back) * back))) * 0.3183098733425140380859375));
     }
-    uint n_1 = ((device uint*)&_818.inst[in.vInstance].meta)[2u] & 255u;
+    uint n_1 = ((device uint*)&_819.inst[in.vInstance].meta)[2u] & 255u;
     for (uint k_1 = 0u; k_1 < n_1; k_1++)
     {
-        uint li = (((device uint*)&_818.inst[in.vInstance].lights)[k_1 >> uint(2)] >> ((k_1 & 3u) * 8u)) & 255u;
+        uint li = (((device uint*)&_819.inst[in.vInstance].lights)[k_1 >> uint(2)] >> ((k_1 & 3u) * 8u)) & 255u;
         float3 d_1 = v_382.lights[li].positionRange.xyz - in.vWorldPos;
         float d2 = dot(d_1, d_1);
         float rg = ((device float*)&v_382.lights[li].positionRange)[3u];
@@ -532,18 +532,18 @@ fragment fs_lite_masked_out fs_lite_masked(fs_lite_masked_in in [[stage_in]], co
     else
     {
         float3 R = reflect(-V, N);
-        float3 _1795;
+        float3 _1796;
         if (glass)
         {
             float3 param_25 = R;
-            _1795 = glassSky(param_25, v_260);
+            _1796 = glassSky(param_25, v_260);
         }
         else
         {
             float3 param_26 = R;
-            _1795 = skyAt(param_26, v_260);
+            _1796 = skyAt(param_26, v_260);
         }
-        col += (_1795 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
+        col += (_1796 * (f0 + (((float3(1.0) - f0) * fr) * (1.0 - rough))));
     }
     float dens_1 = v_260.f.fogColor.w;
     float fd_1 = dist - v_260.f.fogParams.z;
@@ -553,16 +553,16 @@ fragment fs_lite_masked_out fs_lite_masked(fs_lite_masked_in in [[stage_in]], co
         float h0 = v_260.f.cameraPos.y - v_260.f.fogParams.y;
         float dh_1 = k_2 * (in.vWorldPos.y - v_260.f.cameraPos.y);
         float e0_1 = exp((-k_2) * h0);
-        float _1862;
+        float _1863;
         if (abs(dh_1) > 0.001000000047497451305389404296875)
         {
-            _1862 = (e0_1 * (1.0 - exp(-dh_1))) / dh_1;
+            _1863 = (e0_1 * (1.0 - exp(-dh_1))) / dh_1;
         }
         else
         {
-            _1862 = e0_1;
+            _1863 = e0_1;
         }
-        float fh_1 = _1862;
+        float fh_1 = _1863;
         float amount = fast::min(1.0 - exp(((-dens_1) * fd_1) * fast::max(fh_1, 0.0)), v_260.f.fogParams.w);
         float param_27 = -dot(V, v_260.f.sunDir.xyz);
         float s = saturate0(param_27);

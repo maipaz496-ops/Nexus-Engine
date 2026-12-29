@@ -125,4 +125,7 @@ private:
   std::vector<uint32_t> dirty_, pending_;
   std::vector<rhi::BufferHandle> buffers_; uint32_t capacity_=0, frames_=1; MaterialHandle default_; MaterialStats stats_;
 };
+// What an asset that names a kind (MaterialKinds.h) needs without knowing the table: its shading switches (0 = none) and its grain, bound to the emissive slot (false = that kind has none).
+uint32_t materialKindSwitches(std::string_view kind);
+bool bindKindGrain(MaterialLibrary& library,MaterialHandle material,std::string_view kind,std::string_view preset);
 }

@@ -61,13 +61,18 @@ mediump float sunShadow(uint li, vec3 N) {
   mediump float wide = li == 0u ? sunFar(N) : 1.0; if (first < 0 || count == 0u || f.counts.z == 0u) return wide;
   float fade = saturate((f.shadowParams.w - vViewDepth) / (f.shadowParams.w * 0.3)); if (fade <= 0.0) return wide;   // soft end of the shadow range
   float zd = vViewDepth * (0.93 + 0.14 * ign(gl_FragCoord.xy)); uint vi = uint(first); if (count > 1u && zd > f.cascadeSplits.x) vi++; if (count > 2u && zd > f.cascadeSplits.y) vi++;   // neighbours blend over a noisy strip, no line on the ground
-  vec3 P = vWorldPos + N * (lights[li].shadow.x * views[vi].params.x); vec4 c = views[vi].viewProj * vec4(P, 1.0);
+  #ifdef NX_SKIN      // straps and collars lie a few millimetres over the skin: a wider step and a wider kernel, or the edge of their shadow breaks into stairs
+  const float kNear = 2.4, kTap = 1.1;
+#else
+  const float kNear = 1.0, kTap = 0.5;
+#endif
+  vec3 P = vWorldPos + N * (lights[li].shadow.x * views[vi].params.x * kNear); vec4 c = views[vi].viewProj * vec4(P, 1.0);
   vec2 uv = c.xy * vec2(0.5, -0.5) + 0.5; if (any(greaterThan(abs(uv - 0.5), vec2(0.5))) || c.z > 1.0) return wide;
   vec4 r = views[vi].atlasRect; float t = f.shadowParams.x; uv = clamp(r.xy + uv * r.zw, r.xy + 2.0 * t, r.xy + r.zw - 2.0 * t);
   if (THRIFT) return min(wide, mix(1.0, texture(sampler2DShadow(tAtlas, cmp), vec3(uv, c.z)), fade * lights[li].spot.w));
   mediump float s = 0.0;                                   // 4 bilinear comparisons = a smooth 3x3 texel kernel
-  s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-0.5, -0.5) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(0.5, -0.5) * t, c.z));
-  s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-0.5, 0.5) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(0.5, 0.5) * t, c.z));
+  s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-kTap, -kTap) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(kTap, -kTap) * t, c.z));
+  s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(-kTap, kTap) * t, c.z)); s += texture(sampler2DShadow(tAtlas, cmp), vec3(uv + vec2(kTap, kTap) * t, c.z));
   return mix(wide, s * 0.25, fade * lights[li].spot.w);
 }
 mediump vec3 skyAt(mediump vec3 d) { return mix(f.groundColor.rgb, mix(f.skyHorizon.rgb, f.skyZenith.rgb, saturate(d.y)), saturate(0.5 + d.y * 2.0)) * f.skyZenith.w; }
@@ -195,7 +200,13 @@ void main() {
     && !THRIFT
 #endif
     ) {
-    mediump vec3 nt = TEX(tNormal, UV(kSlotNormal)).xyz * 2.0 - 1.0; if ((flags & kNormalGreenDown) == 0u) nt.y = -nt.y; nt.xy *= mr.w;
+    
+#ifdef NX_HAIR      // a strand is about a pixel wide: read a step smaller and let the relief go with distance, or it turns into dots
+    mediump vec3 nt = texture(sampler2D(tNormal, smp), UV(kSlotNormal), 0.9).xyz * 2.0 - 1.0; nt.xy *= 0.75 * saturate(1.5 - textureQueryLod(sampler2D(tNormal, smp), UV(kSlotNormal)).x);
+#else
+    mediump vec3 nt = TEX(tNormal, UV(kSlotNormal)).xyz * 2.0 - 1.0;
+#endif
+    if ((flags & kNormalGreenDown) == 0u) nt.y = -nt.y; nt.xy *= mr.w;
 #ifdef NX_SKIN
     nt.xy *= 1.0 - 0.75 * saturate(textureQueryLod(sampler2D(tNormal, smp), UV(kSlotNormal)).x * 0.4 - 0.2);      // pores and lip lines belong to the close view
 #endif
@@ -360,9 +371,13 @@ void main() {
 #endif
 #ifdef NX_CHAR   // never a black cut-out: a soft light from the camera where no other light falls, and a rim from the sky behind
 #ifdef NX_SKIN   // shut-in places keep a warm rest of the light that bounces between skin and skin; the down of the skin shows as a breath of light on the outline
-  { mediump vec3 open_ = vec3(1.0) - shut * vec3(0.58, 0.71, 0.75); amb *= open_; float fz = 1.0 - NoV; amb += amb * (fz * fz * 0.22 * step(0.001, kSheen)); }
+  { mediump vec3 open_ = vec3(1.0) - shut * vec3(0.52, 0.70, 0.76); amb *= open_ * vec3(1.15, 1.05, 1.05); lit *= vec3(0.84, 0.92, 1.05); float fz = 1.0 - NoV; amb += amb * (fz * fz * 0.22 * step(0.001, kSheen)); }
 #endif
-  mediump vec3 rim = (amb * 0.35 + f.aoParams.w * 1.5) * (fr * (0.6 + 0.4 * N.y)); amb += f.aoParams.w * (0.35 + 0.65 * NoV) * saturate(1.0 - 2.0 * lit.g)
+  mediump vec3 rim = (amb * 0.35 + f.aoParams.w * 1.5) * (fr * (0.6 + 0.4 * N.y));
+#if defined(NX_SKIN) || defined(NX_CLOTH)
+  if (dirs > 0u) rim += lights[0].color.rgb * (fr * saturate(0.35 - dot(lights[0].directionType.xyz, N)) * (0.35 + 0.65 * saturate(dot(V, lights[0].directionType.xyz) + 0.6)) * 0.085);
+#endif
+ amb += f.aoParams.w * (0.35 + 0.65 * NoV) * saturate(1.0 - 2.0 * lit.g)
 #ifdef NX_SKIN
     * (1.0 - 0.6 * shut)
 #endif

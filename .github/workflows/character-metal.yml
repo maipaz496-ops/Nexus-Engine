@@ -1,0 +1,19 @@
+name: Character Metal
+on:
+  push: { paths: ["platform/ios/Character/**", ".github/workflows/character-metal.yml"] }
+  workflow_dispatch:
+jobs:
+  springs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd platform/ios/Character && g++ -std=c++17 -O2 -Wall -Wextra -Werror test_hair.cpp NXHairSprings.cpp -o "$RUNNER_TEMP/t" && "$RUNNER_TEMP/t"
+  metal:
+    strategy: { fail-fast: false, matrix: { os: [macos-15-intel, macos-26-intel] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -downloadComponent MetalToolchain 2>&1 | tail -3 || true      # Xcode 26 ships without the shader compiler
+      - run: |
+          rc=0; for f in NXCharacter NXTone; do for s in "iphoneos ios-metal2.4" "macosx macos-metal2.4"; do set -- $s
+            xcrun -sdk $1 metal -std=$2 -Wall -Werror -c platform/ios/Character/$f.metal -o "$RUNNER_TEMP/$f-$1.air" && echo "ok $f $1" || { echo "::error::$f ($1) failed"; rc=1; }; done; done; exit $rc

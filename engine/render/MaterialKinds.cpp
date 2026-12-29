@@ -84,10 +84,14 @@ bool applyMaterialPreset(MaterialLibrary& L,MaterialHandle h,std::string_view id
   if(k->switches) L.setScalar(h,"EmissiveIntensity",0.f); if(k->switches==kSwitchHair) L.setColorSRGB(h,"EmissiveColor",.54f,.47f,.53f);      // hair keeps the tint of its roots there; nothing shines
   if(k->switches==kSwitchPaint){ if(p->aniso>=1.f) L.setColorSRGB(h,"EmissiveColor",.05f,.72f,.70f); else L.setColorSRGB(h,"EmissiveColor",.95f,.62f,.78f); }      // the colour at a slant
   bindGrain(L,h,p->grain); return true; }
+uint32_t materialKindSwitches(std::string_view id){ const MaterialKind* k=id.empty()?nullptr:findMaterialKind(id); return k?k->switches:0u; }
+bool bindKindGrain(MaterialLibrary& L,MaterialHandle h,std::string_view kind,std::string_view preset){ const MaterialKind* k=kind.empty()?nullptr:findMaterialKind(kind); if(!k) return false; const MaterialPreset* p=findMaterialPreset(preset); const Grain g=p&&kind==p->kind?p->grain:k->grain; return g!=Grain::None&&(bindGrain(L,h,g),true); }
 const char* characterPreset(std::string_view n){ return n=="calle_ojos"?"ojos_naturales":n.rfind("calle_piel",0)==0||n=="calle_cabeza"?"piel_natural":n=="calle_vestido"?"algodon":n.rfind("pelo",0)==0?"pelo_natural":nullptr; }
 bool applyCharacterMaterial(MaterialLibrary& L,MaterialHandle h,std::string_view n){
   const char* p=characterPreset(n);
   if(n.rfind("calle_piel",0)==0){ applyMaterialPreset(L,h,p); L.setScalar(h,"Soft",.53f); L.setScalar(h,"Detail",.2f); return true; }      // the body has 1.5 m to the UV unit, the head 0.55
+  if(n=="calle_vestido"){ applyMaterialPreset(L,h,p); L.setScalar(h,"Detail",.80f); L.setScalar(h,"Sheen",.14f); return true; }      // matt cloth whose weave shows from close by; roughness (.85 white, .65 elastic) comes in its picture
+  if(n.rfind("pelo",0)==0){ applyMaterialPreset(L,h,p); L.setScalar(h,"Detail",.72f); L.setScalar(h,"Sheen",.55f); L.setScalar(h,"Soft",.80f); return true; }
   if(p) return applyMaterialPreset(L,h,p);
   L.setSwitches(h,(L.switches(h)&~kPersonSwitches)|kSwitchCharacter); return false; }
 
