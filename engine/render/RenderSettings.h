@@ -61,7 +61,7 @@ struct SkySettings {
   // Stage 9.4 (driven by EnvironmentSystem; all neutral by default so older scenes render as before)
   float cloudCoverage=0.f, cloudDarkness=0.f;   // 0..1: coverage of the cloud layer; darkness = storm clouds (dims sun, sky and ambient on the CPU side, shades the clouds in Sky.metal)
   float cloudTime=0.f, starIntensity=0.f;       // cloud drift clock (s); star brightness (shader fades them with daylight)
-  Vec3 moonDirection{0,-1,0}; float moonIntensity=0.f;   // unit vector TOWARD the moon; 0 = no moon
+  Vec3 moonDirection{0,-1,0}; float moonIntensity=0.f, moonLight=0.f;   /* moonLight: the directional light becomes the moon while the sun is down, this strong */   // unit vector TOWARD the moon; 0 = no moon
 };
 struct WeatherLook { float wet=0.f, rain=0.f, lens=0.f; };   // 0..1: soaked ground, drops falling on it (scene shaders, kSwitchStreet materials), drops on the lens (lite post chain)
 struct WindSettings { float directionDeg=0.f /*0 = +X*/, strength=0.f, speed=1.f; };   // Stage 9.4: global wind for Drawable::wind meshes (driven by the vegetation system / environment)

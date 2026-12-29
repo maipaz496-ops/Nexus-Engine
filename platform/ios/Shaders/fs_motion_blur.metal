@@ -34,6 +34,8 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 struct NxFrameBlock
@@ -65,12 +67,12 @@ float ign(thread const float2& pixel)
     return fract(52.98291778564453125 * fract(dot(pixel, float2(0.067110560834407806396484375, 0.005837149918079376220703125))));
 }
 
-fragment fs_motion_blur_out fs_motion_blur(fs_motion_blur_in in [[stage_in]], constant NxMotionBlurParams& p [[buffer(0)]], constant NxFrameBlock& _35 [[buffer(1)]], texture2d<float> tColor [[texture(0)]], texture2d<float> tDepth [[texture(1)]], sampler smp [[sampler(0)]], float4 gl_FragCoord [[position]])
+fragment fs_motion_blur_out fs_motion_blur(fs_motion_blur_in in [[stage_in]], constant NxMotionBlurParams& p [[buffer(0)]], constant NxFrameBlock& _37 [[buffer(1)]], texture2d<float> tColor [[texture(0)]], texture2d<float> tDepth [[texture(1)]], sampler smp [[sampler(0)]], float4 gl_FragCoord [[position]])
 {
     fs_motion_blur_out out = {};
-    float4 w = _35.f.invViewProj * float4((in.vUV.x * 2.0) - 1.0, 1.0 - (in.vUV.y * 2.0), tDepth.sample(smp, in.vUV).x, 1.0);
+    float4 w = _37.f.invViewProj * float4((in.vUV.x * 2.0) - 1.0, 1.0 - (in.vUV.y * 2.0), tDepth.sample(smp, in.vUV).x, 1.0);
     w /= float4(w.w);
-    float4 prev = _35.f.prevViewProj * w;
+    float4 prev = _37.f.prevViewProj * w;
     float2 puv = float2(((prev.x / prev.w) * 0.5) + 0.5, 0.5 - ((prev.y / prev.w) * 0.5));
     float2 vel = (in.vUV - puv) * p.strength;
     float len = length(vel);

@@ -27,11 +27,13 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 cbuffer NxFrameBlock : register(b1, space1)
 {
-    FrameUniforms _107_f : packoffset(c0);
+    FrameUniforms _109_f : packoffset(c0);
 };
 
 cbuffer NxSSRParams : register(b0, space1)
@@ -69,7 +71,7 @@ struct SPIRV_Cross_Output
 
 float3 viewPosFromDepth(float2 uv, float depth)
 {
-    float4 v = mul(float4((uv.x * 2.0f) - 1.0f, 1.0f - (uv.y * 2.0f), depth, 1.0f), _107_f.invProj);
+    float4 v = mul(float4((uv.x * 2.0f) - 1.0f, 1.0f - (uv.y * 2.0f), depth, 1.0f), _109_f.invProj);
     return v.xyz / v.w.xxx;
 }
 
@@ -105,26 +107,26 @@ void frag_main()
     float4 base = tColor.Sample(smp, vUV);
     float4 gb = tGBuffer.Sample(smp, vUV);
     float d = tDepth.Sample(smp, vUV).x;
-    bool _165 = d >= 1.0f;
-    bool _173;
-    if (!_165)
+    bool _167 = d >= 1.0f;
+    bool _175;
+    if (!_167)
     {
-        _173 = gb.w <= 0.00999999977648258209228515625f;
+        _175 = gb.w <= 0.00999999977648258209228515625f;
     }
     else
     {
-        _173 = _165;
+        _175 = _167;
     }
-    bool _187;
-    if (!_173)
+    bool _189;
+    if (!_175)
     {
-        _187 = gb.z > p_maxRoughness;
+        _189 = gb.z > p_maxRoughness;
     }
     else
     {
-        _187 = _173;
+        _189 = _175;
     }
-    if (_187)
+    if (_189)
     {
         outColor = base;
         return;
@@ -133,9 +135,9 @@ void frag_main()
     float param_1 = d;
     float3 P = viewPosFromDepth(param, param_1);
     float2 param_2 = gb.xy;
-    float3 _204 = octDecode(param_2);
-    float3 Nw = _204;
-    float3 N = normalize(mul(float4(Nw, 0.0f), _107_f.view).xyz);
+    float3 _206 = octDecode(param_2);
+    float3 Nw = _206;
+    float3 N = normalize(mul(float4(Nw, 0.0f), _109_f.view).xyz);
     float3 R = reflect(normalize(P), N);
     if (R.z > 0.60000002384185791015625f)
     {
@@ -151,19 +153,19 @@ void frag_main()
     {
         float2 param_3 = gl_FragCoord.xy;
         pos = P + (R * ((stepLen * float(i)) * (0.5f + (0.5f * ign(param_3)))));
-        float4 c = mul(float4(pos, 1.0f), _107_f.proj);
+        float4 c = mul(float4(pos, 1.0f), _109_f.proj);
         float2 uv = float2(((c.x / c.w) * 0.5f) + 0.5f, 0.5f - ((c.y / c.w) * 0.5f));
-        bool _302 = any(bool2(uv.x < 0.0f.xx.x, uv.y < 0.0f.xx.y));
-        bool _310;
-        if (!_302)
+        bool _304 = any(bool2(uv.x < 0.0f.xx.x, uv.y < 0.0f.xx.y));
+        bool _312;
+        if (!_304)
         {
-            _310 = any(bool2(uv.x > 1.0f.xx.x, uv.y > 1.0f.xx.y));
+            _312 = any(bool2(uv.x > 1.0f.xx.x, uv.y > 1.0f.xx.y));
         }
         else
         {
-            _310 = _302;
+            _312 = _304;
         }
-        if (_310)
+        if (_312)
         {
             break;
         }
@@ -171,24 +173,24 @@ void frag_main()
         float param_5 = tDepth.Sample(smp, uv).x;
         float sceneZ = viewPosFromDepth(param_4, param_5).z;
         float diff = sceneZ - pos.z;
-        bool _332 = diff > 0.0f;
-        bool _339;
-        if (_332)
+        bool _334 = diff > 0.0f;
+        bool _341;
+        if (_334)
         {
-            _339 = diff < p_thickness;
+            _341 = diff < p_thickness;
         }
         else
         {
-            _339 = _332;
+            _341 = _334;
         }
-        if (_339)
+        if (_341)
         {
             float3 lo = pos - (R * stepLen);
             float3 hi = pos;
             for (int k = 0; k < 4; k++)
             {
                 float3 mid = (lo + hi) * 0.5f;
-                float4 mc = mul(float4(mid, 1.0f), _107_f.proj);
+                float4 mc = mul(float4(mid, 1.0f), _109_f.proj);
                 float2 muv = float2(((mc.x / mc.w) * 0.5f) + 0.5f, 0.5f - ((mc.y / mc.w) * 0.5f));
                 float2 param_6 = muv;
                 float param_7 = tDepth.Sample(smp, muv).x;

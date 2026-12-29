@@ -10,7 +10,7 @@ namespace mundo {
 class Taller {
 public:
   struct Solid { Vec3 c, half; float yaw=0; }; struct Kind { std::string key, name; int shelf=0; GpuMesh mesh; bool leaves=false; std::vector<Solid> solid; float room=0; /* no grass, no trees so near */ float size=1; };
-  struct Sky { float hour=9.6f, clouds=.46f, mist=0, wind=1; };
+  struct Sky { float hour=9.6f, clouds=.46f, mist=0, wind=1; }; float hourNow=9.6f, clock=0;      // hourNow: what the day has come to since; in the workshop it stands still
   bool open(Renderer& r,Scene& s,phys::PhysicsWorld& p,World& w,Ground& g,Pantalla& pen,const std::string& save); size_t add(Kind k){ kinds_.push_back(std::move(k)); return kinds_.size()-1; } void load();      // add: before load
   bool on()const{ return on_; } void enter(const Camera& c); std::function<void(Vec3,float)> play;      // play: she stands there
   bool touch(int f,int phase,float x,float y); void frame(float dt); void draw(); void door(); bool atDoor(float x,float y)const; void light(RenderSettings& s)const;      /* door: the button that leads in */ const Camera& camera()const{ return cam_; } Sky sky; size_t count()const{ return things_.size(); }

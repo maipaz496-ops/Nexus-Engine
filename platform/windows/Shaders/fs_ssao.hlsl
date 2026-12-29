@@ -27,11 +27,13 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 cbuffer NxFrameBlock : register(b1, space1)
 {
-    FrameUniforms _52_f : packoffset(c0);
+    FrameUniforms _54_f : packoffset(c0);
 };
 
 cbuffer NxSSAOParams : register(b0, space1)
@@ -68,7 +70,7 @@ struct SPIRV_Cross_Output
 
 float3 viewPosFromDepth(float2 uv, float depth)
 {
-    float4 v = mul(float4((uv.x * 2.0f) - 1.0f, 1.0f - (uv.y * 2.0f), depth, 1.0f), _52_f.invProj);
+    float4 v = mul(float4((uv.x * 2.0f) - 1.0f, 1.0f - (uv.y * 2.0f), depth, 1.0f), _54_f.invProj);
     return v.xyz / v.w.xxx;
 }
 
@@ -107,10 +109,10 @@ void frag_main()
     float2 param_8 = uv - float2(0.0f, t.y);
     float param_9 = tDepth.Sample(smp, uv - float2(0.0f, t.y)).x;
     float3 Pu = P - viewPosFromDepth(param_8, param_9);
-    bool3 _223 = (abs(Pr.z) < abs(Pl.z)).xxx;
-    float3 dx = float3(_223.x ? Pr.x : Pl.x, _223.y ? Pr.y : Pl.y, _223.z ? Pr.z : Pl.z);
-    bool3 _235 = (abs(Pd.z) < abs(Pu.z)).xxx;
-    float3 dy = float3(_235.x ? Pd.x : Pu.x, _235.y ? Pd.y : Pu.y, _235.z ? Pd.z : Pu.z);
+    bool3 _225 = (abs(Pr.z) < abs(Pl.z)).xxx;
+    float3 dx = float3(_225.x ? Pr.x : Pl.x, _225.y ? Pr.y : Pl.y, _225.z ? Pr.z : Pl.z);
+    bool3 _237 = (abs(Pd.z) < abs(Pu.z)).xxx;
+    float3 dy = float3(_237.x ? Pd.x : Pu.x, _237.y ? Pd.y : Pu.y, _237.z ? Pd.z : Pu.z);
     float3 N = normalize(cross(dy, dx));
     float2 param_10 = gl_FragCoord.xy;
     float ang = (ign(param_10) * 2.0f) * 3.1415927410125732421875f;
@@ -121,19 +123,19 @@ void frag_main()
     for (uint i = 0u; i < p_samples; i++)
     {
         float3 S = P + ((((T * p_kern[i].x) + (B * p_kern[i].y)) + (N * p_kern[i].z)) * p_radius);
-        float4 c = mul(float4(S, 1.0f), _52_f.proj);
+        float4 c = mul(float4(S, 1.0f), _54_f.proj);
         float2 suv = float2(((c.x / c.w) * 0.5f) + 0.5f, 0.5f - ((c.y / c.w) * 0.5f));
-        bool _341 = any(bool2(suv.x < 0.0f.xx.x, suv.y < 0.0f.xx.y));
-        bool _349;
-        if (!_341)
+        bool _343 = any(bool2(suv.x < 0.0f.xx.x, suv.y < 0.0f.xx.y));
+        bool _351;
+        if (!_343)
         {
-            _349 = any(bool2(suv.x > 1.0f.xx.x, suv.y > 1.0f.xx.y));
+            _351 = any(bool2(suv.x > 1.0f.xx.x, suv.y > 1.0f.xx.y));
         }
         else
         {
-            _349 = _341;
+            _351 = _343;
         }
-        if (_349)
+        if (_351)
         {
             continue;
         }

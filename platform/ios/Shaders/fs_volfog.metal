@@ -34,6 +34,8 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 struct NxFrameBlock
@@ -108,14 +110,14 @@ float vfNoise(thread const float3& x)
     return mix(mix(mix(_86, _93, fr.x), mix(_101, _106, fr.x), fr.y), mix(mix(_117, _122, fr.x), mix(_130, _135, fr.x), fr.y), fr.z);
 }
 
-fragment fs_volfog_out fs_volfog(fs_volfog_in in [[stage_in]], constant NxVolFogParams& p [[buffer(0)]], constant NxFrameBlock& _181 [[buffer(1)]], texture2d<float> tColor [[texture(0)]], texture2d<float> tDepth [[texture(1)]], sampler smp [[sampler(0)]], float4 gl_FragCoord [[position]])
+fragment fs_volfog_out fs_volfog(fs_volfog_in in [[stage_in]], constant NxVolFogParams& p [[buffer(0)]], constant NxFrameBlock& _183 [[buffer(1)]], texture2d<float> tColor [[texture(0)]], texture2d<float> tDepth [[texture(1)]], sampler smp [[sampler(0)]], float4 gl_FragCoord [[position]])
 {
     fs_volfog_out out = {};
     float3 scene = tColor.sample(smp, in.vUV).xyz;
     float d = tDepth.sample(smp, in.vUV).x;
-    float4 w = _181.f.invViewProj * float4((in.vUV.x * 2.0) - 1.0, 1.0 - (in.vUV.y * 2.0), d, 1.0);
+    float4 w = _183.f.invViewProj * float4((in.vUV.x * 2.0) - 1.0, 1.0 - (in.vUV.y * 2.0), d, 1.0);
     float3 P = w.xyz / float3(w.w);
-    float3 ro = _181.f.cameraPos.xyz;
+    float3 ro = _183.f.cameraPos.xyz;
     float3 rd = P - ro;
     float len = length(rd);
     if (len < 9.9999997473787516355514526367188e-05)
@@ -127,9 +129,9 @@ fragment fs_volfog_out fs_volfog(fs_volfog_in in [[stage_in]], constant NxVolFog
     len = fast::min(len, p.maxDistance);
     uint n = max(p.steps, 4u);
     float dt = len / float(n);
-    float2 param = gl_FragCoord.xy + float2(float(_181.f.counts.w & 63u) * 5.587999820709228515625);
+    float2 param = gl_FragCoord.xy + float2(float(_183.f.counts.w & 63u) * 5.587999820709228515625);
     float jitter = ign(param);
-    float cosT = dot(rd, _181.f.sunDir.xyz);
+    float cosT = dot(rd, _183.f.sunDir.xyz);
     float g = p.anisotropy;
     float phase = (1.0 - (g * g)) / (12.56637096405029296875 * pow(fast::max((1.0 + (g * g)) - ((2.0 * g) * cosT), 0.001000000047497451305389404296875), 1.5));
     float3 scatter = float3(0.0);
@@ -142,12 +144,12 @@ fragment fs_volfog_out fs_volfog(fs_volfog_in in [[stage_in]], constant NxVolFog
         float dens = p.density * exp((-k) * fast::max(q.y - p.heightOffset, 0.0));
         if (p.noiseAmount > 0.0)
         {
-            float3 param_1 = (q * p.noiseScale) + float3(_181.f.cameraParams.y * 0.0199999995529651641845703125, 0.0, 0.0);
+            float3 param_1 = (q * p.noiseScale) + float3(_183.f.cameraParams.y * 0.0199999995529651641845703125, 0.0, 0.0);
             dens *= mix(1.0, vfNoise(param_1) * 2.0, p.noiseAmount);
         }
         float ext = fast::max(dens, 0.0) * dt;
         float stepT = exp(-ext);
-        float3 inscatter = ((((((_181.f.sunColor.xyz * phase) * 4.0) * 3.1415927410125732421875) * 0.25) + ((_181.f.skyZenith.xyz * _181.f.skyZenith.w) * 0.25)) * p.tint.xyz) * p.intensity;
+        float3 inscatter = ((((((_183.f.sunColor.xyz * phase) * 4.0) * 3.1415927410125732421875) * 0.25) + ((_183.f.skyZenith.xyz * _183.f.skyZenith.w) * 0.25)) * p.tint.xyz) * p.intensity;
         scatter += (inscatter * (trans * (1.0 - stepT)));
         trans *= stepT;
     }

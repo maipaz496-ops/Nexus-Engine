@@ -27,11 +27,13 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 cbuffer NxFrameBlock : register(b1, space1)
 {
-    FrameUniforms _33_f : packoffset(c0);
+    FrameUniforms _35_f : packoffset(c0);
 };
 
 Texture2D<float4> tTex : register(t0, space2);
@@ -57,7 +59,7 @@ float3 saturate(float3 x)
 
 void frag_main()
 {
-    float2 t = _33_f.renderParams.xy;
+    float2 t = _35_f.renderParams.xy;
     float4 c = tTex.Sample(smp, vUV);
     float3 n = ((tTex.Sample(smp, vUV + float2(0.0f, -t.y)).xyz + tTex.Sample(smp, vUV + float2(0.0f, t.y)).xyz) + tTex.Sample(smp, vUV + float2(-t.x, 0.0f)).xyz) + tTex.Sample(smp, vUV + float2(t.x, 0.0f)).xyz;
     float3 param = c.xyz + (((c.xyz * 4.0f) - n) * 0.1500000059604644775390625f);

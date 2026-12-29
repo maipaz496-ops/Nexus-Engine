@@ -34,6 +34,8 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 struct NxFrameBlock
@@ -66,17 +68,17 @@ struct fs_ssao_blur_in
 };
 
 static inline __attribute__((always_inline))
-float linearDepth(thread const float& depth, constant NxFrameBlock& v_23)
+float linearDepth(thread const float& depth, constant NxFrameBlock& v_25)
 {
-    float4 v = v_23.f.invProj * float4(0.0, 0.0, depth, 1.0);
+    float4 v = v_25.f.invProj * float4(0.0, 0.0, depth, 1.0);
     return (-v.z) / v.w;
 }
 
-fragment fs_ssao_blur_out fs_ssao_blur(fs_ssao_blur_in in [[stage_in]], constant NxSSAOParams& p [[buffer(0)]], constant NxFrameBlock& v_23 [[buffer(1)]], texture2d<float> tAO [[texture(0)]], texture2d<float> tDepth [[texture(1)]], sampler smp [[sampler(0)]])
+fragment fs_ssao_blur_out fs_ssao_blur(fs_ssao_blur_in in [[stage_in]], constant NxSSAOParams& p [[buffer(0)]], constant NxFrameBlock& v_25 [[buffer(1)]], texture2d<float> tAO [[texture(0)]], texture2d<float> tDepth [[texture(1)]], sampler smp [[sampler(0)]])
 {
     fs_ssao_blur_out out = {};
     float param = tDepth.sample(smp, in.vUV).x;
-    float zc = linearDepth(param, v_23);
+    float zc = linearDepth(param, v_25);
     float sum = 0.0;
     float w = 0.0;
     for (int y = -2; y < 2; y++)
@@ -85,7 +87,7 @@ fragment fs_ssao_blur_out fs_ssao_blur(fs_ssao_blur_in in [[stage_in]], constant
         {
             float2 uv = in.vUV + ((float2(float(x), float(y)) + float2(0.5)) * p.texel.zw);
             float param_1 = tDepth.sample(smp, uv).x;
-            float z = linearDepth(param_1, v_23);
+            float z = linearDepth(param_1, v_25);
             float wt = 1.0 / (0.001000000047497451305389404296875 + ((abs(z - zc) / fast::max(zc, 0.001000000047497451305389404296875)) * 50.0));
             sum += (tAO.sample(smp, uv).x * wt);
             w += wt;

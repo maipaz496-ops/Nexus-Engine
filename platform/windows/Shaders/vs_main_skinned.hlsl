@@ -35,13 +35,15 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 ByteAddressBuffer _25 : register(t2, space0);
 ByteAddressBuffer _54 : register(t9, space0);
 cbuffer NxFrameBlock : register(b1, space0)
 {
-    FrameUniforms _167_f : packoffset(c0);
+    FrameUniforms _169_f : packoffset(c0);
 };
 
 
@@ -119,7 +121,7 @@ void vert_main()
     float4x4 S = float4x4(_117[0] + _126[0], _117[1] + _126[1], _117[2] + _126[2], _117[3] + _126[3]);
     float4 lp = mul(float4(inPos, 1.0f), S);
     float4 wp = mul(lp, I.model);
-    gl_Position = mul(wp, _167_f.viewProj);
+    gl_Position = mul(wp, _169_f.viewProj);
     vUV = inUV;
     vInstance = iid;
     float3 sn = mul(float4(inNormal, 0.0f), S).xyz;
@@ -128,7 +130,7 @@ void vert_main()
     vNormal = mul(float4(sn, 0.0f), I.normalMat).xyz;
     vTangent = float4(mul(float4(st, 0.0f), I.model).xyz, inTangent.w * asfloat(I.meta.y));
     vUV1 = inUV1;
-    vViewDepth = -mul(wp, _167_f.view).z;
+    vViewDepth = -mul(wp, _169_f.view).z;
 }
 
 SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)

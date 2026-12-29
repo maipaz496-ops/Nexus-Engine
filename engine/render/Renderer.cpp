@@ -683,7 +683,8 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   sky_=sky::evaluate(s.sky);
   if(LightDesc* sun=light(sun_); sun&&s.sky.sunDrivesDirectionalLight){
     sun->direction=sky_.sunDirection*-1.f; sun->color=sky_.sunColor; sun->intensity=s.sky.sunIntensity;
-    sun->enabled=sky_.sunDirection.y>-.02f&&(sky_.sunColor.x+sky_.sunColor.y+sky_.sunColor.z)>1e-4f; }
+    sun->enabled=sky_.sunDirection.y>-.02f&&(sky_.sunColor.x+sky_.sunColor.y+sky_.sunColor.z)>1e-4f;
+    if(!sun->enabled&&s.sky.moonLight*s.sky.moonIntensity>1e-3f){ sun->enabled=true; sun->direction=normalize(s.sky.moonDirection)*-1.f; sun->color={.40f,.55f,1.f}; sun->intensity=s.sky.moonLight*s.sky.moonIntensity*(1.f-std::clamp((sky_.sunElevationDeg+7.f)/5.f,0.f,1.f)); } }
   fs.view=cam.view(); fs.proj=cam.proj(fs.aspect); fs.vp=fs.proj*fs.view; fs.invVp=fs.vp.inverse(); fs.invProj=fs.proj.inverse();
   Frustum fr=Frustum::fromViewProj(fs.vp);
 

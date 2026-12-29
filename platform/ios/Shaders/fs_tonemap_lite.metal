@@ -57,13 +57,31 @@ float3 toLinear(thread const float3& c)
     return c * ((c * ((c * 0.305306017398834228515625) + float3(0.6821711063385009765625))) + float3(0.01252287812530994415283203125));
 }
 
-fragment fs_tonemap_lite_out fs_tonemap_lite(fs_tonemap_lite_in in [[stage_in]], constant NxToneMapParams& p [[buffer(0)]], texture2d<float> tHdr [[texture(0)]], texture2d<float> tBloom [[texture(1)]], sampler smp [[sampler(0)]])
+fragment fs_tonemap_lite_out fs_tonemap_lite(fs_tonemap_lite_in in [[stage_in]], constant NxToneMapParams& p [[buffer(0)]], texture2d<float> tHdr [[texture(0)]], texture2d<float> tBloom [[texture(1)]], sampler smp [[sampler(0)]], float4 gl_FragCoord [[position]])
 {
     fs_tonemap_lite_out out = {};
     float3 x = tHdr.sample(smp, in.vUV).xyz;
     if (p.bloomIntensity > 0.0)
     {
         x += (tBloom.sample(smp, in.vUV).xyz * p.bloomIntensity);
+    }
+    if (p.texel.z > 0.0)
+    {
+        float2 way = p.texel.xy - in.vUV;
+        float far = length(way * float2(p.texel.w, 1.0));
+        float reach = fast::min(far, 0.75);
+        float2 st = (way * (reach / fast::max(far, 0.001000000047497451305389404296875))) * 0.100000001490116119384765625;
+        float j = fract(52.98291778564453125 * fract(dot(gl_FragCoord.xy, float2(0.067110560834407806396484375, 0.005837149918079376220703125))));
+        float3 r = float3(0.0);
+        float w = 1.0;
+        float2 q = in.vUV + (st * j);
+        for (int i = 0; i < 10; i++)
+        {
+            r += (fast::min(tBloom.sample(smp, fast::clamp(q, float2(0.0), float2(1.0))).xyz, float3(3.0)) * w);
+            w *= 0.930000007152557373046875;
+            q += st;
+        }
+        x += (((r * (p.texel.z * 0.07500000298023223876953125)) * smoothstep(1.5, 0.100000001490116119384765625, far)) * smoothstep(0.0199999995529651641845703125, 0.300000011920928955078125, far));
     }
     x *= ((p.whiteBalance.xyz * p.exposure) * p.colorFilter.xyz);
     x = fast::max(x, float3(0.0));
@@ -79,17 +97,17 @@ fragment fs_tonemap_lite_out fs_tonemap_lite(fs_tonemap_lite_in in [[stage_in]],
     e = saturate0(param_4);
     float2 v = in.vUV - float2(0.5);
     e *= (1.0 - ((p.vignette * dot(v, v)) * 1.60000002384185791015625));
-    float3 _222;
+    float3 _328;
     if (p.outputLinear != 0u)
     {
         float3 param_5 = e;
-        _222 = toLinear(param_5);
+        _328 = toLinear(param_5);
     }
     else
     {
-        _222 = e;
+        _328 = e;
     }
-    out.outColor = float4(_222, dot(e, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)));
+    out.outColor = float4(_328, dot(e, float3(0.2989999949932098388671875, 0.58700001239776611328125, 0.114000000059604644775390625)));
     return out;
 }
 

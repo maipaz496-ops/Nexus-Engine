@@ -1,12 +1,13 @@
 #include "taller.h"
 #include "ink.h"
+#include "render/Sky.h"
 #include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <sstream>
 namespace mundo {
 using royale::Icon;
-namespace { constexpr Vec3 kCream{1.f,.90f,.70f}, kInk{.02f,.03f,.07f}, kPaper{.92f,.95f,1.f}, kSun{1.f,.62f,.16f}, kGrass{.35f,.85f,.35f}, kCoral{1.f,.32f,.26f}; constexpr const char* kShelves[]={"Casas","Pueblo","Naturaleza"}; enum What { kPlay=1, kUndo, kShelf, kPut, kTurn, kSize, kCopy, kAway, kSky, kSlide, kUp, kLift, kDrop }; }
+namespace { float smoothstep(float a,float b,float x){ const float t=std::clamp((x-a)/(b-a),0.f,1.f); return t*t*(3-2*t); } constexpr Vec3 kCream{1.f,.90f,.70f}, kInk{.02f,.03f,.07f}, kPaper{.92f,.95f,1.f}, kSun{1.f,.62f,.16f}, kGrass{.35f,.85f,.35f}, kCoral{1.f,.32f,.26f}; constexpr const char* kShelves[]={"Casas","Pueblo","Naturaleza"}; enum What { kPlay=1, kUndo, kShelf, kPut, kTurn, kSize, kCopy, kAway, kSky, kSlide, kUp, kLift, kDrop }; }
 bool Taller::open(Renderer& r,Scene& s,phys::PhysicsWorld& p,World& w,Ground& g,Pantalla& pen,const std::string& save){
   r_=&r; s_=&s; p_=&p; w_=&w; g_=&g; pen_=&pen; if(!save.empty()) file_=save+"/taller.txt"; root_=s.create("workshop"); MeshData m; constexpr int n=40; for(int i=0;i<n;i++) for(int k=0;k<2;k++){ const auto at=[&](int j,float q){ const float a=(float)j/n*2*kPi; return Vec3{std::sin(a)*q,0,std::cos(a)*q}; }; if(k||i%4<3) quad(m,at(i,1),at(i+1,1),at(i+1,k?.96f:.88f),at(i,k?.96f:.88f),kGold,1); } finish(m); ring_=g.upload(m); return true; }
 float Taller::ground(float x,float z)const{ return w_->height(x,z); }
@@ -68,5 +69,10 @@ void Taller::draw(){
   if(chosen_>=0&&chosen_<(int)things_.size()){ const float bw=112*u, bh=52*u, X=W-2*bw-28*u; float Y=96*u; const Thing& t=things_[(size_t)chosen_]; p.text(kinds_[t.kind].name,X+bw+5*u,Y,25*u,kCream,1,.5f); Y+=14*u; const auto row=[&](std::string_view l,std::string_view r,int what,int al,int ar){ button(X,Y,bw,bh,l,-1,what,al); button(X+bw+10*u,Y,bw,bh,r,-1,what,ar); Y+=bh+8*u; }; row("< Girar","Girar >",kTurn,1,-1); row("Chico","Grande",kSize,-1,1); row("Bajar","Subir",kLift,-1,1); button(X,Y,bw,bh,"Copiar",-1,kCopy,0); button(X+bw+10*u,Y,bw,bh,"Borrar",-1,kAway,0); p.box(X+bw+10*u,Y,bw,bh,kCoral,.35f,12*u); Y+=bh+8*u; button(X,Y,2*bw+10*u,bh,"Listo",(int)Icon::Tick,kDrop,0,true); } }
 void Taller::door(){ Pantalla& p=*pen_; if(p.open_) return; const float u=p.u_, x=p.w_-62*u, y=96*u; p.ring(x,y,34*u,0,kInk,.42f); p.ring(x,y,34*u,31*u,kPaper,.75f); p.icon((int)Icon::Gear,x,y,36*u,kPaper,.95f); p.text("Taller",x,y+56*u,18*u,kPaper,.85f,.5f); }
 bool Taller::atDoor(float x,float y)const{ const float u=pen_->u_; return !on_&&!pen_->open_&&std::hypot(x-(pen_->w_-62*u),y-96*u)<48*u; }
-void Taller::light(RenderSettings& s)const{ s.sky.timeOfDay=std::clamp(sky.hour,0.f,23.99f); s.sky.cloudCoverage=.10f+.80f*sky.clouds; s.wind.strength=sky.wind; s.fog.density=.00020f+.010f*sky.mist*sky.mist; s.fog.startDistance=160*(1-sky.mist)+4; }
+// The day of this world: the sun rises at six and sets at eight in the evening. By night the moon stands across from it and lights the land blue; the eye opens.
+void Taller::light(RenderSettings& s)const{
+  const float h=std::clamp(hourNow,0.f,23.99f), up=6.75f, down=17.25f; auto& k=s.sky; k.timeOfDay=h>=6&&h<20?up+(h-6)/14*(down-up):std::fmod(down+(h>=20?h-20:h+4)/10*(24-(down-up)),24.f);
+  const Vec3 sun=sky::sunDirection(k.timeOfDay,k.latitudeDeg,k.dayOfYear); const float el=std::asin(std::clamp(sun.y,-1.f,1.f))*180/kPi, night=1-smoothstep(-7.f,2.f,el), low=smoothstep(-6.f,3.f,el)*(1-smoothstep(6.f,20.f,el)); k.moonDirection=normalize(Vec3{-sun.x,std::max(.45f,-sun.y),-sun.z}); k.moonIntensity=night; k.moonLight=1.15f; k.starIntensity=1; k.cloudCoverage=(.10f+.80f*sky.clouds)*(1-.35f*night); k.cloudTime=clock;
+  s.color.exposureCompensation=-.30f+1.45f*night+.25f*low; k.ambientIntensity=1.15f+1.35f*night+.25f*low; s.color.saturation=1.02f+.08f*low-.10f*night; s.color.colorFilter=Vec3{1.02f,1.f,.97f}+(Vec3{1.06f,.97f,.92f}-Vec3{1.02f,1.f,.97f})*low+(Vec3{.92f,.98f,1.10f}-Vec3{1.02f,1.f,.97f})*night; s.bloom.shafts=.8f+.5f*low;
+  s.wind.strength=sky.wind; s.fog.density=.00020f+.010f*sky.mist*sky.mist; s.fog.startDistance=160*(1-sky.mist)+4; }
 }

@@ -34,6 +34,8 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 struct NxFrameBlock
@@ -61,17 +63,17 @@ struct fs_dof_in
 };
 
 static inline __attribute__((always_inline))
-float linearDepth(thread const float& depth, constant NxFrameBlock& v_38)
+float linearDepth(thread const float& depth, constant NxFrameBlock& v_40)
 {
-    float4 v = v_38.f.invProj * float4(0.0, 0.0, depth, 1.0);
+    float4 v = v_40.f.invProj * float4(0.0, 0.0, depth, 1.0);
     return (-v.z) / v.w;
 }
 
 static inline __attribute__((always_inline))
-float cocAt(thread const float2& uv, constant NxFrameBlock& v_38, texture2d<float> tDepth, sampler smp, constant NxDofParams& p)
+float cocAt(thread const float2& uv, constant NxFrameBlock& v_40, texture2d<float> tDepth, sampler smp, constant NxDofParams& p)
 {
     float param = tDepth.sample(smp, uv).x;
-    return fast::clamp((linearDepth(param, v_38) - p.focusDistance) / p.focusRange, -1.0, 1.0) * p.maxBlurPixels;
+    return fast::clamp((linearDepth(param, v_40) - p.focusDistance) / p.focusRange, -1.0, 1.0) * p.maxBlurPixels;
 }
 
 static inline __attribute__((always_inline))
@@ -80,11 +82,11 @@ float saturate0(thread const float& x)
     return fast::clamp(x, 0.0, 1.0);
 }
 
-fragment fs_dof_out fs_dof(fs_dof_in in [[stage_in]], constant NxDofParams& p [[buffer(0)]], constant NxFrameBlock& v_38 [[buffer(1)]], texture2d<float> tColor [[texture(0)]], texture2d<float> tDepth [[texture(1)]], sampler smp [[sampler(0)]])
+fragment fs_dof_out fs_dof(fs_dof_in in [[stage_in]], constant NxDofParams& p [[buffer(0)]], constant NxFrameBlock& v_40 [[buffer(1)]], texture2d<float> tColor [[texture(0)]], texture2d<float> tDepth [[texture(1)]], sampler smp [[sampler(0)]])
 {
     fs_dof_out out = {};
     float2 param = in.vUV;
-    float c0 = abs(cocAt(param, v_38, tDepth, smp, p));
+    float c0 = abs(cocAt(param, v_40, tDepth, smp, p));
     float3 sum = tColor.sample(smp, in.vUV).xyz;
     float w = 1.0;
     for (uint i = 0u; i < 24u; i++)
@@ -93,7 +95,7 @@ fragment fs_dof_out fs_dof(fs_dof_in in [[stage_in]], constant NxDofParams& p [[
         float a = float(i) * 2.3999631404876708984375;
         float2 uv = in.vUV + ((float2(cos(a), sin(a)) * r) * p.texel.xy);
         float2 param_1 = uv;
-        float cs = abs(cocAt(param_1, v_38, tDepth, smp, p));
+        float cs = abs(cocAt(param_1, v_40, tDepth, smp, p));
         float param_2 = (fast::min(cs, fast::max(c0, cs * 0.5)) - r) + 1.0;
         float wt = saturate0(param_2);
         sum += (tColor.sample(smp, uv).xyz * wt);

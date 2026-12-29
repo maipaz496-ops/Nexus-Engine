@@ -27,11 +27,13 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 cbuffer NxFrameBlock : register(b1, space1)
 {
-    FrameUniforms _35_f : packoffset(c0);
+    FrameUniforms _37_f : packoffset(c0);
 };
 
 cbuffer NxMotionBlurParams : register(b0, space1)
@@ -68,9 +70,9 @@ float ign(float2 pixel)
 
 void frag_main()
 {
-    float4 w = mul(float4((vUV.x * 2.0f) - 1.0f, 1.0f - (vUV.y * 2.0f), tDepth.Sample(smp, vUV).x, 1.0f), _35_f.invViewProj);
+    float4 w = mul(float4((vUV.x * 2.0f) - 1.0f, 1.0f - (vUV.y * 2.0f), tDepth.Sample(smp, vUV).x, 1.0f), _37_f.invViewProj);
     w /= w.w.xxxx;
-    float4 prev = mul(w, _35_f.prevViewProj);
+    float4 prev = mul(w, _37_f.prevViewProj);
     float2 puv = float2(((prev.x / prev.w) * 0.5f) + 0.5f, 0.5f - ((prev.y / prev.w) * 0.5f));
     float2 vel = (vUV - puv) * p_strength;
     float len = length(vel);

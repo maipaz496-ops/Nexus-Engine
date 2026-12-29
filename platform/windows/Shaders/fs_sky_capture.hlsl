@@ -27,11 +27,13 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 cbuffer NxFrameBlock : register(b1, space1)
 {
-    FrameUniforms _606_f : packoffset(c0);
+    FrameUniforms _608_f : packoffset(c0);
 };
 
 Texture2D<float4> tSkyMap : register(t11, space2);
@@ -54,8 +56,8 @@ struct SPIRV_Cross_Output
 
 float3 viewRay(float2 uv)
 {
-    float4 w = mul(float4((uv.x * 2.0f) - 1.0f, 1.0f - (uv.y * 2.0f), 1.0f, 1.0f), _606_f.invViewProj);
-    return normalize((w.xyz / w.w.xxx) - _606_f.cameraPos.xyz);
+    float4 w = mul(float4((uv.x * 2.0f) - 1.0f, 1.0f - (uv.y * 2.0f), 1.0f, 1.0f), _608_f.invViewProj);
+    return normalize((w.xyz / w.w.xxx) - _608_f.cameraPos.xyz);
 }
 
 float3 equirect(float3 d)
@@ -77,16 +79,16 @@ float3 saturate(float3 x)
 
 float3 sunLayer(float3 d, float t, bool withDisc)
 {
-    float cosT = dot(d, _606_f.sunDir.xyz);
+    float cosT = dot(d, _608_f.sunDir.xyz);
     if (cosT <= 0.0f)
     {
         return 0.0f.xxx;
     }
-    float R = 0.0046999999321997165679931640625f * max(_606_f.sunDir.w, 0.100000001490116119384765625f);
-    float x = length(cross(d, _606_f.sunDir.xyz)) / R;
+    float R = 0.0046999999321997165679931640625f * max(_608_f.sunDir.w, 0.100000001490116119384765625f);
+    float x = length(cross(d, _608_f.sunDir.xyz)) / R;
     float aa = max(fwidth(x), 0.001000000047497451305389404296875f);
     float wide = smoothstep(0.0f, 0.449999988079071044921875f, cosT);
-    float cloud = _606_f.cloudParams.x;
+    float cloud = _608_f.cloudParams.x;
     float3 warm = float3(1.0f, 0.800000011920928955078125f, 0.579999983310699462890625f);
     float3 sun = 0.0f.xxx;
     float glow = (exp((-x) * 0.89999997615814208984375f) * 0.550000011920928955078125f) + (exp((-x) * 0.180000007152557373046875f) * 0.1599999964237213134765625f);
@@ -102,18 +104,18 @@ float3 sunLayer(float3 d, float t, bool withDisc)
         float3 limb = saturate(param_2);
         sun += (((limb * edge) * 60.0f) * (1.0f - (0.949999988079071044921875f * cloud)));
     }
-    float _1368;
+    float _1370;
     if (withDisc)
     {
-        _1368 = smoothstep(-0.00150000001303851604461669921875f, 0.00150000001303851604461669921875f, t);
+        _1370 = smoothstep(-0.00150000001303851604461669921875f, 0.00150000001303851604461669921875f, t);
     }
     else
     {
         float param_3 = (t * 8.0f) + 1.0f;
-        _1368 = saturate(param_3);
+        _1370 = saturate(param_3);
     }
-    float horizon = _1368;
-    return (_606_f.sunColor.xyz * sun) * horizon;
+    float horizon = _1370;
+    return (_608_f.sunColor.xyz * sun) * horizon;
 }
 
 float hash21(inout float2 p)
@@ -224,33 +226,33 @@ float4 cloudTex(float2 p)
 
 float3 cloudSlab(float3 d, inout float3 col, float day)
 {
-    float cov = _606_f.cloudParams.x;
-    float dark = _606_f.cloudParams.y;
-    float tm = _606_f.cloudParams.z;
+    float cov = _608_f.cloudParams.x;
+    float dark = _608_f.cloudParams.y;
+    float tm = _608_f.cloudParams.z;
     float inv = 1.0f / (d.y + 0.14000000059604644775390625f);
     float2 p = d.xz * inv;
     float2 w = float2(tm * 0.0010999999940395355224609375f, tm * 0.0004499999922700226306915283203125f);
     float low = smoothstep(0.014999999664723873138427734375f, 0.1599999964237213134765625f, d.y);
-    float3 _645;
-    if (_606_f.sunDir.y > (-0.0599999986588954925537109375f))
+    float3 _647;
+    if (_608_f.sunDir.y > (-0.0599999986588954925537109375f))
     {
-        _645 = _606_f.sunDir.xyz;
+        _647 = _608_f.sunDir.xyz;
     }
     else
     {
-        _645 = normalize(_606_f.moonDir.xyz);
+        _647 = normalize(_608_f.moonDir.xyz);
     }
-    float3 Ld = _645;
-    float3 _663;
-    if (_606_f.sunDir.y > (-0.0599999986588954925537109375f))
+    float3 Ld = _647;
+    float3 _665;
+    if (_608_f.sunDir.y > (-0.0599999986588954925537109375f))
     {
-        _663 = _606_f.sunColor.xyz * 0.3400000035762786865234375f;
+        _665 = _608_f.sunColor.xyz * 0.3400000035762786865234375f;
     }
     else
     {
-        _663 = (float3(0.300000011920928955078125f, 0.36000001430511474609375f, 0.519999980926513671875f) * _606_f.moonDir.w) * 0.300000011920928955078125f;
+        _665 = (float3(0.300000011920928955078125f, 0.36000001430511474609375f, 0.519999980926513671875f) * _608_f.moonDir.w) * 0.300000011920928955078125f;
     }
-    float3 beam = _663;
+    float3 beam = _665;
     float param = dot(d, Ld);
     float mu = saturate(param);
     float seam = mu * mu;
@@ -258,8 +260,8 @@ float3 cloudSlab(float3 d, inout float3 col, float day)
     seam *= seam;
     float s4 = seam * seam;
     s4 *= s4;
-    float3 up = _606_f.skyZenith.xyz;
-    float3 side = _606_f.skyHorizon.xyz;
+    float3 up = _608_f.skyZenith.xyz;
+    float3 side = _608_f.skyHorizon.xyz;
     float ci = tSkyMap.SampleLevel(sSky, ((p * float2(0.054999999701976776123046875f, 0.07500000298023223876953125f)) + (w * 0.60000002384185791015625f)) + 0.300000011920928955078125f.xx, 1.0f).z;
     ci = (smoothstep(0.5f, 1.0f, ci) * 0.0500000007450580596923828125f) * low;
     col = lerp(col, (side * 0.85000002384185791015625f) + (beam * (0.75f + (1.60000002384185791015625f * seam))), ci.xxx);
@@ -268,7 +270,7 @@ float3 cloudSlab(float3 d, inout float3 col, float day)
     float3 sum = 0.0f.xxx;
     float2 toSun = Ld.xz * (0.02999999932944774627685546875f / (0.25f + abs(Ld.y)));
     float jit = 0.5f + (0.0900000035762786865234375f * (frac(52.98291778564453125f * frac(dot(gl_FragCoord.xy, float2(0.067110560834407806396484375f, 0.005837149918079376220703125f)))) - 0.5f));
-    float3 glow = (_606_f.fogColor.xyz * (1.0f - day)) * 1.35000002384185791015625f;
+    float3 glow = (_608_f.fogColor.xyz * (1.0f - day)) * 1.35000002384185791015625f;
     for (int i = 0; i < 24; i++)
     {
         float h = (float(i) + jit) / 24.0f;
@@ -321,94 +323,94 @@ float cloudDensity(inout float2 p, float coverage)
 
 float3 skyLayers(float3 d, inout float3 col, bool withSun)
 {
-    float param = (_606_f.sunDir.y * 4.0f) + 0.300000011920928955078125f;
+    float param = (_608_f.sunDir.y * 4.0f) + 0.300000011920928955078125f;
     float day = saturate(param);
-    bool _996;
+    bool _998;
     if (withSun)
     {
-        _996 = d.y > 0.0f;
+        _998 = d.y > 0.0f;
     }
     else
     {
-        _996 = withSun;
+        _998 = withSun;
     }
-    if (_996)
+    if (_998)
     {
-        float night = (1.0f - day) * _606_f.cloudParams.w;
+        float night = (1.0f - day) * _608_f.cloudParams.w;
         if (night > 0.0f)
         {
             float3 q = d * 260.0f;
             float3 cell = floor(q);
             float2 param_1 = cell.xy + (cell.z * 7.0f).xx;
-            float _1025 = hash21(param_1);
-            float h = _1025;
+            float _1027 = hash21(param_1);
+            float h = _1027;
             if (h > 0.995500028133392333984375f)
             {
                 float2 param_2 = cell.yz + 3.099999904632568359375f.xx;
-                float _1038 = hash21(param_2);
+                float _1040 = hash21(param_2);
                 float2 param_3 = cell.zx + 5.69999980926513671875f.xx;
-                float _1045 = hash21(param_3);
+                float _1047 = hash21(param_3);
                 float2 param_4 = cell.xy + 9.30000019073486328125f.xx;
-                float _1052 = hash21(param_4);
-                float3 jit = (float3(_1038, _1045, _1052) * 0.5f) + 0.25f.xxx;
+                float _1054 = hash21(param_4);
+                float3 jit = (float3(_1040, _1047, _1054) * 0.5f) + 0.25f.xxx;
                 float r = length(q - (cell + jit));
                 float2 param_5 = cell.xz + 1.7000000476837158203125f.xx;
-                float _1070 = hash21(param_5);
-                float rad = 0.100000001490116119384765625f + (0.1599999964237213134765625f * _1070);
-                float tw = 0.75f + (0.25f * sin((_606_f.cloudParams.z * (1.5f + (3.0f * h))) + (h * 200.0f)));
+                float _1072 = hash21(param_5);
+                float rad = 0.100000001490116119384765625f + (0.1599999964237213134765625f * _1072);
+                float tw = 0.75f + (0.25f * sin((_608_f.cloudParams.z * (1.5f + (3.0f * h))) + (h * 200.0f)));
                 float2 param_6 = cell.yz;
-                float _1097 = hash21(param_6);
+                float _1099 = hash21(param_6);
                 float param_7 = d.y * 4.0f;
-                col += ((((smoothstep(rad, 0.0f, r) * night) * tw) * (0.5f + (0.5f * _1097))) * saturate(param_7)).xxx;
+                col += ((((smoothstep(rad, 0.0f, r) * night) * tw) * (0.5f + (0.5f * _1099))) * saturate(param_7)).xxx;
             }
         }
-        if (_606_f.moonDir.w > 0.0f)
+        if (_608_f.moonDir.w > 0.0f)
         {
             float3 param_8 = d;
             float3 param_9 = col;
-            float3 param_10 = normalize(_606_f.moonDir.xyz);
-            float3 param_11 = _606_f.sunDir.xyz;
-            float param_12 = _606_f.moonDir.w;
-            float3 _1131 = moonLayer(param_8, param_9, param_10, param_11, param_12);
-            col = lerp(_1131, col, (0.89999997615814208984375f * _606_f.cloudParams.x).xxx);
+            float3 param_10 = normalize(_608_f.moonDir.xyz);
+            float3 param_11 = _608_f.sunDir.xyz;
+            float param_12 = _608_f.moonDir.w;
+            float3 _1133 = moonLayer(param_8, param_9, param_10, param_11, param_12);
+            col = lerp(_1133, col, (0.89999997615814208984375f * _608_f.cloudParams.x).xxx);
         }
     }
-    float cov = _606_f.cloudParams.x;
-    if (_606_f.skyHorizon.w > 0.100000001490116119384765625f)
+    float cov = _608_f.cloudParams.x;
+    if (_608_f.skyHorizon.w > 0.100000001490116119384765625f)
     {
         if (d.y > 0.014999999664723873138427734375f)
         {
             float3 param_13 = d;
             float3 param_14 = col;
             float param_15 = day;
-            float3 _1157 = cloudSlab(param_13, param_14, param_15);
-            col = _1157;
+            float3 _1159 = cloudSlab(param_13, param_14, param_15);
+            col = _1159;
         }
     }
     else
     {
-        bool _1161 = cov > 0.00999999977648258209228515625f;
-        bool _1167;
-        if (_1161)
+        bool _1163 = cov > 0.00999999977648258209228515625f;
+        bool _1169;
+        if (_1163)
         {
-            _1167 = d.y > 0.0199999995529651641845703125f;
+            _1169 = d.y > 0.0199999995529651641845703125f;
         }
         else
         {
-            _1167 = _1161;
+            _1169 = _1163;
         }
-        if (_1167)
+        if (_1169)
         {
-            float2 uv = ((d.xz / (d.y + 0.20000000298023223876953125f).xx) * 1.60000002384185791015625f) + float2(_606_f.cloudParams.z * 0.0199999995529651641845703125f, _606_f.cloudParams.z * 0.008000000379979610443115234375f);
+            float2 uv = ((d.xz / (d.y + 0.20000000298023223876953125f).xx) * 1.60000002384185791015625f) + float2(_608_f.cloudParams.z * 0.0199999995529651641845703125f, _608_f.cloudParams.z * 0.008000000379979610443115234375f);
             float2 param_16 = uv;
             float param_17 = cov;
-            float _1193 = cloudDensity(param_16, param_17);
+            float _1195 = cloudDensity(param_16, param_17);
             float param_18 = d.y * 5.0f;
-            float c = _1193 * saturate(param_18);
-            float param_19 = _606_f.sunDir.y + 0.20000000298023223876953125f;
+            float c = _1195 * saturate(param_18);
+            float param_19 = _608_f.sunDir.y + 0.20000000298023223876953125f;
             float param_20 = 0.3499999940395355224609375f + (0.64999997615814208984375f * saturate(param_19));
-            float lit = saturate(param_20) * (1.0f - (0.699999988079071044921875f * _606_f.cloudParams.y));
-            float3 cc = (((_606_f.skyZenith.xyz * 0.800000011920928955078125f) + (_606_f.sunColor.xyz * 0.1500000059604644775390625f)) * lit) + (_606_f.skyHorizon.xyz * 0.20000000298023223876953125f);
+            float lit = saturate(param_20) * (1.0f - (0.699999988079071044921875f * _608_f.cloudParams.y));
+            float3 cc = (((_608_f.skyZenith.xyz * 0.800000011920928955078125f) + (_608_f.sunColor.xyz * 0.1500000059604644775390625f)) * lit) + (_608_f.skyHorizon.xyz * 0.20000000298023223876953125f);
             col = lerp(col, cc, (c * (0.550000011920928955078125f + (0.4000000059604644775390625f * cov))).xxx);
         }
     }
@@ -418,31 +420,31 @@ float3 skyLayers(float3 d, inout float3 col, bool withSun)
 float3 skyRadiance(float3 d, bool withSun)
 {
     float3 col;
-    if (_606_f.skyHorizon.w > 0.5f)
+    if (_608_f.skyHorizon.w > 0.5f)
     {
         float3 param = d;
-        col = equirect(param) * _606_f.sunColor.w;
+        col = equirect(param) * _608_f.sunColor.w;
     }
     else
     {
         float t = d.y;
-        float3 _1410;
+        float3 _1412;
         if (t >= 0.0f)
         {
             float param_1 = t;
-            _1410 = lerp(_606_f.skyHorizon.xyz, _606_f.skyZenith.xyz, pow(saturate(param_1), 0.449999988079071044921875f).xxx);
+            _1412 = lerp(_608_f.skyHorizon.xyz, _608_f.skyZenith.xyz, pow(saturate(param_1), 0.449999988079071044921875f).xxx);
         }
         else
         {
             float param_2 = (-t) * 4.0f;
-            _1410 = lerp(_606_f.skyHorizon.xyz, _606_f.groundColor.xyz, saturate(param_2).xxx);
+            _1412 = lerp(_608_f.skyHorizon.xyz, _608_f.groundColor.xyz, saturate(param_2).xxx);
         }
-        col = _1410;
-        float cosT = dot(d, _606_f.sunDir.xyz);
+        col = _1412;
+        float cosT = dot(d, _608_f.sunDir.xyz);
         float mb = max(9.9999997473787516355514526367188e-05f, 1.577600002288818359375f - (1.519999980926513671875f * cosT));
         float mie = 0.422399997711181640625f / ((12.56637096405029296875f * mb) * sqrt(mb));
         float param_3 = (t * 8.0f) + 1.0f;
-        col += (((_606_f.sunColor.xyz * mie) * 0.02500000037252902984619140625f) * saturate(param_3));
+        col += (((_608_f.sunColor.xyz * mie) * 0.02500000037252902984619140625f) * saturate(param_3));
         float3 param_4 = d;
         float param_5 = t;
         bool param_6 = withSun;
@@ -450,8 +452,8 @@ float3 skyRadiance(float3 d, bool withSun)
         float3 param_7 = d;
         float3 param_8 = col;
         bool param_9 = withSun;
-        float3 _1494 = skyLayers(param_7, param_8, param_9);
-        col = _1494;
+        float3 _1496 = skyLayers(param_7, param_8, param_9);
+        col = _1496;
     }
     return col;
 }

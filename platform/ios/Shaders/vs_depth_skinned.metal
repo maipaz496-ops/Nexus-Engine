@@ -58,6 +58,8 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 struct NxFrameBlock
@@ -80,7 +82,7 @@ struct vs_depth_skinned_in
     float4 inWeights [[attribute(6)]];
 };
 
-vertex vs_depth_skinned_out vs_depth_skinned(vs_depth_skinned_in in [[stage_in]], constant NxFrameBlock& _167 [[buffer(1)]], const device NxInstances& _25 [[buffer(2)]], const device NxBones& _54 [[buffer(9)]], uint gl_InstanceIndex [[instance_id]])
+vertex vs_depth_skinned_out vs_depth_skinned(vs_depth_skinned_in in [[stage_in]], constant NxFrameBlock& _169 [[buffer(1)]], const device NxInstances& _25 [[buffer(2)]], const device NxBones& _54 [[buffer(9)]], uint gl_InstanceIndex [[instance_id]])
 {
     vs_depth_skinned_out out = {};
     uint iid = uint(int(gl_InstanceIndex));
@@ -99,7 +101,7 @@ vertex vs_depth_skinned_out vs_depth_skinned(vs_depth_skinned_in in [[stage_in]]
     float4x4 S = float4x4(_117[0] + _126[0], _117[1] + _126[1], _117[2] + _126[2], _117[3] + _126[3]);
     float4 lp = S * float4(in.inPos, 1.0);
     float4 wp = I.model * lp;
-    out.gl_Position = _167.f.viewProj * wp;
+    out.gl_Position = _169.f.viewProj * wp;
     out.vUV = in.inUV;
     out.vInstance = iid;
     return out;

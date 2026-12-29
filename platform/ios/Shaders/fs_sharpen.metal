@@ -34,6 +34,8 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 struct NxFrameBlock
@@ -57,10 +59,10 @@ float3 saturate0(thread const float3& x)
     return fast::clamp(x, float3(0.0), float3(1.0));
 }
 
-fragment fs_sharpen_out fs_sharpen(fs_sharpen_in in [[stage_in]], constant NxFrameBlock& _33 [[buffer(1)]], texture2d<float> tTex [[texture(0)]], sampler smp [[sampler(0)]])
+fragment fs_sharpen_out fs_sharpen(fs_sharpen_in in [[stage_in]], constant NxFrameBlock& _35 [[buffer(1)]], texture2d<float> tTex [[texture(0)]], sampler smp [[sampler(0)]])
 {
     fs_sharpen_out out = {};
-    float2 t = _33.f.renderParams.xy;
+    float2 t = _35.f.renderParams.xy;
     float4 c = tTex.sample(smp, in.vUV);
     float3 n = ((tTex.sample(smp, (in.vUV + float2(0.0, -t.y))).xyz + tTex.sample(smp, (in.vUV + float2(0.0, t.y))).xyz) + tTex.sample(smp, (in.vUV + float2(-t.x, 0.0))).xyz) + tTex.sample(smp, (in.vUV + float2(t.x, 0.0))).xyz;
     float3 param = c.xyz + (((c.xyz * 4.0) - n) * 0.1500000059604644775390625);

@@ -68,6 +68,8 @@ struct FrameUniforms
     float4 waterParams;
     float4 waterRipples[8];
     float4 waterCaustics;
+    float4 worldOrigin;
+    float4 walkers[4];
 };
 
 struct InstanceGPU
@@ -88,18 +90,18 @@ struct MaterialParams
     uint4 flags;
 };
 
-static const float2 _2781[16] = { float2(-0.94201624393463134765625f, -0.39906215667724609375f), float2(0.94558608531951904296875f, -0.768907248973846435546875f), float2(-0.094184100627899169921875f, -0.929388701915740966796875f), float2(0.34495937824249267578125f, 0.29387760162353515625f), float2(-0.91588580608367919921875f, 0.4577143192291259765625f), float2(-0.8154423236846923828125f, -0.87912464141845703125f), float2(-0.38277542591094970703125f, 0.2767684459686279296875f), float2(0.9748439788818359375f, 0.7564837932586669921875f), float2(0.4432332515716552734375f, -0.9751155376434326171875f), float2(0.5374298095703125f, -0.473734200000762939453125f), float2(-0.2649691104888916015625f, -0.418930232524871826171875f), float2(0.79197514057159423828125f, 0.19090187549591064453125f), float2(-0.24188840389251708984375f, 0.997065067291259765625f), float2(-0.8140995502471923828125f, 0.91437590122222900390625f), float2(0.1998412609100341796875f, 0.786413669586181640625f), float2(0.14383161067962646484375f, -0.141007900238037109375f) };
+static const float2 _2782[16] = { float2(-0.94201624393463134765625f, -0.39906215667724609375f), float2(0.94558608531951904296875f, -0.768907248973846435546875f), float2(-0.094184100627899169921875f, -0.929388701915740966796875f), float2(0.34495937824249267578125f, 0.29387760162353515625f), float2(-0.91588580608367919921875f, 0.4577143192291259765625f), float2(-0.8154423236846923828125f, -0.87912464141845703125f), float2(-0.38277542591094970703125f, 0.2767684459686279296875f), float2(0.9748439788818359375f, 0.7564837932586669921875f), float2(0.4432332515716552734375f, -0.9751155376434326171875f), float2(0.5374298095703125f, -0.473734200000762939453125f), float2(-0.2649691104888916015625f, -0.418930232524871826171875f), float2(0.79197514057159423828125f, 0.19090187549591064453125f), float2(-0.24188840389251708984375f, 0.997065067291259765625f), float2(-0.8140995502471923828125f, 0.91437590122222900390625f), float2(0.1998412609100341796875f, 0.786413669586181640625f), float2(0.14383161067962646484375f, -0.141007900238037109375f) };
 
 cbuffer NxFrameBlock : register(b1, space1)
 {
-    FrameUniforms _2481_f : packoffset(c0);
+    FrameUniforms _2482_f : packoffset(c0);
 };
 
-ByteAddressBuffer _2998 : register(t6, space1);
-ByteAddressBuffer _3400 : register(t2, space1);
-ByteAddressBuffer _3423 : register(t3, space1);
-ByteAddressBuffer _3872 : register(t5, space1);
-ByteAddressBuffer _5147 : register(t4, space1);
+ByteAddressBuffer _2999 : register(t6, space1);
+ByteAddressBuffer _3401 : register(t2, space1);
+ByteAddressBuffer _3424 : register(t3, space1);
+ByteAddressBuffer _3873 : register(t5, space1);
+ByteAddressBuffer _5148 : register(t4, space1);
 Texture2D<float4> tAtlas : register(t7, space2);
 SamplerComparisonState cmp : register(s2, space3);
 Texture2D<float4> tBase : register(t0, space2);
@@ -150,21 +152,21 @@ struct SPIRV_Cross_Output
 
 void nxFadeDiscard()
 {
-    uint fw = _3400.Load(vInstance * 160 + 140);
+    uint fw = _3401.Load(vInstance * 160 + 140);
     if ((fw & 4u) != 0u)
     {
         float t = float(fw >> uint(24)) * 0.0039215688593685626983642578125f;
         float n = frac(52.98291778564453125f * frac(dot(gl_FragCoord.xy, float2(0.067110560834407806396484375f, 0.005837149918079376220703125f))));
-        bool _5843;
+        bool _5844;
         if ((fw & 8u) != 0u)
         {
-            _5843 = n < t;
+            _5844 = n < t;
         }
         else
         {
-            _5843 = n >= t;
+            _5844 = n >= t;
         }
-        if (_5843)
+        if (_5844)
         {
             discard;
         }
@@ -656,7 +658,7 @@ float3 nxSky(float3 d)
 {
     float param = d.y;
     float param_1 = 0.5f + (d.y * 2.0f);
-    return lerp(_2481_f.groundColor.xyz, lerp(_2481_f.skyHorizon.xyz, _2481_f.skyZenith.xyz, saturate(param).xxx), saturate(param_1).xxx) * _2481_f.skyZenith.w;
+    return lerp(_2482_f.groundColor.xyz, lerp(_2482_f.skyHorizon.xyz, _2482_f.skyZenith.xyz, saturate(param).xxx), saturate(param_1).xxx) * _2482_f.skyZenith.w;
 }
 
 float2 nxWaterRipple(float2 wp, float tm, float nearF)
@@ -768,8 +770,8 @@ float luminance(float3 c)
 
 float shadowTap(float2 uv, float ref)
 {
-    float3 _2623 = float3(uv, ref);
-    return tAtlas.SampleCmp(cmp, _2623.xy, _2623.z);
+    float3 _2624 = float3(uv, ref);
+    return tAtlas.SampleCmp(cmp, _2624.xy, _2624.z);
 }
 
 float ign(float2 pixel)
@@ -805,7 +807,7 @@ float pcf(float2 uv, float ref, float2 tileMin, float2 tileMax, uint mode, float
     float s_1 = 0.0f;
     for (int i = 0; i < 16; i++)
     {
-        float2 param_5 = clamp(uv + ((mul(_2781[i], rot) * texel) * radius), tileMin, tileMax);
+        float2 param_5 = clamp(uv + ((mul(_2782[i], rot) * texel) * radius), tileMin, tileMax);
         float param_6 = ref;
         s_1 += shadowTap(param_5, param_6);
     }
@@ -816,46 +818,46 @@ float viewShadow(ShadowViewGPU v, float3 P, float3 N, float normalBias, float2 p
 {
     float3 Pn = P + (N * (normalBias * v.params.x));
     float4 c = mul(float4(Pn, 1.0f), v.viewProj);
-    float _2829 = c.w;
-    float4 _2830 = c;
-    float3 _2833 = _2830.xyz / _2829.xxx;
-    c.x = _2833.x;
-    c.y = _2833.y;
-    c.z = _2833.z;
+    float _2830 = c.w;
+    float4 _2831 = c;
+    float3 _2834 = _2831.xyz / _2830.xxx;
+    c.x = _2834.x;
+    c.y = _2834.y;
+    c.z = _2834.z;
     float2 uv = (c.xy * float2(0.5f, -0.5f)) + 0.5f.xx;
-    bool _2850 = any(bool2(uv.x < 0.0f.xx.x, uv.y < 0.0f.xx.y));
-    bool _2857;
-    if (!_2850)
+    bool _2851 = any(bool2(uv.x < 0.0f.xx.x, uv.y < 0.0f.xx.y));
+    bool _2858;
+    if (!_2851)
     {
-        _2857 = any(bool2(uv.x > 1.0f.xx.x, uv.y > 1.0f.xx.y));
+        _2858 = any(bool2(uv.x > 1.0f.xx.x, uv.y > 1.0f.xx.y));
     }
     else
     {
-        _2857 = _2850;
+        _2858 = _2851;
     }
-    bool _2864;
-    if (!_2857)
+    bool _2865;
+    if (!_2858)
     {
-        _2864 = c.z > 1.0f;
+        _2865 = c.z > 1.0f;
     }
     else
     {
-        _2864 = _2857;
+        _2865 = _2858;
     }
-    bool _2871;
-    if (!_2864)
+    bool _2872;
+    if (!_2865)
     {
-        _2871 = c.z < 0.0f;
+        _2872 = c.z < 0.0f;
     }
     else
     {
-        _2871 = _2864;
+        _2872 = _2865;
     }
-    if (_2871)
+    if (_2872)
     {
         return 1.0f;
     }
-    float texel = _2481_f.shadowParams.x;
+    float texel = _2482_f.shadowParams.x;
     float2 auv = v.atlasRect.xy + (uv * v.atlasRect.zw);
     float2 tileMin = v.atlasRect.xy + texel.xx;
     float2 tileMax = (v.atlasRect.xy + v.atlasRect.zw) - texel.xx;
@@ -863,8 +865,8 @@ float viewShadow(ShadowViewGPU v, float3 P, float3 N, float normalBias, float2 p
     float param_1 = c.z;
     float2 param_2 = tileMin;
     float2 param_3 = tileMax;
-    uint param_4 = _2481_f.counts.z;
-    float param_5 = _2481_f.shadowParams.y;
+    uint param_4 = _2482_f.counts.z;
+    float param_5 = _2482_f.shadowParams.y;
     float param_6 = texel;
     float2 param_7 = pixel;
     return pcf(param, param_1, param_2, param_3, param_4, param_5, param_6, param_7);
@@ -898,17 +900,17 @@ float lightShadow(LightGPU L, float3 P, float3 N, float viewDepth, float2 pixel)
 {
     int first = int(L.color.w);
     uint count = uint(L.shadow.z);
-    bool _2944 = (first < 0) || (count == 0u);
-    bool _2951;
-    if (!_2944)
+    bool _2945 = (first < 0) || (count == 0u);
+    bool _2952;
+    if (!_2945)
     {
-        _2951 = _2481_f.counts.z == 0u;
+        _2952 = _2482_f.counts.z == 0u;
     }
     else
     {
-        _2951 = _2944;
+        _2952 = _2945;
     }
-    if (_2951)
+    if (_2952)
     {
         return 1.0f;
     }
@@ -916,84 +918,84 @@ float lightShadow(LightGPU L, float3 P, float3 N, float viewDepth, float2 pixel)
     float s;
     if (type == 0u)
     {
-        if (viewDepth > _2481_f.shadowParams.w)
+        if (viewDepth > _2482_f.shadowParams.w)
         {
             return 1.0f;
         }
         uint ci = count - 1u;
         for (uint i = 0u; i < count; i++)
         {
-            if (viewDepth < _2481_f.cascadeSplits[i])
+            if (viewDepth < _2482_f.cascadeSplits[i])
             {
                 ci = i;
                 break;
             }
         }
-        ShadowViewGPU _3006;
-        _3006.viewProj = asfloat(uint4x4(_2998.Load4((uint(first) + ci) * 96 + 0), _2998.Load4((uint(first) + ci) * 96 + 16), _2998.Load4((uint(first) + ci) * 96 + 32), _2998.Load4((uint(first) + ci) * 96 + 48)));
-        _3006.atlasRect = asfloat(_2998.Load4((uint(first) + ci) * 96 + 64));
-        _3006.params = asfloat(_2998.Load4((uint(first) + ci) * 96 + 80));
+        ShadowViewGPU _3007;
+        _3007.viewProj = asfloat(uint4x4(_2999.Load4((uint(first) + ci) * 96 + 0), _2999.Load4((uint(first) + ci) * 96 + 16), _2999.Load4((uint(first) + ci) * 96 + 32), _2999.Load4((uint(first) + ci) * 96 + 48)));
+        _3007.atlasRect = asfloat(_2999.Load4((uint(first) + ci) * 96 + 64));
+        _3007.params = asfloat(_2999.Load4((uint(first) + ci) * 96 + 80));
         ShadowViewGPU param;
-        param.viewProj = _3006.viewProj;
-        param.atlasRect = _3006.atlasRect;
-        param.params = _3006.params;
+        param.viewProj = _3007.viewProj;
+        param.atlasRect = _3007.atlasRect;
+        param.params = _3007.params;
         float3 param_1 = P;
         float3 param_2 = N;
         float param_3 = L.shadow.x;
         float2 param_4 = pixel;
         s = viewShadow(param, param_1, param_2, param_3, param_4);
-        float end = _2481_f.cascadeSplits[ci];
-        float _3030;
+        float end = _2482_f.cascadeSplits[ci];
+        float _3031;
         if (ci > 0u)
         {
-            _3030 = _2481_f.cascadeSplits[ci - 1u];
+            _3031 = _2482_f.cascadeSplits[ci - 1u];
         }
         else
         {
-            _3030 = 0.0f;
+            _3031 = 0.0f;
         }
-        float start = _3030;
-        float band = (end - start) * _2481_f.shadowParams.z;
+        float start = _3031;
+        float band = (end - start) * _2482_f.shadowParams.z;
         float param_5 = (viewDepth - (end - band)) / max(band, 0.001000000047497451305389404296875f);
         float t = saturate(param_5);
         if (t > 0.0f)
         {
-            float _3066;
+            float _3067;
             if ((ci + 1u) < count)
             {
-                ShadowViewGPU _3076;
-                _3076.viewProj = asfloat(uint4x4(_2998.Load4(((uint(first) + ci) + 1u) * 96 + 0), _2998.Load4(((uint(first) + ci) + 1u) * 96 + 16), _2998.Load4(((uint(first) + ci) + 1u) * 96 + 32), _2998.Load4(((uint(first) + ci) + 1u) * 96 + 48)));
-                _3076.atlasRect = asfloat(_2998.Load4(((uint(first) + ci) + 1u) * 96 + 64));
-                _3076.params = asfloat(_2998.Load4(((uint(first) + ci) + 1u) * 96 + 80));
+                ShadowViewGPU _3077;
+                _3077.viewProj = asfloat(uint4x4(_2999.Load4(((uint(first) + ci) + 1u) * 96 + 0), _2999.Load4(((uint(first) + ci) + 1u) * 96 + 16), _2999.Load4(((uint(first) + ci) + 1u) * 96 + 32), _2999.Load4(((uint(first) + ci) + 1u) * 96 + 48)));
+                _3077.atlasRect = asfloat(_2999.Load4(((uint(first) + ci) + 1u) * 96 + 64));
+                _3077.params = asfloat(_2999.Load4(((uint(first) + ci) + 1u) * 96 + 80));
                 ShadowViewGPU param_6;
-                param_6.viewProj = _3076.viewProj;
-                param_6.atlasRect = _3076.atlasRect;
-                param_6.params = _3076.params;
+                param_6.viewProj = _3077.viewProj;
+                param_6.atlasRect = _3077.atlasRect;
+                param_6.params = _3077.params;
                 float3 param_7 = P;
                 float3 param_8 = N;
                 float param_9 = L.shadow.x;
                 float2 param_10 = pixel;
-                _3066 = viewShadow(param_6, param_7, param_8, param_9, param_10);
+                _3067 = viewShadow(param_6, param_7, param_8, param_9, param_10);
             }
             else
             {
-                _3066 = 1.0f;
+                _3067 = 1.0f;
             }
-            s = lerp(s, _3066, t);
+            s = lerp(s, _3067, t);
         }
     }
     else
     {
         if (type == 2u)
         {
-            ShadowViewGPU _3105;
-            _3105.viewProj = asfloat(uint4x4(_2998.Load4(first * 96 + 0), _2998.Load4(first * 96 + 16), _2998.Load4(first * 96 + 32), _2998.Load4(first * 96 + 48)));
-            _3105.atlasRect = asfloat(_2998.Load4(first * 96 + 64));
-            _3105.params = asfloat(_2998.Load4(first * 96 + 80));
+            ShadowViewGPU _3106;
+            _3106.viewProj = asfloat(uint4x4(_2999.Load4(first * 96 + 0), _2999.Load4(first * 96 + 16), _2999.Load4(first * 96 + 32), _2999.Load4(first * 96 + 48)));
+            _3106.atlasRect = asfloat(_2999.Load4(first * 96 + 64));
+            _3106.params = asfloat(_2999.Load4(first * 96 + 80));
             ShadowViewGPU param_11;
-            param_11.viewProj = _3105.viewProj;
-            param_11.atlasRect = _3105.atlasRect;
-            param_11.params = _3105.params;
+            param_11.viewProj = _3106.viewProj;
+            param_11.atlasRect = _3106.atlasRect;
+            param_11.params = _3106.params;
             float3 param_12 = P;
             float3 param_13 = N;
             float param_14 = L.shadow.x;
@@ -1003,14 +1005,14 @@ float lightShadow(LightGPU L, float3 P, float3 N, float viewDepth, float2 pixel)
         else
         {
             float3 param_16 = P - L.positionRange.xyz;
-            ShadowViewGPU _3135;
-            _3135.viewProj = asfloat(uint4x4(_2998.Load4((uint(first) + cubeFace(param_16)) * 96 + 0), _2998.Load4((uint(first) + cubeFace(param_16)) * 96 + 16), _2998.Load4((uint(first) + cubeFace(param_16)) * 96 + 32), _2998.Load4((uint(first) + cubeFace(param_16)) * 96 + 48)));
-            _3135.atlasRect = asfloat(_2998.Load4((uint(first) + cubeFace(param_16)) * 96 + 64));
-            _3135.params = asfloat(_2998.Load4((uint(first) + cubeFace(param_16)) * 96 + 80));
+            ShadowViewGPU _3136;
+            _3136.viewProj = asfloat(uint4x4(_2999.Load4((uint(first) + cubeFace(param_16)) * 96 + 0), _2999.Load4((uint(first) + cubeFace(param_16)) * 96 + 16), _2999.Load4((uint(first) + cubeFace(param_16)) * 96 + 32), _2999.Load4((uint(first) + cubeFace(param_16)) * 96 + 48)));
+            _3136.atlasRect = asfloat(_2999.Load4((uint(first) + cubeFace(param_16)) * 96 + 64));
+            _3136.params = asfloat(_2999.Load4((uint(first) + cubeFace(param_16)) * 96 + 80));
             ShadowViewGPU param_17;
-            param_17.viewProj = _3135.viewProj;
-            param_17.atlasRect = _3135.atlasRect;
-            param_17.params = _3135.params;
+            param_17.viewProj = _3136.viewProj;
+            param_17.atlasRect = _3136.atlasRect;
+            param_17.params = _3136.params;
             float3 param_18 = P;
             float3 param_19 = N;
             float param_20 = L.shadow.x;
@@ -1105,34 +1107,34 @@ float2 saturate(float2 x)
 
 Shaded shadeSurface(bool frontFacing)
 {
-    InstanceGPU _3406;
-    _3406.model = asfloat(uint4x4(_3400.Load4(vInstance * 160 + 0), _3400.Load4(vInstance * 160 + 16), _3400.Load4(vInstance * 160 + 32), _3400.Load4(vInstance * 160 + 48)));
-    _3406.normalMat = asfloat(uint4x4(_3400.Load4(vInstance * 160 + 64), _3400.Load4(vInstance * 160 + 80), _3400.Load4(vInstance * 160 + 96), _3400.Load4(vInstance * 160 + 112)));
-    _3406.meta = _3400.Load4(vInstance * 160 + 128);
-    _3406.lights = _3400.Load4(vInstance * 160 + 144);
+    InstanceGPU _3407;
+    _3407.model = asfloat(uint4x4(_3401.Load4(vInstance * 160 + 0), _3401.Load4(vInstance * 160 + 16), _3401.Load4(vInstance * 160 + 32), _3401.Load4(vInstance * 160 + 48)));
+    _3407.normalMat = asfloat(uint4x4(_3401.Load4(vInstance * 160 + 64), _3401.Load4(vInstance * 160 + 80), _3401.Load4(vInstance * 160 + 96), _3401.Load4(vInstance * 160 + 112)));
+    _3407.meta = _3401.Load4(vInstance * 160 + 128);
+    _3407.lights = _3401.Load4(vInstance * 160 + 144);
     InstanceGPU I;
-    I.model = _3406.model;
-    I.normalMat = _3406.normalMat;
-    I.meta = _3406.meta;
-    I.lights = _3406.lights;
-    MaterialParams _3428;
-    _3428.baseColor = asfloat(_3423.Load4(I.meta.x * 96 + 0));
-    _3428.emissive = asfloat(_3423.Load4(I.meta.x * 96 + 16));
-    _3428.mrsn = asfloat(_3423.Load4(I.meta.x * 96 + 32));
-    _3428.aoClip = asfloat(_3423.Load4(I.meta.x * 96 + 48));
-    _3428.uvTransform = asfloat(_3423.Load4(I.meta.x * 96 + 64));
-    _3428.flags = _3423.Load4(I.meta.x * 96 + 80);
+    I.model = _3407.model;
+    I.normalMat = _3407.normalMat;
+    I.meta = _3407.meta;
+    I.lights = _3407.lights;
+    MaterialParams _3429;
+    _3429.baseColor = asfloat(_3424.Load4(I.meta.x * 96 + 0));
+    _3429.emissive = asfloat(_3424.Load4(I.meta.x * 96 + 16));
+    _3429.mrsn = asfloat(_3424.Load4(I.meta.x * 96 + 32));
+    _3429.aoClip = asfloat(_3424.Load4(I.meta.x * 96 + 48));
+    _3429.uvTransform = asfloat(_3424.Load4(I.meta.x * 96 + 64));
+    _3429.flags = _3424.Load4(I.meta.x * 96 + 80);
     MaterialParams m;
-    m.baseColor = _3428.baseColor;
-    m.emissive = _3428.emissive;
-    m.mrsn = _3428.mrsn;
-    m.aoClip = _3428.aoClip;
-    m.uvTransform = _3428.uvTransform;
-    m.flags = _3428.flags;
+    m.baseColor = _3429.baseColor;
+    m.emissive = _3429.emissive;
+    m.mrsn = _3429.mrsn;
+    m.aoClip = _3429.aoClip;
+    m.uvTransform = _3429.uvTransform;
+    m.flags = _3429.flags;
     uint flags = m.flags.x;
     uint uvSets = m.flags.y;
-    float2 _3472[2] = { (vUV * m.uvTransform.xy) + m.uvTransform.zw, (vUV1 * m.uvTransform.xy) + m.uvTransform.zw };
-    float2 uvT[2] = _3472;
+    float2 _3473[2] = { (vUV * m.uvTransform.xy) + m.uvTransform.zw, (vUV1 * m.uvTransform.xy) + m.uvTransform.zw };
+    float2 uvT[2] = _3473;
     float4 base;
     if ((flags & 512u) != 0u)
     {
@@ -1158,7 +1160,7 @@ Shaded shadeSurface(bool frontFacing)
     s.N = N;
     if ((flags & 4u) != 0u)
     {
-        float3 _3623;
+        float3 _3624;
         if (vUV1.y > 0.0f)
         {
             float3 param = base.xyz;
@@ -1166,16 +1168,16 @@ Shaded shadeSurface(bool frontFacing)
             float2 param_2 = vUV1;
             float param_3 = m.mrsn.y;
             float3 param_4 = vWorldPos;
-            float3 param_5 = normalize(_2481_f.cameraPos.xyz - vWorldPos);
-            float3 param_6 = lerp(_2481_f.groundColor.xyz, _2481_f.skyHorizon.xyz, 0.699999988079071044921875f.xxx) * _2481_f.skyZenith.w;
-            float3 _3660 = nxInterior(param, param_1, param_2, param_3, param_4, param_5, param_6);
-            _3623 = _3660;
+            float3 param_5 = normalize(_2482_f.cameraPos.xyz - vWorldPos);
+            float3 param_6 = lerp(_2482_f.groundColor.xyz, _2482_f.skyHorizon.xyz, 0.699999988079071044921875f.xxx) * _2482_f.skyZenith.w;
+            float3 _3661 = nxInterior(param, param_1, param_2, param_3, param_4, param_5, param_6);
+            _3624 = _3661;
         }
         else
         {
-            _3623 = base.xyz;
+            _3624 = base.xyz;
         }
-        s.diffuse = _3623;
+        s.diffuse = _3624;
         s.specular = emissive;
         return s;
     }
@@ -1186,14 +1188,14 @@ Shaded shadeSurface(bool frontFacing)
         float2 param_7 = (vUV * m.uvTransform.xy) + m.uvTransform.zw;
         float3 param_8 = W;
         float3 param_9 = T;
-        float3 param_10 = normalize(_2481_f.cameraPos.xyz - vWorldPos);
+        float3 param_10 = normalize(_2482_f.cameraPos.xyz - vWorldPos);
         float param_11 = m.emissive.w;
-        float3 param_12 = lerp(_2481_f.groundColor.xyz, _2481_f.skyHorizon.xyz, 0.699999988079071044921875f.xxx) * _2481_f.skyZenith.w;
+        float3 param_12 = lerp(_2482_f.groundColor.xyz, _2482_f.skyHorizon.xyz, 0.699999988079071044921875f.xxx) * _2482_f.skyZenith.w;
         float3 param_13 = m.baseColor.xyz;
         float2 param_14;
-        float3 _3724 = nxRoom(tBase, smp, param_7, param_8, param_9, param_10, param_11, param_12, param_13, param_14);
+        float3 _3725 = nxRoom(tBase, smp, param_7, param_8, param_9, param_10, param_11, param_12, param_13, param_14);
         float2 tilt = param_14;
-        emissive = _3724;
+        emissive = _3725;
         base.x = 0.0f;
         base.y = 0.0f;
         base.z = 0.0f;
@@ -1202,15 +1204,15 @@ Shaded shadeSurface(bool frontFacing)
     if ((flags & 2048u) != 0u)
     {
         float2 fuv = (vUV * m.uvTransform.xy) + m.uvTransform.zw;
-        float3 toE = _2481_f.cameraPos.xyz - vWorldPos;
+        float3 toE = _2482_f.cameraPos.xyz - vWorldPos;
         float dist = length(toE);
         float3 V = toE / dist.xxx;
         float param_15 = m.emissive.w;
         float night = saturate(param_15);
         float y0 = max(vWorldPos.y - 5.0f, 0.0f);
         float3 T_1 = normalize(vTangent.xyz);
-        float3 sky0 = lerp(_2481_f.groundColor.xyz, _2481_f.skyHorizon.xyz, 0.699999988079071044921875f.xxx) * _2481_f.skyZenith.w;
-        float2 param_16 = floor(asfloat(_3400.Load4(vInstance * 160 + 48)).xz * 0.100000001490116119384765625f);
+        float3 sky0 = lerp(_2482_f.groundColor.xyz, _2482_f.skyHorizon.xyz, 0.699999988079071044921875f.xxx) * _2482_f.skyZenith.w;
+        float2 param_16 = floor(asfloat(_3401.Load4(vInstance * 160 + 48)).xz * 0.100000001490116119384765625f);
         float seed = ch1(param_16);
         float2 param_17 = fuv;
         float3 param_18 = vWorldPos;
@@ -1224,12 +1226,12 @@ Shaded shadeSurface(bool frontFacing)
         float3 param_26 = sky0;
         Facade w = cityFacade(tEmissive, smp, param_17, param_18, param_19, param_20, param_21, param_22, param_23, param_24, param_25, param_26);
         float glint = 0.0f;
-        float3 li = lerp(_2481_f.groundColor.xyz, _2481_f.skyHorizon.xyz, (0.5f + (0.5f * N.y)).xxx) * _2481_f.skyZenith.w;
+        float3 li = lerp(_2482_f.groundColor.xyz, _2482_f.skyHorizon.xyz, (0.5f + (0.5f * N.y)).xxx) * _2482_f.skyZenith.w;
         float3 R = reflect(-V, w.N);
-        for (uint i = 0u; i < min(_2481_f.counts.x, 2u); i++)
+        for (uint i = 0u; i < min(_2482_f.counts.x, 2u); i++)
         {
-            float param_27 = -dot(N, asfloat(_3872.Load4(i * 80 + 16)).xyz);
-            li += (asfloat(_3872.Load4(i * 80 + 32)).xyz * (saturate(param_27) * 0.3183098733425140380859375f));
+            float param_27 = -dot(N, asfloat(_3873.Load4(i * 80 + 16)).xyz);
+            li += (asfloat(_3873.Load4(i * 80 + 32)).xyz * (saturate(param_27) * 0.3183098733425140380859375f));
         }
         float param_28 = dot(N, V);
         float NoV = saturate(param_28);
@@ -1237,14 +1239,14 @@ Shaded shadeSurface(bool frontFacing)
         fr = (((fr * fr) * fr) * fr) * fr;
         float F = w.f0 + ((1.0f - w.f0) * fr);
         float param_29 = R.y;
-        float3 skyR = lerp(_2481_f.skyHorizon.xyz, _2481_f.skyZenith.xyz, saturate(param_29).xxx) * _2481_f.skyZenith.w;
-        float param_30 = dot(R, _2481_f.sunDir.xyz);
+        float3 skyR = lerp(_2482_f.skyHorizon.xyz, _2482_f.skyZenith.xyz, saturate(param_29).xxx) * _2482_f.skyZenith.w;
+        float param_30 = dot(R, _2482_f.sunDir.xyz);
         float sg = saturate(param_30);
         sg *= sg;
         sg *= sg;
         sg *= sg;
-        skyR += (_2481_f.sunColor.xyz * ((0.0500000007450580596923828125f * sg) + (0.550000011920928955078125f * pow(sg, 40.0f))));
-        float3 _3970;
+        skyR += (_2482_f.sunColor.xyz * ((0.0500000007450580596923828125f * sg) + (0.550000011920928955078125f * pow(sg, 40.0f))));
+        float3 _3971;
         if (dist < 420.0f)
         {
             float3 param_31 = vWorldPos;
@@ -1253,14 +1255,14 @@ Shaded shadeSurface(bool frontFacing)
             float3 param_34 = skyR;
             float3 param_35 = sky0;
             float param_36 = smoothstep(30.0f, 200.0f, dist);
-            _3970 = cityMirror(param_31, param_32, param_33, param_34, param_35, param_36);
+            _3971 = cityMirror(param_31, param_32, param_33, param_34, param_35, param_36);
         }
         else
         {
             float param_37 = 1.0f - (R.y * 2.0f);
-            _3970 = lerp(skyR, sky0 * 0.4000000059604644775390625f, (0.449999988079071044921875f * saturate(param_37)).xxx);
+            _3971 = lerp(skyR, sky0 * 0.4000000059604644775390625f, (0.449999988079071044921875f * saturate(param_37)).xxx);
         }
-        float3 mirror = _3970;
+        float3 mirror = _3971;
         float2 param_38 = float2(seed * 31.0f, 4.0f);
         float param_39 = ch1(param_38);
         float3 tube = cityNeon(param_39);
@@ -1312,15 +1314,15 @@ Shaded shadeSurface(bool frontFacing)
     metallic = saturate(param_41);
     roughness = clamp(roughness * m.mrsn.y, 0.04500000178813934326171875f, 1.0f);
     ao = lerp(1.0f, ao, m.aoClip.x);
-    if (_2481_f.aoParams.x > 0.5f)
+    if (_2482_f.aoParams.x > 0.5f)
     {
-        ao *= tSSAO.Sample(clampSmp, gl_FragCoord.xy * _2481_f.renderParams.xy).x;
+        ao *= tSSAO.Sample(clampSmp, gl_FragCoord.xy * _2482_f.renderParams.xy).x;
     }
     if ((flags & 256u) != 0u)
     {
-        float tm = _2481_f.cameraParams.y;
+        float tm = _2482_f.cameraParams.y;
         float2 wp = vWorldPos.xz;
-        float camDist = length(vWorldPos - _2481_f.cameraPos.xyz);
+        float camDist = length(vWorldPos - _2482_f.cameraPos.xyz);
         float param_42 = (camDist - 8.0f) / 80.0f;
         float nearF = 1.0f - saturate(param_42);
         float2 flow = vTangent.xz;
@@ -1348,7 +1350,7 @@ Shaded shadeSurface(bool frontFacing)
         float2 push = 0.0f.xx;
         for (uint ri = 0u; ri < 8u; ri++)
         {
-            float4 rp = _2481_f.waterRipples[ri];
+            float4 rp = _2482_f.waterRipples[ri];
             if (rp.w <= 0.001000000047497451305389404296875f)
             {
                 continue;
@@ -1374,18 +1376,18 @@ Shaded shadeSurface(bool frontFacing)
         {
             nt.y = -nt.y;
         }
-        float3 _4443 = nt;
-        float2 _4445 = _4443.xy * m.mrsn.w;
-        nt.x = _4445.x;
-        nt.y = _4445.y;
+        float3 _4444 = nt;
+        float2 _4446 = _4444.xy * m.mrsn.w;
+        nt.x = _4446.x;
+        nt.y = _4446.y;
         float3 T_2 = normalize(vTangent.xyz - (N * dot(N, vTangent.xyz)));
         float3 B = cross(N, T_2) * vTangent.w;
         N = normalize(((T_2 * nt.x) + (B * nt.y)) + (N * nt.z));
     }
     float cnight = 0.0f;
     float wet = 0.0f;
-    float soaked = _2481_f.renderParams.z;
-    float rain = _2481_f.renderParams.w;
+    float soaked = _2482_f.renderParams.z;
+    float rain = _2482_f.renderParams.w;
     float2 rings = 0.0f.xx;
     float3 bounce = 0.0f.xxx;
     bool street = (flags & 4096u) != 0u;
@@ -1393,38 +1395,38 @@ Shaded shadeSurface(bool frontFacing)
     {
         float param_52 = (m.emissive.w - 0.60000002384185791015625f) * 2.5f;
         cnight = saturate(param_52);
-        float dist_1 = length(_2481_f.cameraPos.xyz - vWorldPos);
-        bool _4518 = dist_1 < 220.0f;
-        bool _4524;
-        if (_4518)
+        float dist_1 = length(_2482_f.cameraPos.xyz - vWorldPos);
+        bool _4519 = dist_1 < 220.0f;
+        bool _4525;
+        if (_4519)
         {
-            _4524 = vWorldPos.y < 9.0f;
+            _4525 = vWorldPos.y < 9.0f;
         }
         else
         {
-            _4524 = _4518;
+            _4525 = _4519;
         }
-        bool _4530;
-        if (_4524)
+        bool _4531;
+        if (_4525)
         {
-            _4530 = vWorldPos.y > (-1.0f);
+            _4531 = vWorldPos.y > (-1.0f);
         }
         else
         {
-            _4530 = _4524;
+            _4531 = _4525;
         }
-        float4 _4531;
-        if (_4530)
+        float4 _4532;
+        if (_4531)
         {
             float3 param_53 = vWorldPos;
             float param_54 = cnight;
-            _4531 = cityFoot(param_53, param_54);
+            _4532 = cityFoot(param_53, param_54);
         }
         else
         {
-            _4531 = float4(0.0f, 0.0f, 0.0f, 1.0f);
+            _4532 = float4(0.0f, 0.0f, 0.0f, 1.0f);
         }
-        float4 foot = _4531;
+        float4 foot = _4532;
         if (vNormal.y > 0.699999988079071044921875f)
         {
             bounce = foot.xyz * 0.62000000476837158203125f;
@@ -1436,15 +1438,15 @@ Shaded shadeSurface(bool frontFacing)
             float n = (cnoise(param_55) + (0.449999988079071044921875f * cnoise(param_56))) + (0.1599999964237213134765625f * cnoise(param_57));
             wet = (smoothstep(lerp(0.800000011920928955078125f, 0.5f, soaked), lerp(0.980000019073486328125f, 0.86000001430511474609375f, soaked), n) * max(lerp(0.550000011920928955078125f, 1.0f, cnight), soaked)) * (1.0f - smoothstep(160.0f, 260.0f, dist_1));
             N = normalize(lerp(N, float3(0.0f, 1.0f, 0.0f), (0.939999997615814208984375f * wet).xxx));
-            float4 _4610 = base;
-            float3 _4612 = _4610.xyz * (((1.0f - (0.449999988079071044921875f * wet)) - (0.119999997317790985107421875f * cnight)) * (1.0f - (0.300000011920928955078125f * soaked)));
-            base.x = _4612.x;
-            base.y = _4612.y;
-            base.z = _4612.z;
+            float4 _4611 = base;
+            float3 _4613 = _4611.xyz * (((1.0f - (0.449999988079071044921875f * wet)) - (0.119999997317790985107421875f * cnight)) * (1.0f - (0.300000011920928955078125f * soaked)));
+            base.x = _4613.x;
+            base.y = _4613.y;
+            base.z = _4613.z;
             if ((rain > 0.0f) && (dist_1 < 30.0f))
             {
                 float2 param_58 = q;
-                float param_59 = _2481_f.cameraParams.y;
+                float param_59 = _2482_f.cameraParams.y;
                 float param_60 = 0.25f + (0.550000011920928955078125f * rain);
                 rings = cityDrops(param_58, param_59, param_60) * ((0.3499999940395355224609375f + (0.64999997615814208984375f * wet)) * (1.0f - (dist_1 / 30.0f)));
                 N = normalize(N + (float3(rings.x, 0.0f, rings.y) * 0.449999988079071044921875f));
@@ -1461,7 +1463,7 @@ Shaded shadeSurface(bool frontFacing)
     s.N = N;
     s.roughness = roughness;
     float3 P = vWorldPos;
-    float3 V_1 = normalize(_2481_f.cameraPos.xyz - P);
+    float3 V_1 = normalize(_2482_f.cameraPos.xyz - P);
     float NoV_1 = max(dot(N, V_1), 9.9999997473787516355514526367188e-05f);
     float a = roughness * roughness;
     float3 f0 = lerp((0.07999999821186065673828125f * m.mrsn.z).xxx, base.xyz, metallic.xxx);
@@ -1482,19 +1484,19 @@ Shaded shadeSurface(bool frontFacing)
     float3 spe = 0.0f.xxx;
     float2 pixel = gl_FragCoord.xy;
     LightGPU L;
-    for (uint i_1 = 0u; i_1 < _2481_f.counts.x; i_1++)
+    for (uint i_1 = 0u; i_1 < _2482_f.counts.x; i_1++)
     {
-        LightGPU _4799;
-        _4799.positionRange = asfloat(_3872.Load4(i_1 * 80 + 0));
-        _4799.directionType = asfloat(_3872.Load4(i_1 * 80 + 16));
-        _4799.color = asfloat(_3872.Load4(i_1 * 80 + 32));
-        _4799.spot = asfloat(_3872.Load4(i_1 * 80 + 48));
-        _4799.shadow = asfloat(_3872.Load4(i_1 * 80 + 64));
-        L.positionRange = _4799.positionRange;
-        L.directionType = _4799.directionType;
-        L.color = _4799.color;
-        L.spot = _4799.spot;
-        L.shadow = _4799.shadow;
+        LightGPU _4800;
+        _4800.positionRange = asfloat(_3873.Load4(i_1 * 80 + 0));
+        _4800.directionType = asfloat(_3873.Load4(i_1 * 80 + 16));
+        _4800.color = asfloat(_3873.Load4(i_1 * 80 + 32));
+        _4800.spot = asfloat(_3873.Load4(i_1 * 80 + 48));
+        _4800.shadow = asfloat(_3873.Load4(i_1 * 80 + 64));
+        L.positionRange = _4800.positionRange;
+        L.directionType = _4800.directionType;
+        L.color = _4800.color;
+        L.spot = _4800.spot;
+        L.shadow = _4800.shadow;
         LightGPU param_66 = L;
         float3 param_67 = P;
         float3 param_68 = N;
@@ -1504,19 +1506,19 @@ Shaded shadeSurface(bool frontFacing)
         if (sh > 0.0f)
         {
             float3 Ls = -L.directionType.xyz;
-            bool _4834 = _2481_f.sunDir.w > 0.0f;
-            bool _4844;
-            if (_4834)
+            bool _4835 = _2482_f.sunDir.w > 0.0f;
+            bool _4845;
+            if (_4835)
             {
-                _4844 = dot(Ls, _2481_f.sunDir.xyz) > 0.99989998340606689453125f;
+                _4845 = dot(Ls, _2482_f.sunDir.xyz) > 0.99989998340606689453125f;
             }
             else
             {
-                _4844 = _4834;
+                _4845 = _4835;
             }
-            if (_4844)
+            if (_4845)
             {
-                float sr = 0.0046999999321997165679931640625f * max(_2481_f.sunDir.w, 0.100000001490116119384765625f);
+                float sr = 0.0046999999321997165679931640625f * max(_2482_f.sunDir.w, 0.100000001490116119384765625f);
                 float3 Rr = reflect(-V_1, N);
                 float3 cr = (Rr * dot(Ls, Rr)) - Ls;
                 float param_71 = sr / max(length(cr), 9.9999997473787516355514526367188e-06f);
@@ -1578,17 +1580,17 @@ Shaded shadeSurface(bool frontFacing)
     for (uint k_1 = 0u; k_1 < localCount; k_1++)
     {
         uint idx = (I.lights[k_1 >> uint(2)] >> ((k_1 & 3u) * 8u)) & 255u;
-        LightGPU _5012;
-        _5012.positionRange = asfloat(_3872.Load4(idx * 80 + 0));
-        _5012.directionType = asfloat(_3872.Load4(idx * 80 + 16));
-        _5012.color = asfloat(_3872.Load4(idx * 80 + 32));
-        _5012.spot = asfloat(_3872.Load4(idx * 80 + 48));
-        _5012.shadow = asfloat(_3872.Load4(idx * 80 + 64));
-        L_1.positionRange = _5012.positionRange;
-        L_1.directionType = _5012.directionType;
-        L_1.color = _5012.color;
-        L_1.spot = _5012.spot;
-        L_1.shadow = _5012.shadow;
+        LightGPU _5013;
+        _5013.positionRange = asfloat(_3873.Load4(idx * 80 + 0));
+        _5013.directionType = asfloat(_3873.Load4(idx * 80 + 16));
+        _5013.color = asfloat(_3873.Load4(idx * 80 + 32));
+        _5013.spot = asfloat(_3873.Load4(idx * 80 + 48));
+        _5013.shadow = asfloat(_3873.Load4(idx * 80 + 64));
+        L_1.positionRange = _5013.positionRange;
+        L_1.directionType = _5013.directionType;
+        L_1.color = _5013.color;
+        L_1.spot = _5013.spot;
+        L_1.shadow = _5013.shadow;
         float3 toL = L_1.positionRange.xyz - P;
         float d_1 = length(toL);
         float3 Ld = toL / max(d_1, 9.9999997473787516355514526367188e-05f).xxx;
@@ -1628,23 +1630,23 @@ Shaded shadeSurface(bool frontFacing)
     }
     spe *= energyComp;
     float3 R_1 = reflect(-V_1, N);
-    float probeMips = _2481_f.groundColor.w;
+    float probeMips = _2482_f.groundColor.w;
     float3 prefiltered;
     float3 irradiance;
     if (probeMips > 0.0f)
     {
         uint probe = (I.meta.z >> uint(8)) & 255u;
-        float intensity = _2481_f.aoParams.z;
+        float intensity = _2482_f.aoParams.z;
         if (probe != 255u)
         {
-            ProbeGPU _5151;
-            _5151.position = asfloat(_5147.Load4(probe * 48 + 0));
-            _5151.boxMin = asfloat(_5147.Load4(probe * 48 + 16));
-            _5151.boxMax = asfloat(_5147.Load4(probe * 48 + 32));
+            ProbeGPU _5152;
+            _5152.position = asfloat(_5148.Load4(probe * 48 + 0));
+            _5152.boxMin = asfloat(_5148.Load4(probe * 48 + 16));
+            _5152.boxMax = asfloat(_5148.Load4(probe * 48 + 32));
             ProbeGPU p;
-            p.position = _5151.position;
-            p.boxMin = _5151.boxMin;
-            p.boxMax = _5151.boxMax;
+            p.position = _5152.position;
+            p.boxMin = _5152.boxMin;
+            p.boxMax = _5152.boxMax;
             float mips = p.boxMin.w;
             float3 param_123 = P;
             float3 param_124 = R_1;
@@ -1660,226 +1662,226 @@ Shaded shadeSurface(bool frontFacing)
             prefiltered = tSkyProbe.SampleLevel(clampSmp, R_1, roughness * (probeMips - 1.0f)).xyz;
             irradiance = tSkyProbe.SampleLevel(clampSmp, N, probeMips - 1.0f).xyz;
         }
-        prefiltered *= (intensity * _2481_f.skyZenith.w);
-        irradiance *= (intensity * _2481_f.skyZenith.w);
+        prefiltered *= (intensity * _2482_f.skyZenith.w);
+        irradiance *= (intensity * _2482_f.skyZenith.w);
     }
     else
     {
-        irradiance = lerp(_2481_f.groundColor.xyz, _2481_f.skyHorizon.xyz, (0.5f + (0.5f * N.y)).xxx) * _2481_f.skyZenith.w;
+        irradiance = lerp(_2482_f.groundColor.xyz, _2482_f.skyHorizon.xyz, (0.5f + (0.5f * N.y)).xxx) * _2482_f.skyZenith.w;
         float param_129 = R_1.y;
         float param_130 = 0.5f + (R_1.y * 2.0f);
-        prefiltered = lerp(_2481_f.groundColor.xyz, lerp(_2481_f.skyHorizon.xyz, _2481_f.skyZenith.xyz, saturate(param_129).xxx), saturate(param_130).xxx) * _2481_f.skyZenith.w;
+        prefiltered = lerp(_2482_f.groundColor.xyz, lerp(_2482_f.skyHorizon.xyz, _2482_f.skyZenith.xyz, saturate(param_129).xxx), saturate(param_130).xxx) * _2482_f.skyZenith.w;
     }
     float param_131 = (pow(NoV_1 + ao, exp2(((-16.0f) * a) - 1.0f)) - 1.0f) + ao;
-    float specAO = lerp(1.0f, saturate(param_131), _2481_f.aoParams.y);
+    float specAO = lerp(1.0f, saturate(param_131), _2482_f.aoParams.y);
     s.diffuse = dif + ((diffuseColor * irradiance) * ao);
     s.specular = (spe + (((prefiltered * ((f0 * dfg.x) + dfg.y.xxx)) * energyComp) * specAO)) + emissive;
     if (street)
     {
         bool ground = vNormal.y > 0.699999988079071044921875f;
-        bool _5331 = !ground;
-        bool _5337;
-        if (_5331)
+        bool _5332 = !ground;
+        bool _5338;
+        if (_5332)
         {
-            _5337 = m.emissive.x > 0.0f;
+            _5338 = m.emissive.x > 0.0f;
         }
         else
         {
-            _5337 = _5331;
+            _5338 = _5332;
         }
-        bool _5391;
-        if (_5337)
+        bool _5392;
+        if (_5338)
         {
-            bool _5343 = suv0.y < 0.3125f;
-            bool _5363;
-            if (!_5343)
+            bool _5344 = suv0.y < 0.3125f;
+            bool _5364;
+            if (!_5344)
             {
-                bool _5350 = suv0.y < 0.625f;
-                bool _5356;
-                if (_5350)
+                bool _5351 = suv0.y < 0.625f;
+                bool _5357;
+                if (_5351)
                 {
-                    _5356 = suv0.x > 0.5f;
+                    _5357 = suv0.x > 0.5f;
                 }
                 else
                 {
-                    _5356 = _5350;
+                    _5357 = _5351;
                 }
-                bool _5362;
-                if (_5356)
+                bool _5363;
+                if (_5357)
                 {
-                    _5362 = suv0.x < 0.75f;
+                    _5363 = suv0.x < 0.75f;
                 }
                 else
                 {
-                    _5362 = _5356;
+                    _5363 = _5357;
                 }
-                _5363 = _5362;
+                _5364 = _5363;
             }
             else
             {
-                _5363 = _5343;
+                _5364 = _5344;
             }
-            bool _5390;
-            if (!_5363)
+            bool _5391;
+            if (!_5364)
             {
-                bool _5369 = suv0.y > 0.75f;
-                bool _5376;
-                if (_5369)
+                bool _5370 = suv0.y > 0.75f;
+                bool _5377;
+                if (_5370)
                 {
-                    _5376 = suv0.y < 0.875f;
+                    _5377 = suv0.y < 0.875f;
                 }
                 else
                 {
-                    _5376 = _5369;
+                    _5377 = _5370;
                 }
-                bool _5383;
-                if (_5376)
+                bool _5384;
+                if (_5377)
                 {
-                    _5383 = suv0.x > 0.4375f;
+                    _5384 = suv0.x > 0.4375f;
                 }
                 else
                 {
-                    _5383 = _5376;
+                    _5384 = _5377;
                 }
-                bool _5389;
-                if (_5383)
+                bool _5390;
+                if (_5384)
                 {
-                    _5389 = suv0.x < 0.625f;
+                    _5390 = suv0.x < 0.625f;
                 }
                 else
                 {
-                    _5389 = _5383;
+                    _5390 = _5384;
                 }
-                _5390 = _5389;
+                _5391 = _5390;
             }
             else
             {
-                _5390 = _5363;
+                _5391 = _5364;
             }
-            _5391 = _5390;
+            _5392 = _5391;
         }
         else
         {
-            _5391 = _5337;
+            _5392 = _5338;
         }
-        bool pane = _5391;
-        float _5394;
+        bool pane = _5392;
+        float _5395;
         if (ground)
         {
-            _5394 = max(wet, max(0.300000011920928955078125f * cnight, 0.519999980926513671875f * soaked));
+            _5395 = max(wet, max(0.300000011920928955078125f * cnight, 0.519999980926513671875f * soaked));
         }
         else
         {
-            _5394 = 0.0f;
+            _5395 = 0.0f;
         }
-        float film = _5394;
+        float film = _5395;
         s.diffuse += (diffuseColor * bounce);
         if (pane || (film > 0.0199999995529651641845703125f))
         {
-            float3 _5421;
+            float3 _5422;
             if (ground)
             {
-                _5421 = normalize(lerp(N, float3(0.0f, 1.0f, 0.0f), 0.75f.xxx) + (float3(rings.x, 0.0f, rings.y) * 0.100000001490116119384765625f));
+                _5422 = normalize(lerp(N, float3(0.0f, 1.0f, 0.0f), 0.75f.xxx) + (float3(rings.x, 0.0f, rings.y) * 0.100000001490116119384765625f));
             }
             else
             {
-                _5421 = normalize(vNormal);
+                _5422 = normalize(vNormal);
             }
-            float3 M = _5421;
+            float3 M = _5422;
             float3 Q = reflect(-V_1, M);
-            float _5445;
+            float _5446;
             if (ground)
             {
-                _5445 = max(Q.y, 0.0199999995529651641845703125f);
+                _5446 = max(Q.y, 0.0199999995529651641845703125f);
             }
             else
             {
-                _5445 = Q.y;
+                _5446 = Q.y;
             }
-            Q.y = _5445;
+            Q.y = _5446;
             float param_132 = dot(M, V_1);
             float c = 1.0f - saturate(param_132);
             float c2 = c * c;
             float F_1 = (ground ? 0.02999999932944774627685546875f : 0.04500000178813934326171875f) + (((0.949999988079071044921875f * c2) * c2) * c);
             float3 param_133 = Q;
-            float _5497;
+            float _5498;
             if (ground)
             {
-                _5497 = lerp(1.0f, 0.25f, wet);
+                _5498 = lerp(1.0f, 0.25f, wet);
             }
             else
             {
-                _5497 = 0.0f;
+                _5498 = 0.0f;
             }
             float3 param_134 = P + (M * 0.0500000007450580596923828125f);
             float3 param_135 = Q;
             float param_136 = cnight;
             float3 param_137 = nxSky(param_133);
-            float3 param_138 = lerp(_2481_f.groundColor.xyz, _2481_f.skyHorizon.xyz, 0.699999988079071044921875f.xxx) * _2481_f.skyZenith.w;
-            float param_139 = _5497;
+            float3 param_138 = lerp(_2482_f.groundColor.xyz, _2482_f.skyHorizon.xyz, 0.699999988079071044921875f.xxx) * _2482_f.skyZenith.w;
+            float param_139 = _5498;
             float3 seen = cityMirror(param_134, param_135, param_136, param_137, param_138, param_139);
             F_1 *= (ground ? film : 1.0f);
             s.diffuse *= (1.0f - F_1);
             s.specular = (s.specular * (1.0f - F_1)) + (seen * F_1);
         }
     }
-    bool _5536 = (flags & 256u) == 0u;
-    bool _5543;
-    if (_5536)
+    bool _5537 = (flags & 256u) == 0u;
+    bool _5544;
+    if (_5537)
     {
-        _5543 = _2481_f.waterCaustics.x > 0.5f;
+        _5544 = _2482_f.waterCaustics.x > 0.5f;
     }
     else
     {
-        _5543 = _5536;
+        _5544 = _5537;
     }
-    bool _5551;
-    if (_5543)
+    bool _5552;
+    if (_5544)
     {
-        _5551 = P.y < _2481_f.waterCaustics.y;
+        _5552 = P.y < _2482_f.waterCaustics.y;
     }
     else
     {
-        _5551 = _5543;
+        _5552 = _5544;
     }
-    if (_5551)
+    if (_5552)
     {
-        float wd = _2481_f.waterCaustics.y - P.y;
-        float tc = _2481_f.cameraParams.y * 0.60000002384185791015625f;
+        float wd = _2482_f.waterCaustics.y - P.y;
+        float tc = _2482_f.cameraParams.y * 0.60000002384185791015625f;
         float2 cp = P.xz * 0.699999988079071044921875f;
         float c1 = 0.5f + (0.5f * sin(((cp.x * 3.0f) + (sin((cp.y * 2.2999999523162841796875f) + tc) * 1.5f)) + tc));
         float c2_1 = 0.5f + (0.5f * sin(((cp.y * 3.400000095367431640625f) + (sin((cp.x * 2.099999904632568359375f) - tc) * 1.7000000476837158203125f)) - (tc * 1.2000000476837158203125f)));
         float param_140 = N.y;
-        float param_141 = _2481_f.sunDir.y * 2.0f;
+        float param_141 = _2482_f.sunDir.y * 2.0f;
         float caus = ((((pow(c1 * c2_1, 3.0f) * 6.0f) * exp((-wd) * 0.300000011920928955078125f)) * smoothstep(0.0f, 0.25f, wd)) * saturate(param_140)) * saturate(param_141);
-        s.diffuse += ((((diffuseColor * _2481_f.sunColor.xyz) * caus) * _2481_f.waterCaustics.z) * ao);
+        s.diffuse += ((((diffuseColor * _2482_f.sunColor.xyz) * caus) * _2482_f.waterCaustics.z) * ao);
     }
     if ((flags & 256u) != 0u)
     {
-        float2 suv = gl_FragCoord.xy * _2481_f.renderParams.xy;
+        float2 suv = gl_FragCoord.xy * _2482_f.renderParams.xy;
         float2 dN = N.xz - normalize(vNormal).xz;
         float fr_2 = pow(1.0f - NoV_1, 4.0f);
         float F_2 = lerp(0.0199999995529651641845703125f, 0.85000002384185791015625f, fr_2);
         float3 refl = prefiltered;
-        if (_2481_f.waterParams.x > 0.5f)
+        if (_2482_f.waterParams.x > 0.5f)
         {
             float2 param_142 = suv + (dN * 0.5f);
-            float param_143 = _2481_f.waterParams.z;
+            float param_143 = _2482_f.waterParams.z;
             refl = lerp(refl, tPlanar.Sample(clampSmp, saturate(param_142)).xyz, saturate(param_143).xxx);
         }
         s.specular = (spe + (((refl * F_2) * energyComp) * specAO)) + emissive;
-        if (_2481_f.waterParams.y > 0.5f)
+        if (_2482_f.waterParams.y > 0.5f)
         {
-            float2 param_144 = suv + ((dN * _2481_f.waterParams.w) * 10.0f);
+            float2 param_144 = suv + ((dN * _2482_f.waterParams.w) * 10.0f);
             float3 seen_1 = tRefract.Sample(clampSmp, saturate(param_144)).xyz;
             float param_145 = s.alpha;
             s.diffuse = lerp(seen_1, s.diffuse, saturate(param_145).xxx) * (1.0f - F_2);
             s.alpha = 1.0f;
         }
         float steep = 1.0f - normalize(vNormal).y;
-        float2 fp = (vWorldPos.xz * 3.099999904632568359375f) + (float2(0.4000000059604644775390625f, 0.300000011920928955078125f) * _2481_f.cameraParams.y);
+        float2 fp = (vWorldPos.xz * 3.099999904632568359375f) + (float2(0.4000000059604644775390625f, 0.300000011920928955078125f) * _2482_f.cameraParams.y);
         float breakup = 0.550000011920928955078125f + ((0.449999988079071044921875f * sin(fp.x)) * sin((fp.y * 1.2999999523162841796875f) + (fp.x * 0.5f)));
-        float param_146 = (length(vWorldPos - _2481_f.cameraPos.xyz) - 40.0f) / 120.0f;
+        float param_146 = (length(vWorldPos - _2482_f.cameraPos.xyz) - 40.0f) / 120.0f;
         float foam = (smoothstep(0.2199999988079071044921875f, 0.449999988079071044921875f, steep) * breakup) * (1.0f - saturate(param_146));
         float3 param_147 = dif;
         float3 param_148 = irradiance;
@@ -1891,35 +1893,35 @@ Shaded shadeSurface(bool frontFacing)
 
 float3 applyFog(float3 color, float3 P, float alpha)
 {
-    float density = _2481_f.fogColor.w;
+    float density = _2482_f.fogColor.w;
     if (density <= 0.0f)
     {
         return color;
     }
-    float3 V = P - _2481_f.cameraPos.xyz;
+    float3 V = P - _2482_f.cameraPos.xyz;
     float dist = length(V);
-    float d = max(0.0f, dist - _2481_f.fogParams.z);
+    float d = max(0.0f, dist - _2482_f.fogParams.z);
     if (d <= 0.0f)
     {
         return color;
     }
-    float k = max(_2481_f.fogParams.x, 9.9999997473787516355514526367188e-05f);
-    float h0 = _2481_f.cameraPos.y - _2481_f.fogParams.y;
-    float h1 = P.y - _2481_f.fogParams.y;
+    float k = max(_2482_f.fogParams.x, 9.9999997473787516355514526367188e-05f);
+    float h0 = _2482_f.cameraPos.y - _2482_f.fogParams.y;
+    float h1 = P.y - _2482_f.fogParams.y;
     float dh = k * (h1 - h0);
-    float _2542;
+    float _2543;
     if (abs(dh) > 9.9999997473787516355514526367188e-05f)
     {
-        _2542 = (exp((-k) * h0) - exp((-k) * h1)) / dh;
+        _2543 = (exp((-k) * h0) - exp((-k) * h1)) / dh;
     }
     else
     {
-        _2542 = exp((-k) * h0);
+        _2543 = exp((-k) * h0);
     }
-    float fh = _2542;
-    float amount = min(1.0f - exp(((-density) * d) * max(fh, 0.0f)), _2481_f.fogParams.w);
-    float param = dot(V / max(dist, 9.9999997473787516355514526367188e-05f).xxx, _2481_f.sunDir.xyz);
-    float3 fogC = _2481_f.fogColor.xyz + ((_2481_f.sunColor.xyz * pow(saturate(param), 8.0f)) * 0.1500000059604644775390625f);
+    float fh = _2543;
+    float amount = min(1.0f - exp(((-density) * d) * max(fh, 0.0f)), _2482_f.fogParams.w);
+    float param = dot(V / max(dist, 9.9999997473787516355514526367188e-05f).xxx, _2482_f.sunDir.xyz);
+    float3 fogC = _2482_f.fogColor.xyz + ((_2482_f.sunColor.xyz * pow(saturate(param), 8.0f)) * 0.1500000059604644775390625f);
     return lerp(color, fogC * alpha, amount.xxx);
 }
 
@@ -1950,8 +1952,8 @@ void frag_main()
     float param_3 = 1.0f;
     outColor = float4(applyFog(param_1, param_2, param_3), 1.0f);
     float3 param_4 = s.N;
-    float2 _5884 = octEncode(param_4);
-    outGBuffer = float4(_5884, s.roughness, s.reflectivity);
+    float2 _5885 = octEncode(param_4);
+    outGBuffer = float4(_5885, s.roughness, s.reflectivity);
 }
 
 SPIRV_Cross_Output main(SPIRV_Cross_Input stage_input)
