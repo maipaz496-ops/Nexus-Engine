@@ -34,8 +34,8 @@ targets:
       path: build/Info.plist
       properties:
         CFBundleDisplayName: LOODLINE 2027
-        CFBundleShortVersionString: "0.21"
-        CFBundleVersion: "27"
+        CFBundleShortVersionString: "0.22"
+        CFBundleVersion: "28"
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: { UIColorName: "" }

@@ -7,6 +7,7 @@ precision highp float; precision highp int;
 //   Characters (-DNX_CHAR, picked by MaterialSwitch, the city never pays for it): fs_lite_char (clothes) | fs_lite_skin (+NX_SKIN) | fs_lite_hair (+NX_HAIR) | fs_lite_hair_masked (+NX_HAIR NX_MASKED).
 //   fs_lite_cloth (+NX_CLOTH, fabrics and leather) | fs_lite_eye (+NX_EYE, eyeballs). Knobs (0 = off): aoClip.z Detail, aoClip.w Sheen, flags.z Aniso, flags.w Soft, see MaterialKinds.h
 //   fs_lite_folk (+NX_FOLK): people of one picture, the crowd (nx_folk.glsl)
+//   fs_lite_toon (+NX_TOON): drawn faces, hair and skin (nx_toon.glsl)
 //   fs_lite_paint (-DNX_PAINT): car paint, flakes under clear lacquer (nx_paint.glsl)
 //   They add a camera-side fill and a rim (f.aoParams.w, follows the time of day) and drop windows, rooms and unlit.
 //   fs_lite_city (-DNX_CITY): walls, glass and streets of the neon city (nx_city.glsl)
@@ -174,7 +175,7 @@ void main() {
 #ifdef NX_SKIN
   mediump float thin = 0.0, shut = 0.0;       // the metal-rough picture of skin: R 1 = thick, less = light comes through (ears, wings of the nose); B = how shut in (under the chin, behind the jaw, under the hair)
   if ((flags & (kPackedORM | kMetalRoughGB)) != 0u) { mediump vec3 rgb = TEX(tMetal, UV(kSlotMetal)).rgb; rough *= rgb.g; shut = rgb.b * materials[mi].aoClip.x; metallic = 0.0; thin = (1.0 - rgb.r) * uintBitsToFloat(flagsZW.x); }
-#elif !defined(NX_EYE) && !defined(NX_HAIR) && !defined(NX_FOLK)
+#elif !defined(NX_EYE) && !defined(NX_HAIR) && !defined(NX_FOLK) && !defined(NX_TOON)
 #ifdef NX_ARM
   mediump float shutIn; { mediump vec3 orm = TEX(tMetal, UV(kSlotMetal)).rgb; shutIn = 1.0 - orm.r; rough *= orm.g; metallic *= orm.b; }
 #else
@@ -298,6 +299,8 @@ void main() {
 #include "nx_paint.glsl"
 #elif defined(NX_FOLK)
 #include "nx_folk.glsl"
+#elif defined(NX_TOON)
+#include "nx_toon.glsl"
 #else
   rough = clamp(rough, 0.08, 1.0); metallic = saturate(metallic);
   mediump vec3 diffuse = base.rgb * (1.0 - metallic), f0 = mix(vec3(0.08 * mr.z), base.rgb, metallic);
