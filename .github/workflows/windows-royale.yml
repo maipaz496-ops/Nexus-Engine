@@ -18,7 +18,7 @@ jobs:
         run: |
           cmake -S . -B b -DCMAKE_TOOLCHAIN_FILE=$PWD/royale/windows/mingw.cmake -DCMAKE_BUILD_TYPE=Release -DNX_BUILD_TESTS=OFF -DNX_CXX_STANDARD=20
           cmake --build b -j4 --target loodline royale_preview; x86_64-w64-mingw32-strip b/royale/*.exe
-          NX_NO_SPV=1 royale/tools/collect.sh $PWD/game/datos; rm -rf game/datos/shaders; cp "b/royale/LOODLINE 2027.exe" royale/windows/LEEME.txt game/; mkdir -p game/datos/inicio; R=royale/android/app/src/main/res; cp $R/drawable-nodpi/carga.jpg $R/raw/apertura.mp4 game/datos/inicio/; cp b/royale/royale_preview.exe .; ls -la game
+          NX_PC=1 NX_NO_SPV=1 royale/tools/collect.sh $PWD/game/datos; rm -rf game/datos/shaders; cp "b/royale/LOODLINE 2027.exe" royale/windows/LEEME.txt game/; mkdir -p game/datos/inicio; R=royale/android/app/src/main/res; cp $R/drawable-nodpi/carga.jpg $R/raw/apertura.mp4 game/datos/inicio/; cp b/royale/royale_preview.exe .; ls -la game
       - uses: actions/upload-artifact@v4
         with: { name: half, path: "game\nroyale_preview.exe", compression-level: 1, retention-days: 2 }
   windows:
