@@ -6,7 +6,7 @@ def tear(im,s,k):                                                        # broke
         h=int(r.integers(6,60));d=int(r.normal(0,60*k)) if r.random()<.55*min(1,k*2) else 0;o[y:y+h]=np.roll(im[y:y+h],d,1);y+=h
     c=int(3+16*k);o[...,2]=np.roll(o[...,2],c,1);o[...,0]=np.roll(o[...,0],-c,1);return o
 def scan(im,t):im=(im*(.86+.14*((yy.astype(int)%3)>0)[...,None])).astype('u1');y=int((t*150)%(H+120))-60;a,b=max(0,y),min(H,y+50);im[a:b]=cv2.convertScaleAbs(im[a:b],alpha=1.,beta=9) if b>a else im[a:b];return im
-LOG=['UREN  //  arranque del sistema','memoria .......................... OK','ciudad: 236 edificios ............ OK','distritos: 7 ..................... OK','clima: lluvia ácida .............. OK','señal externa detectada .......... ?','descifrando identidad']
+LOG=['RAGON  //  arranque del sistema','memoria .......................... OK','ciudad: 236 edificios ............ OK','distritos: 7 ..................... OK','clima: lluvia ácida .............. OK','señal externa detectada .......... ?','descifrando identidad']
 def typed(l,s,x,y,sz,t,t0,cps=70,col=G_,al=1.):k=int((t-t0)*cps);k>0 and l.text(s[:k]+('_' if k<len(s) else ''),x,y,sz,MO,col,al,0,'l')
 def corners(l,x,y,w,h,s,col,al=1.,lw=3):
     for a,b,p,q in((x,y,1,1),(x+w,y,-1,1),(x,y+h,1,-1),(x+w,y+h,-1,-1)):l.line([(a+p*s,b),(a,b),(a,b+q*s)],lw,col,al)

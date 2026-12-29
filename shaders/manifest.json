@@ -2787,6 +2787,34 @@
    "spv": "spv/fs_ssr.spv",
    "stage": "fragment"
   },
+  "fs_studio": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "P",
+     "set": 1,
+     "type": "uniform_buffer"
+    },
+    {
+     "binding": 0,
+     "name": "tTex",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/studio.frag",
+   "specialization": [],
+   "spv": "spv/fs_studio.spv",
+   "stage": "fragment"
+  },
   "fs_tonemap": {
    "bindings": [
     {
@@ -3296,6 +3324,34 @@
    "source": "shaders/glsl/fullscreen.vert",
    "specialization": [],
    "spv": "spv/vs_sky.spv",
+   "stage": "vertex"
+  },
+  "vs_studio": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 1,
+     "name": "",
+     "set": 0,
+     "type": "storage_buffer"
+    },
+    {
+     "binding": 2,
+     "name": "P",
+     "set": 0,
+     "type": "uniform_buffer"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/studio.vert",
+   "specialization": [],
+   "spv": "spv/vs_studio.spv",
    "stage": "vertex"
   },
   "vs_ui": {

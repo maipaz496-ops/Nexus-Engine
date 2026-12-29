@@ -1,4 +1,4 @@
-// UREN - numbers of the character for a clear afternoon (sun 33 degrees high, clouds 0.42). They come from the scene of LOODLINE 2027 and were tuned against the target picture:
+// RAGON - numbers of the character for a clear afternoon (sun 33 degrees high, clouds 0.42). They come from the scene of LOODLINE 2027 and were tuned against the target picture:
 // dress in the sun 217 216 211 (target 218 217 212), dress in the shade 184 188 189 (target 180 183 187), sRGB.
 #pragma once
 #include "NXCharacterShared.h"

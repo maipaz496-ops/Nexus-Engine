@@ -46,7 +46,7 @@ def para(l,rows,t,y0,k):                                                        
                     old=i<st-14 or z==' ';l.text(z if old else 'ltrscxez70'[int(r.integers(10))],X,y,sz if old else sz*.9,fo,co if old else RD,k,0,'l')
                 X+=a
 B_='Rajdhani'
-P1=[('© 2026 Aether Interactive. BLOODLINE 2099, UREN y sus logos son de Aether Interactive.',27,MED,SO,0),('Todos los derechos reservados.',27,MED,SO,38),('Vulkan es una marca registrada de The Khronos Group Inc.',27,MED,SO,58),('Este programa usa MoltenVK (licencia Apache 2.0) y cgltf (licencia MIT).',27,MED,SO,38),('Las demás marcas son de sus dueños.',27,MED,SO,38)]
+P1=[('© 2026 Aether Interactive. BLOODLINE 2099, RAGON y sus logos son de Aether Interactive.',27,MED,SO,0),('Todos los derechos reservados.',27,MED,SO,38),('Vulkan es una marca registrada de The Khronos Group Inc.',27,MED,SO,58),('Este programa usa MoltenVK (licencia Apache 2.0) y cgltf (licencia MIT).',27,MED,SO,38),('Las demás marcas son de sus dueños.',27,MED,SO,38)]
 P2=[('UNA HISTORIA INVENTADA',34,B_,RD,0),('Los personajes, las empresas, los lugares y los hechos de este juego no existen.',29,MED,BONE,58),('Si algo se parece a la vida real, es casualidad.',29,MED,BONE,40),('Vas a ver violencia, sangre y delitos, y a escuchar lenguaje fuerte.',29,MED,BONE,62),('Que aparezcan en la historia no quiere decir que estemos de acuerdo con ellos.',29,MED,BONE,40)]
 P3=[('ATENCIÓN: RIESGO DE CONVULSIONES',38,B_,RD,0),('Las luces y los destellos de este juego pueden causar convulsiones o desmayos',29,MED,BONE,58),('en algunas personas, aunque nunca les haya pasado antes.',29,MED,BONE,40),('Si vos o alguien de tu familia tiene epilepsia, hablá con un médico antes de jugar.',29,MED,BONE,62),('Si te mareás, ves borroso o tu cuerpo se mueve sin que lo controles,',29,MED,BONE,62),('dejá de jugar enseguida y pedí ayuda médica.',29,MED,BONE,40)]
 T1,T2,T3_,T4,T5,T6,T7=7.6,12.2,16.2,19.4,24.8,31.6,40.8;END=T7+11.
@@ -90,7 +90,7 @@ def draw(t,n):
         g=.7*math.exp(-abs(u-1.2)*8)
     elif t<T4:
         u=t-T3_;k=win(u,.1,3.1,.3,.35);l=L();l.text('HECHO CON',W/2,262,24,B_,SO,k,9)
-        for i,(a,b) in enumerate((('Vulkan','Gráficos'),('MoltenVK','Gráficos en iPhone'),('UREN','Motor, física y sonido'))):q=ss(.2+.16*i,.6+.16*i,u)*k;x=W/2+(i-1)*350;l.text(a,x,376,44,B_,RD,q,1);l.text(b,x,418,25,MED,SO,q,.4)
+        for i,(a,b) in enumerate((('Vulkan','Gráficos'),('MoltenVK','Gráficos en iPhone'),('RAGON','Motor, física y sonido'))):q=ss(.2+.16*i,.6+.16*i,u)*k;x=W/2+(i-1)*350;l.text(a,x,376,44,B_,RD,q,1);l.text(b,x,418,25,MED,SO,q,.4)
         [l.rect(W/2+q*175,336,1.4,92,WH,.22*k) for q in(-1,1)];a,_=l.img();im=glow(a,16,.4);g=.5*math.exp(-abs(u-.2)*9)
     elif t<T7:
         A,B,P,y=((T4,T5,P1,268) if t<T5 else (T5,T6,P2,248) if t<T6 else (T6,T7,P3,212));u=t-A;k=1-ss(B-A-.5,B-A-.1,u);l=L();para(l,P,u-.15,y,k);a,_=l.img();im=glow(a,12,.28);g=.45*math.exp(-abs(u-.15)*9)+.4*ss(B-A-.4,B-A-.1,u)

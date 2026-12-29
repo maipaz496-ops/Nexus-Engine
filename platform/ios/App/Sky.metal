@@ -1,4 +1,4 @@
-// UREN - fullscreen vertex shaders, dynamic sky, reflection-probe capture and GGX prefiltering (Stage 3.2).
+// RAGON - fullscreen vertex shaders, dynamic sky, reflection-probe capture and GGX prefiltering (Stage 3.2).
 // UNVERIFIED until compiled by `xcrun metal` (no Metal toolchain on Linux).
 #include "ShaderCommon.h"
 

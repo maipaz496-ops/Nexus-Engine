@@ -52,7 +52,7 @@ def draw(t,n):
         k=so*(1-ss(6.5,6.72,t))
         if k>0:
             f=TT if not 3.05<t<3.9 else sweep_(TT,TM,(t-3.05)/.85,120,1200);im=cv2.add(im,dim(glow(f,34,.30),k));l=L();w=457*out(2.6,3.4,t);l.rect(W/2-w,384,2*w,2.6,RD,k)
-            y=out(3.0,3.7,t);d=dim(YT,y);im=cv2.add(im,dim(glow(d,26,1.1),k));l.text('UREN PRESENTA' if 0 else 'LA SANGRE NO SE OLVIDA',W/2,528,22,S3,(.90,.92,.95),ss(3.9,4.7,t)*k,9.5);a,_=l.img();im=cv2.add(im,glow(a,18,.6))
+            y=out(3.0,3.7,t);d=dim(YT,y);im=cv2.add(im,dim(glow(d,26,1.1),k));l.text('RAGON PRESENTA' if 0 else 'LA SANGRE NO SE OLVIDA',W/2,528,22,S3,(.90,.92,.95),ss(3.9,4.7,t)*k,9.5);a,_=l.img();im=cv2.add(im,glow(a,18,.6))
         g=.9*math.exp(-abs(t-2.62)*7)+(.45 if 4.92<t<5.06 else 0)+.55*ss(6.3,6.55,t)*(1-ss(6.6,7.,t));im=tear(im,n//2,g)
     elif t<12.0:                                                         # 2. the engine
         u=t-7.6;e=ss(.05,1.45,u);so=ss(1.2,1.65,u);bye=ss(3.45,4.2,u);im=dust(t,.8*ss(0,.5,u)*(1-bye))

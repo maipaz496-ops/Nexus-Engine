@@ -1,4 +1,4 @@
-// UREN - Vulkan GLSL 450: shared structs, resource declarations and helpers (single source, no duplicated layouts).
+// RAGON - Vulkan GLSL 450: shared structs, resource declarations and helpers (single source, no duplicated layouts).
 // Mirrors platform/ios/App/ShaderCommon.h and engine/render/GpuTypes.h. Every member is a vec4 / mat4 / uvec4 row so std140 == std430 == the C++ layout.
 // Descriptor mapping (see shaders/glsl/README.md): set 0 = vertex-stage buffers (binding = Metal vertex buffer slot), set 1 = fragment-stage buffers (binding = fragment
 // buffer slot), set 2 = fragment textures (binding = texture slot), set 3 = fragment samplers (binding = sampler slot). Compute: set 0, binding = buffer slot.

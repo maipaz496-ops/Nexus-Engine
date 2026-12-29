@@ -1,4 +1,4 @@
-"""Scenes of UREN 2 (.nxs): meshes with materials, instances, BC7 pictures, boxes that stop the player, columns of steam.  x right, y up, z towards the south; metres."""
+"""Scenes of RAGON 2 (.nxs): meshes with materials, instances, BC7 pictures, boxes that stop the player, columns of steam.  x right, y up, z towards the south; metres."""
 import ctypes, math, os, struct, subprocess, tempfile, contextlib
 import numpy as np, cv2
 H = os.path.dirname(os.path.abspath(__file__)); _so = tempfile.mkdtemp() + '/bc7.so'; subprocess.check_call(['gcc', '-O3', '-march=native', '-ffast-math', '-fopenmp', '-shared', '-fPIC', H + '/bc7.c', '-o', _so, '-lm']); _bc = ctypes.CDLL(_so)

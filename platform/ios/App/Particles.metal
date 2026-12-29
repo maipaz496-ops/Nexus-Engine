@@ -1,4 +1,4 @@
-// UREN - Stage 9.2 particles: instanced camera-facing sprites (6 vertices per instance), drawn in the HDR lighting pass after translucent meshes.
+// RAGON - Stage 9.2 particles: instanced camera-facing sprites (6 vertices per instance), drawn in the HDR lighting pass after translucent meshes.
 // UNVERIFIED: written without a Metal toolchain; compiled by the macOS CI job (see CMakeLists NX_METAL_SOURCES).
 #include <metal_stdlib>
 using namespace metal;

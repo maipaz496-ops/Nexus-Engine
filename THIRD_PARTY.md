@@ -5,7 +5,7 @@
 |---|---|---|---|---|
 | cgltf | v1.15 (commit 360db1a) | MIT | `third_party/cgltf/` (header + LICENSE + VERSION.md) | glTF 2.0 / GLB parsing in `engine/assets/GltfImporter.cpp` |
 
-No other third-party code is compiled into UREN. The Stage 6 physics (`engine/physics/`) is an original implementation: no physics library is used (the dynamic AABB tree follows the published design of Box2D's `b2DynamicTree`, the solver the sequential-impulse approach from Erin Catto's GDC talks; no code was copied). The PNG/JPEG decoders, OBJ/MTL parser, AssetManager,
+No other third-party code is compiled into RAGON. The Stage 6 physics (`engine/physics/`) is an original implementation: no physics library is used (the dynamic AABB tree follows the published design of Box2D's `b2DynamicTree`, the solver the sequential-impulse approach from Erin Catto's GDC talks; no code was copied). The PNG/JPEG decoders, OBJ/MTL parser, AssetManager,
 math and renderer are original code. iOS system frameworks used by the app target: Metal, MetalKit, ImageIO, CoreGraphics, UIKit.
 
 ## Test data (not part of the engine)

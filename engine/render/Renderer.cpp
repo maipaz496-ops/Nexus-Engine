@@ -577,7 +577,7 @@ void Renderer::drawUi(uint32_t w,uint32_t h){
   if(uiBuffers_.empty()) for(uint32_t i=0;i<frames;i++){ rhi::BufferDesc bd; bd.size=UiLayer::kMaxQuads*sizeof(UiQuad); bd.usage=rhi::BufferUsage::Storage; bd.debugName="Ui"; uiBuffers_.push_back(dev_.createBuffer(bd)); }
   if(!uiPipe_.valid()){ rhi::PipelineDesc pd; pd.vertexFunction="vs_ui"; pd.fragmentFunction="fs_ui"; pd.depthTest=false; pd.depthWrite=false; pd.cullBack=false; pd.blend=rhi::BlendMode::PremultipliedAlpha; pd.vertexLayout=rhi::VertexLayout::None; pd.colorCount=1; pd.colorFormats[0]=rhi::PixelFormat::Drawable; pd.depthFormat=rhi::PixelFormat::Invalid; pd.debugName="Ui"; uiPipe_=dev_.createPipeline(pd); pipelinesCreated_++; if(!uiPipe_.valid()) return; }
   const rhi::BufferHandle buf=uiBuffers_[frame_%uiBuffers_.size()]; dev_.updateBuffer(buf,0,ui_->quads.data(),n*sizeof(UiQuad)); const float size[4]={(float)w,(float)h,0,0};
-  rhi::RenderPassDesc pd; pd.toDrawable=true; pd.drawableDepth=false; pd.loadDrawable=true; pd.debugName="Ui"; beginPass(pd); dev_.setPipeline(uiPipe_); dev_.setVertexBuffer(buf,0); dev_.setVertexBytes(size,sizeof size,1);
+  rhi::RenderPassDesc pd; pd.toDrawable=true; pd.drawableDepth=false; pd.loadDrawable=true; pd.debugName="Ui"; beginPass(pd); toPlace(); dev_.setPipeline(uiPipe_); dev_.setVertexBuffer(buf,0); dev_.setVertexBytes(size,sizeof size,1);
   dev_.setFragmentTexture(textures_.gpu(ui_->picture.valid()?ui_->picture:textures_.defaultTexture(TextureUsage::BaseColor)),1); dev_.setFragmentTexture(textures_.gpu(ui_->atlas.valid()?ui_->atlas:textures_.defaultTexture(TextureUsage::BaseColor)),0); dev_.setFragmentSampler(clampSampler_,0); dev_.draw(6,(uint32_t)n); stats_.drawCalls++; dev_.endRenderPass(); }
 void Renderer::drawDebugOverlay(const Mat4& vp,uint32_t w,uint32_t h){
   const auto& src=debugDraw_->lines(); const size_t n=std::min(src.size(),DebugDraw::kMaxLines);
@@ -603,7 +603,7 @@ void Renderer::drawDebugOverlay(const Mat4& vp,uint32_t w,uint32_t h){
   dev_.updateBuffer(buf,0,gpu.data(),n*sizeof(DebugLineGPU));
   DebugParamsGPU dp{}; for(int i=0;i<16;i++) dp.viewProj[i]=vp.m[i]; dp.viewport[0]=(float)w; dp.viewport[1]=(float)h;
   rhi::RenderPassDesc pd; pd.toDrawable=true; pd.drawableDepth=false; pd.loadDrawable=true; pd.debugName="EditorOverlay";
-  beginPass(pd);
+  beginPass(pd); toPlace();
   if(debugPipe_.valid()){ dev_.setPipeline(debugPipe_); dev_.setVertexBuffer(buf,0); dev_.setVertexBytes(&dp,sizeof dp,1); dev_.draw(6,(uint32_t)n); stats_.drawCalls++; }
   dev_.endRenderPass();
 }
@@ -969,7 +969,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     fp.pad=std::max(0.f,std::min(1.f,s.sharpness)); if(s.lite){ fp.subpix=std::max(0.f,std::min(1.f,s.weather.lens)); fp.edgeThreshold=std::fmod(time_,3600.f); fp.edgeThresholdMin=(float)w_/(float)std::max(1u,h_); }   // the lite pass has no use for the edge presets: drops on the lens
     finalPipe=fullscreenPipeline(fxaa?(s.lite?"fs_fxaa_lite":"fs_fxaa"):"fs_present",&drawableFmt,1,rhi::BlendMode::Opaque,false);
     rhi::RenderPassDesc pd; pd.toDrawable=true; pd.drawableDepth=false; pd.debugName=fxaa?"FXAA":"Present";
-    beginPass(pd);
+    beginPass(pd); toPlace();
     if(finalPipe.valid()){ dev_.setPipeline(finalPipe); dev_.setFragmentBytes(&fp,sizeof fp,0); dev_.setFragmentTexture(fs.color,0);
       dev_.setFragmentSampler(clampSampler_,0); dev_.draw(3); stats_.drawCalls++; }
     dev_.endRenderPass();
@@ -977,7 +977,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
     tp.outputLinear=1; tp.writeLuma=0;
     finalPipe=fullscreenPipeline("fs_tonemap",&drawableFmt,1,rhi::BlendMode::Opaque,false);
     rhi::RenderPassDesc pd; pd.toDrawable=true; pd.drawableDepth=false; pd.debugName="ToneMap";
-    beginPass(pd);
+    beginPass(pd); toPlace();
     if(finalPipe.valid()){ dev_.setPipeline(finalPipe); dev_.setFragmentBytes(&tp,sizeof tp,0); dev_.setFragmentBytes(&curFrame_,sizeof curFrame_,kBufFrame);
       dev_.setFragmentTexture(fs.color,0); dev_.setFragmentTexture(bloomTex,1); dev_.setFragmentSampler(clampSampler_,0); dev_.setFragmentSampler(clampSampler_,1);
       dev_.draw(3); stats_.drawCalls++; }
@@ -985,6 +985,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   }
   if(debugDraw_&&debugDraw_->count()) drawDebugOverlay(fs.vp,w_,h_);
   if(ui_&&!ui_->quads.empty()) drawUi(w_,h_);
+  if(overlay) overlay();
   dev_.endFrame();
   prevViewProj_=fs.proj*nearView(fs.view,cam.position); prevOrigin_=origin_; havePrev_=true; frame_++;
   stats_.renderTargetBytes=targets_.bytes();

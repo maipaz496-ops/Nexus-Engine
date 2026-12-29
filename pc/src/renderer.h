@@ -1,5 +1,5 @@
 #pragma once
-// UREN 2: draws a scene by following rays. What a frame does:
+// RAGON 2: draws a scene by following rays. What a frame does:
 //   trace      what the eye sees, the lamps on it (one shadow ray), light that bounces, what the surface mirrors, the glow of the air
 //   temporal   joins it with the frames before    atrous x5  smooths the noise that is left    compose  taa  bloom  exposure  final
 #include "gpu.h"

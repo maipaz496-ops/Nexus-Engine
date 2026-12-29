@@ -1,4 +1,4 @@
-// UREN - character for iPhone (A14, 60 fps): the block of numbers that C++ writes and Metal reads. One header for both sides, 16-byte aligned.
+// RAGON - character for iPhone (A14, 60 fps): the block of numbers that C++ writes and Metal reads. One header for both sides, 16-byte aligned.
 #pragma once
 #ifdef __METAL_VERSION__
 #include <metal_stdlib>

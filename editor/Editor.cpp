@@ -21,7 +21,8 @@ Editor::~Editor(){ if(playing_) stop(); if(scripts_) scripts_->detach(); w_.rend
 // ================================================================================================ undo machinery
 void Editor::push(Cmd c){
   if(inUndo_) return;
-  undo_.push_back(std::move(c)); redo_.clear(); if(undo_.size()>256) undo_.erase(undo_.begin()); dirty_=true; w_.touch(); }
+  pushed_++; undo_.push_back(std::move(c)); redo_.clear(); if(undo_.size()>256) undo_.erase(undo_.begin()); dirty_=true; w_.touch(); }
+void Editor::joinUndo(uint64_t since,const std::string& label){ if(pushed_<=since+1) return; const size_t n=std::min<size_t>((size_t)(pushed_-since),undo_.size()); if(n<2) return; auto part=std::make_shared<std::vector<Cmd>>(std::make_move_iterator(undo_.end()-(std::ptrdiff_t)n),std::make_move_iterator(undo_.end())); undo_.resize(undo_.size()-n); undo_.push_back(Cmd{label,[part]{ for(auto i=part->rbegin();i!=part->rend();++i) i->undo(); },[part]{ for(auto& c:*part) c.redo(); }}); }
 void Editor::touch(ObjectId id){
   if(group_.depth<=0) return;
   for(auto& s:group_.before) if(s.id==id) return;

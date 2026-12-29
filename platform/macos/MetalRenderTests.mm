@@ -1,4 +1,4 @@
-// UREN - Metal GPU tests (macOS, headless). Built by CMake with -DNX_BUILD_METAL_TESTS=ON on a Mac
+// RAGON - Metal GPU tests (macOS, headless). Built by CMake with -DNX_BUILD_METAL_TESTS=ON on a Mac
 // (Xcode command line tools); run by `ctest -R metal` and the CI job `metal-tests`.
 // Renders the real SampleScene through MetalDevice + all .metal shaders for every quality preset and feature toggle,
 // then checks: shader library/pipelines OK, no command-buffer errors, a plausible image, and that shadows, SSAO,

@@ -91,7 +91,7 @@ bool exportFBX(const ModelData& m,const ModelRig& rig,const std::string& path,co
     obj.line("P: \"ReferenceStart\", \"KTime\", \"Time\", \"\",0"); obj.line("P: \"ReferenceStop\", \"KTime\", \"Time\", \"\","+std::to_string((long long)std::llround((double)clip->duration*kTime))); obj.close(); obj.close(); nStack++;
     obj.open("AnimationLayer: "+std::to_string(ly)+", "+nm("BaseLayer","AnimLayer")+", \"\""); obj.close(); nLayer++; C("OO",ly,st); (void)any; }
   // ---- assemble
-  W f; f.line("; FBX 7.4.0 project file"); f.line("; Created by UREN"); f.line("FBXHeaderExtension:  {"); f.depth++; f.line("FBXHeaderVersion: 1003"); f.line("FBXVersion: 7400"); f.line("Creator: \"UREN\""); f.close();
+  W f; f.line("; FBX 7.4.0 project file"); f.line("; Created by RAGON"); f.line("FBXHeaderExtension:  {"); f.depth++; f.line("FBXHeaderVersion: 1003"); f.line("FBXVersion: 7400"); f.line("Creator: \"RAGON\""); f.close();
   f.open("GlobalSettings"); f.line("Version: 1000"); f.open("Properties70"); f.line("P: \"UpAxis\", \"int\", \"Integer\", \"\",1"); f.line("P: \"UpAxisSign\", \"int\", \"Integer\", \"\",1"); f.line("P: \"FrontAxis\", \"int\", \"Integer\", \"\",2");
   f.line("P: \"FrontAxisSign\", \"int\", \"Integer\", \"\",1"); f.line("P: \"CoordAxis\", \"int\", \"Integer\", \"\",0"); f.line("P: \"CoordAxisSign\", \"int\", \"Integer\", \"\",1");
   f.line("P: \"UnitScaleFactor\", \"double\", \"Number\", \"\",100"); f.line("P: \"OriginalUnitScaleFactor\", \"double\", \"Number\", \"\",100"); f.close(); f.close();

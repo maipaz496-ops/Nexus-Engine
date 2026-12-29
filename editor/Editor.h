@@ -134,7 +134,7 @@ public:
   bool undo(); bool redo();
   bool canUndo()const{ return !undo_.empty(); } bool canRedo()const{ return !redo_.empty(); }
   std::string undoLabel()const{ return undo_.empty()?"":undo_.back().label; } std::string redoLabel()const{ return redo_.empty()?"":redo_.back().label; }
-  size_t undoDepth()const{ return undo_.size(); }
+  size_t undoDepth()const{ return undo_.size(); } uint64_t undoSerial()const{ return pushed_; } void joinUndo(uint64_t since,const std::string& label);      // joinUndo: everything done since that serial becomes one step (a brush stroke)
 
   // ---------------------------------------------------------------- viewport
   Tool tool=Tool::Move; Space space=Space::Global; SnapSettings snap;
@@ -346,7 +346,7 @@ private:
   std::unique_ptr<anim::AnimationSystem> anim_;
   Json physicsJson(); Json hierarchyJson(); Json inspectorJson(); Json assetsJson(); Json consoleJson(); Json materialsJson(); Json sceneJson(); Json toolbarJson(); Json statusJson();
   World& w_; Project project_;
-  std::vector<ObjectId> sel_; std::vector<Cmd> undo_, redo_; Group group_; bool dirty_=false; std::string scenePath_; SceneLoadResult lastLoad_;
+  std::vector<ObjectId> sel_; std::vector<Cmd> undo_, redo_; Group group_; uint64_t pushed_=0; bool dirty_=false; std::string scenePath_; SceneLoadResult lastLoad_;
   std::map<std::string,PanelFn> panels_; std::map<std::string,Action> actions_; std::set<ObjectId> collapsed_;
   DebugDraw dd_; uint32_t vw_=1, vh_=1; Gizmo gizmo_; Handle hover_=Handle::None, dragging_=Handle::None;
   struct DragStart { ObjectId id; Transform world, local; };

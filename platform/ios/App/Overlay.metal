@@ -1,4 +1,4 @@
-// UREN - editor overlay (Stage 5): anti-aliased-ish screen-space lines for grid, axes, bounds and gizmos.
+// RAGON - editor overlay (Stage 5): anti-aliased-ish screen-space lines for grid, axes, bounds and gizmos.
 // UNVERIFIED: written without a Metal toolchain; compiled by the macOS CI job (see CMakeLists NX_METAL_SOURCES).
 #include <metal_stdlib>
 using namespace metal;

@@ -1,4 +1,4 @@
-// UREN - skin, cloth, accessories, hair and eyes of the character. Forward, one pass, one sun with a soft shadow, sky from three colours (no cube map to read).
+// RAGON - skin, cloth, accessories, hair and eyes of the character. Forward, one pass, one sun with a soft shadow, sky from three colours (no cube map to read).
 // Cost per pixel: skin / cloth 4 pictures + 4 shadow taps, hair 3 + 1, eye 1 + 1. half wherever 16 bits are enough: on A14 it is twice as fast and saves registers.
 #include "NXCharacterShared.h"
 using namespace metal;

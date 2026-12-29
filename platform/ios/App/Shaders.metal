@@ -1,4 +1,4 @@
-// UREN - scene shaders (Stage 3.1 PBR, extended in Stage 4 and Stage 3.2: multiple lights, shadows, IBL probes,
+// RAGON - scene shaders (Stage 3.1 PBR, extended in Stage 4 and Stage 3.2: multiple lights, shadows, IBL probes,
 // SSAO, fog, HDR output, instancing). UNVERIFIED until compiled by `xcrun metal` (no Metal toolchain on Linux).
 // Layouts: engine/render/GpuTypes.h, Material.h, Lighting.h. Math mirrored and unit-tested in BRDF.h / Lighting.h.
 #include "ShaderCommon.h"

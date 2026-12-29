@@ -1,5 +1,5 @@
 #pragma once
-// UREN 2 (PC): thin Vulkan layer. The loader is opened at run time, so the program needs no SDK and can say what is missing in plain words.
+// RAGON 2 (PC): thin Vulkan layer. The loader is opened at run time, so the program needs no SDK and can say what is missing in plain words.
 #define VK_NO_PROTOTYPES
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN

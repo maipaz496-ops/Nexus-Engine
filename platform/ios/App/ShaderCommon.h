@@ -1,4 +1,4 @@
-// UREN - shared Metal declarations (Stage 3.2). Mirrors engine/render/GpuTypes.h, Lighting.h, Material.h.
+// RAGON - shared Metal declarations (Stage 3.2). Mirrors engine/render/GpuTypes.h, Lighting.h, Material.h.
 // UNVERIFIED until compiled by `xcrun metal` (CI job / platform/macos/MetalRenderTests); no Metal toolchain on Linux.
 #pragma once
 #include <metal_stdlib>

@@ -1,0 +1,18 @@
+// RAGON without a window: a script on stdin, pictures out.   ragon_preview <manifest> <assets> <home> <out prefix> [WxH] [scale] [phone]
+//   run n | new name sample | open folder | click x y | drag x y x y | finger x y | fdrag x y x y | right x y dx dy | do action {json} | tab name | shot name | say panel        (units of the interface, not pixels)
+#include "studio.h"
+#include "rhi/vulkan/VulkanDevice.h"
+#include <cstdio>
+#include <iostream>
+#include <sstream>
+#include <thread>
+using namespace nx;
+int main(int c,char** v){
+  if(c<5) return 2; ragon::StudioDesc g; g.assets=v[2]; g.home=v[3]; if(c>5) std::sscanf(v[5],"%ux%u",&g.width,&g.height); if(c>6) g.scale=(float)std::atof(v[6]); g.phone=c>7; rhi::VulkanDeviceDesc d; d.width=g.width; d.height=g.height; d.shaderManifest=v[1]; d.enableValidation=std::getenv("NX_VALID")!=nullptr; std::string e; auto dev=rhi::createVulkanDevice(d,&e); if(!dev){ std::printf("device: %s\n",e.c_str()); return 1; } g.gpu=dev->deviceName(); if(g.phone){ g.left=g.right=44*g.scale; }
+  { ragon::Studio s(*dev); if(!s.start(g,e)){ std::printf("start: %s\n",e.c_str()); return 1; } const auto run=[&](int n){ for(int i=0;i<n;i++) s.frame(1.f/30); }; const float k=g.scale; std::string line; while(std::getline(std::cin,line)){ std::istringstream in(line); std::string w; in>>w; float x=0,y=0,a=0,b=0;
+      if(w=="run"){ int n=1; in>>n; run(n); } else if(w=="wait"){ int n=1; in>>n; for(int i=0;i<n;i++){ std::this_thread::sleep_for(std::chrono::milliseconds(200)); run(1); } } else if(w=="new"){ std::string n; int q=0; in>>n>>q; std::printf("new %s: %d\n",n.c_str(),s.create(n,q)); } else if(w=="open"){ std::string f; std::getline(in>>std::ws,f); std::printf("open: %d\n",s.open(f)); } else if(w=="tab"){ std::string n; in>>n; s.tab(n); run(2); }
+      else if(w=="click"||w=="right"||w=="drag"){ in>>x>>y>>a>>b; const int q=w=="right"?1:0; s.mouse(x*k,y*k); run(2); s.button(q,true); run(1); if(w!="click"){ const float ex=w=="drag"?a:x+a, ey=w=="drag"?b:y+b; for(int i=1;i<=6;i++){ s.mouse((x+(ex-x)*(float)i/6)*k,(y+(ey-y)*(float)i/6)*k); run(1); } } s.button(q,false); run(2); }
+      else if(w=="finger"||w=="fdrag"){ in>>x>>y>>a>>b; s.finger(5,0,x*k,y*k); run(2); if(w=="fdrag") for(int i=1;i<=6;i++){ s.finger(5,1,(x+(a-x)*(float)i/6)*k,(y+(b-y)*(float)i/6)*k); run(1); } else { a=x; b=y; } s.finger(5,2,a*k,b*k); run(2); }
+      else if(w=="do"){ std::string q, j; in>>q; std::getline(in,j); Json o=Json::object(); if(!j.empty()) Json::parse(j,o); std::printf("%s: %s\n",q.c_str(),s.editor().perform(q,o).dump().substr(0,300).c_str()); } else if(w=="say"){ std::string q; in>>q; std::printf("%s\n",s.editor().panel(q).dump().substr(0,1500).c_str()); }
+      else if(w=="shot"){ std::string n; in>>n; std::vector<uint8_t> px; uint32_t W=0,H=0; if(dev->readbackDrawable(px,W,H)){ FILE* f=std::fopen((std::string(v[4])+n+".ppm").c_str(),"wb"); std::fprintf(f,"P6 %u %u 255\n",W,H); std::vector<uint8_t> t((size_t)W*H*3); for(size_t i=0;i<(size_t)W*H;i++) for(size_t z=0;z<3;z++) t[i*3+z]=px[i*4+2-z]; std::fwrite(t.data(),1,t.size(),f); std::fclose(f); } } } }
+  for(const auto& l:Log::instance().snapshot(LogLevel::Warning)) std::printf("%s: %s\n",l.level==LogLevel::Error?"error":"warning",l.message.c_str()); std::printf("validation errors: %zu\n",dev->validationErrorCount()); for(auto& m:dev->diagnostics()) std::printf("diag: %.300s\n",m.c_str()); return 0; }

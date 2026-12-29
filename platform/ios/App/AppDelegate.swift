@@ -49,7 +49,7 @@ final class EngineViewController: UIViewController, MTKViewDelegate {
   }
   private func setupSplash() {
     splash.frame = view.bounds; splash.autoresizingMask = [.flexibleWidth, .flexibleHeight]; splash.backgroundColor = UIColor(white: 0.04, alpha: 1)
-    let title = UILabel(); title.text = "UREN"; title.textColor = .white; title.font = .systemFont(ofSize: 34, weight: .heavy); title.textAlignment = .center
+    let title = UILabel(); title.text = "RAGON"; title.textColor = .white; title.font = .systemFont(ofSize: 34, weight: .heavy); title.textAlignment = .center
     splashStatus.text = engine == nil ? "Metal no disponible" : "Inicializando motor…"; splashStatus.textColor = UIColor(white: 0.7, alpha: 1); splashStatus.font = .monospacedSystemFont(ofSize: 13, weight: .regular); splashStatus.textAlignment = .center
     let stack = UIStackView(arrangedSubviews: [title, splashStatus]); stack.axis = .vertical; stack.spacing = 10; stack.translatesAutoresizingMaskIntoConstraints = false
     splash.addSubview(stack); NSLayoutConstraint.activate([stack.centerXAnchor.constraint(equalTo: splash.centerXAnchor), stack.centerYAnchor.constraint(equalTo: splash.centerYAnchor), stack.widthAnchor.constraint(equalTo: splash.widthAnchor)])

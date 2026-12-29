@@ -90,4 +90,4 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           files="dist/NexusEngine.ipa dist/NexusEngine.ipa.sha256 dist/NexusEditor.ipa dist/NexusEditor.ipa.sha256"; [ -f dist-signed/NexusEngine-signed.ipa ] && files="$files dist-signed/NexusEngine-signed.ipa"
-          gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --title "UREN $GITHUB_REF_NAME" --notes "Unsigned NexusEngine.ipa for SideInstaller (Custom .ipa). See docs/IPA_AND_SIDEINSTALLER.md."
+          gh release create "$GITHUB_REF_NAME" $files --repo "$GITHUB_REPOSITORY" --title "RAGON $GITHUB_REF_NAME" --notes "Unsigned NexusEngine.ipa for SideInstaller (Custom .ipa). See docs/IPA_AND_SIDEINSTALLER.md."

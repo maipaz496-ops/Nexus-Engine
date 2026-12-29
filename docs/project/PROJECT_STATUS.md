@@ -2,7 +2,7 @@
 Last updated by the Technical Director (lead). Only facts that were executed/observed are stated as verified; everything else is marked UNVERIFIED.
 
 ## Products
-1. **UREN** (existing, C++17, Metal-first, RHI) - repo `camilajulietaby-creator/Nexus-Engine-iOS`, branch `claude/puerto-madero-179722878417271` (derived from `stage-11-ios`; `main` only holds a README).
+1. **RAGON** (existing, C++17, Metal-first, RHI) - repo `camilajulietaby-creator/Nexus-Engine-iOS`, branch `claude/puerto-madero-179722878417271` (derived from `stage-11-ios`; `main` only holds a README).
 2. **Game** - two prototypes built on the engine: *Madero Express* (courier game, Puerto Madero) and *Madero Royale* (offline battle royale vs bots, original game inspired by the genre; contract in `editor/RoyaleTypes.h`, still stubs).
 
 ## Verified (executed in this environment, Ubuntu 24.04, g++ 13.3, clang 18.1, CMake 3.28)
