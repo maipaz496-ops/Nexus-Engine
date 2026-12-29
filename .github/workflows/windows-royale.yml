@@ -1,0 +1,53 @@
+name: Royale Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: ["windows-royale*"]
+concurrency: { group: "windows-${{ github.ref }}", cancel-in-progress: true }
+permissions:
+  contents: write   # only to leave the game and the pictures on the branch `royale-windows-build`
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 glslang-tools spirv-tools spirv-cross
+      - run: python3 tools/shaders/build_hlsl.py --check || echo "::warning::the HLSL differs with this version of the tools"
+      - name: The game, with DirectX 12
+        run: |
+          cmake -S . -B b -DCMAKE_TOOLCHAIN_FILE=$PWD/royale/windows/mingw.cmake -DCMAKE_BUILD_TYPE=Release -DNX_BUILD_TESTS=OFF -DNX_CXX_STANDARD=20
+          cmake --build b -j4 --target loodline royale_preview; x86_64-w64-mingw32-strip b/royale/*.exe
+          NX_NO_SPV=1 royale/tools/collect.sh $PWD/game/datos; rm -rf game/datos/shaders; cp "b/royale/LOODLINE 2027.exe" royale/windows/LEEME.txt game/; mkdir -p game/datos/inicio; R=royale/android/app/src/main/res; cp $R/drawable-nodpi/carga.jpg $R/raw/apertura.mp4 game/datos/inicio/; cp b/royale/royale_preview.exe .; ls -la game
+      - uses: actions/upload-artifact@v4
+        with: { name: half, path: "game\nroyale_preview.exe", compression-level: 1, retention-days: 2 }
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - uses: actions/download-artifact@v4
+        with: { name: half }
+      - run: python tools/shaders/dxc.py game/datos/shaders
+      - name: C# 14 to a native library
+        run: dotnet publish royale/rules/Rules.csproj -c Release -r win-x64 -o out | tail -4; cp out/rules.dll game/; ls -la game game/datos/shaders | head -80
+      - name: The debug layer of DirectX
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: pwsh
+        run: Add-WindowsCapability -Online -Name "Tools.Graphics.DirectX~~~~0.0.1.0"
+      - name: Pictures from DirectX 12 (the software GPU of Windows)
+        run: |
+          mkdir -p pub save; export NX_WARP=1 NX_VALID=1 NX_PC=1 NX_LEVEL=4,1; timeout 2400 ./royale_preview.exe game/datos/shaders game/datos save game/rules.dll pub/ 1280x720 lite < royale/tests/pc.txt > pub/pc.log 2>&1 || echo "::warning::the pictures ended badly"; tail -30 pub/pc.log
+      - name: Open the game itself
+        run: |
+          export NX_WARP=1 NX_FRAMES=40 NX_SIZE=1280x720; timeout 600 "./game/LOODLINE 2027.exe"; echo "exit $?" | tee pub/game-exit.txt; cp "$LOCALAPPDATA/LOODLINE 2027/loodline.log" pub/ || true; cat pub/loodline.log || true; cp "$USERPROFILE/Pictures/LOODLINE 2027/"*.png pub/juego.png || true
+      - name: Leave everything on the orphan branch royale-windows-build
+        if: always()
+        run: |
+          pip install pillow -q; python -c "import glob,os;from PIL import Image;[(Image.open(f).save(f[:-4]+'.jpg',quality=93),os.remove(f)) for f in glob.glob('pub/*.ppm')]"; mv game "LOODLINE 2027"; 7z a -tzip -mx=7 LOODLINE-2027-Windows.zip "LOODLINE 2027" > /dev/null; split -b 90m LOODLINE-2027-Windows.zip pub/LOODLINE-2027-Windows.zip.; cd pub; echo "Built from $GITHUB_SHA" > README.md; ls -la
+          git init -q -b royale-windows-build && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "LOODLINE Windows $GITHUB_SHA"; git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" royale-windows-build

@@ -1,10 +1,10 @@
 """Crowns, needles, barks, rock and old plaster of the island, all drawn here.  python3 royale/tools/arte/arboles.py"""
 import math, os, sys, numpy as np, cv2, cairocffi as ca
 D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, D + '/..'); import assets; sys.path.insert(0, assets.R + '/pc/tools'); import telas
-r = np.random.default_rng(77); N = 1024
+r = np.random.default_rng(77); K = assets.K2; N = 1024 * K; GROUND = assets.HD + '/suelo.c.png' if assets.HD else assets.O + '/textures/suelo.png'
 def paint(n, w, h, draw, z=2):
-    s = ca.ImageSurface(ca.FORMAT_ARGB32, w * z, h * z); c = ca.Context(s); c.scale(z, z); c.set_line_cap(1); draw(c); a = np.frombuffer(s.get_data(), 'u1').reshape(h * z, w * z, 4).astype('f4'); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA); al = a[..., 3:] / 255; t = np.where(al > .02, a[..., :3] / np.maximum(al, .02), 0) * (al > .3); wt = (al[..., 0] > .3).astype('f4')
-    for _ in range(9): B, W = cv2.GaussianBlur(t, (0, 0), 4), cv2.GaussianBlur(wt, (0, 0), 4); hole = wt < .5; t[hole] = (B / np.maximum(W, 1e-4)[..., None])[hole] * (W[hole] > 1e-4)[..., None]; wt = np.maximum(wt, (W > 1e-4).astype('f4'))
+    w *= K; h *= K; s = ca.ImageSurface(ca.FORMAT_ARGB32, w * z, h * z); c = ca.Context(s); c.scale(z * K, z * K); c.set_line_cap(1); draw(c); a = np.frombuffer(s.get_data(), 'u1').reshape(h * z, w * z, 4).astype('f4'); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA); al = a[..., 3:] / 255; t = np.where(al > .02, a[..., :3] / np.maximum(al, .02), 0) * (al > .3); wt = (al[..., 0] > .3).astype('f4')
+    for _ in range(9): B, W = cv2.GaussianBlur(t, (0, 0), 4 * K), cv2.GaussianBlur(wt, (0, 0), 4 * K); hole = wt < .5; t[hole] = (B / np.maximum(W, 1e-4)[..., None])[hole] * (W[hole] > 1e-4)[..., None]; wt = np.maximum(wt, (W > 1e-4).astype('f4'))
     t[wt < .5] = t[wt > .5].mean(0); assets.ktx(n, np.clip(t, 0, 255)[..., ::-1], True, a[..., 3])
 def leaf(c, x, y, a, l, w, col):      # a leaf in two halves, one brighter, folded along its rib
     dx, dy = math.cos(a), math.sin(a); X, Y = x + dx * l, y + dy * l
@@ -36,17 +36,17 @@ def pine(c):      # left half: a branch that grows to the right; right half: the
         for s in (-1, 1): [spray(c, 384, y + r.uniform(-3, 3), math.pi / 2 - s * r.uniform(1.12, 1.5), w * r.uniform(.45, 1) * (.8 + .2 * (i % 2)), 7) for _ in range(4)]
 paint('hojas_copa', 1024, 1024, crowns); paint('hojas_pino', 1024, 1024, lambda c: (c.scale(2, 2), pine(c), c.translate(0, 256), SNOW.__setitem__(0, 1.), pine(c)))
 f = lambda *a, **k: telas.fbm(*a, **k)[::telas.N // N, ::telas.N // N]; ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1)); yy, xx = np.mgrid[0:N, 0:N].astype('f4') / N
-def relief(h, k): gx, gy = (np.roll(h, 1, 1) - np.roll(h, -1, 1)) * k, (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * k; return np.clip(1 + (-gx * .5 - gy * .85), .35, 1.7)
-def norm(n, h, k): gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k; l = np.sqrt(gx * gx + gy * gy + 1); assets.ktx(n, (np.dstack([-gx / l, gy / l, 1 / l]) * .5 + .5) * 255, False)
+def relief(h, k): k *= K; gx, gy = (np.roll(h, 1, 1) - np.roll(h, -1, 1)) * k, (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * k; return np.clip(1 + (-gx * .5 - gy * .85), .35, 1.7)
+def norm(n, h, k): k *= K; gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k; l = np.sqrt(gx * gx + gy * gy + 1); assets.ktx(n, (np.dstack([-gx / l, gy / l, 1 / l]) * .5 + .5) * 255, False)
 n1, n2, n3 = f(401, 2, 60, 1.6), f(402, 10, 300, 1.1), f(403, 60, 512, .5)
 # bark: plates parted by long furrows
 w = f(404, 3, 40, 1.5, ax=.22, ay=1.); g = np.abs(f(405, 5, 90, 1.1, ax=.13, ay=1.) + .25 * w); h = ss(.02, .55, g) * (.82 + .18 * ss(.0, .25, np.abs(f(406, 6, 60, 1., ax=1., ay=.35)))); h = cv2.GaussianBlur(h.astype('f4'), (0, 0), 1); col = np.array([.40, .33, .26]) * ((.22 + .95 * h) * relief(h, 2.2) * (1 + .10 * n2 + .07 * n3))[..., None]; assets.ktx('corteza', np.clip(col + np.array([-.02, .02, -.03]) * ss(.6, 1.8, n1)[..., None], 0, 1) * 255)
 # birch: white skin, dark dashes across
-d = f(407, 3, 120, 1., ax=1., ay=.16); m = ss(1.25, 1.6, d + .2 * n2) ; col = np.array([.83, .81, .76]) * (1 + .05 * n1 + .04 * n3)[..., None] * (1 - m)[..., None] + np.array([.13, .12, .11]) * m[..., None]; assets.ktx('abedul', np.clip(col, 0, 1)[::2, ::2] * 255)
+d = f(407, 3, 120, 1., ax=1., ay=.16); m = ss(1.25, 1.6, d + .2 * n2) ; col = np.array([.83, .81, .76]) * (1 + .05 * n1 + .04 * n3)[..., None] * (1 - m)[..., None] + np.array([.13, .12, .11]) * m[..., None]; assets.ktx('abedul', np.clip(col, 0, 1)[::3 - K, ::3 - K] * 255)
 # rock: beds one over another, broken by cracks; lichen
 bed = np.sin((yy * 9 + .10 * n1 + .02 * n2) * 2 * math.pi) * .5 + .5; ridge = 1 - np.abs(f(408, 2, 40, 1.9)) ; crack = ss(.0, .07, np.abs(f(409, 2, 60, 1.5) + .08 * n2)) * ss(0, .05, np.abs(f(410, 3, 60, 1.4, ax=1., ay=.5) + .08 * n2)); h = .16 * bed + 1.1 * ridge + .035 * n2 + .22 * crack; h = cv2.GaussianBlur(h.astype('f4'), (0, 0), 2.); lum = (.80 + .12 * bed + .05 * n3 + .08 * n1) * (.42 + .58 * crack) * relief(h, 7.0); lich = ss(.9, 1.7, f(411, 5, 90, 1.2))
 col = np.array([.50, .475, .44]) * lum[..., None]; col = col * (1 - .35 * lich)[..., None] + np.array([.47, .48, .33]) * (.35 * lich * lum)[..., None]; assets.ktx('roca', np.clip(col, 0, 1) * 255); norm('roca_n', h, 1.4)
-s = cv2.imread(assets.O + '/textures/suelo.png', -1).astype('f4') / 255; l = lum / cv2.GaussianBlur(np.tile(lum.astype('f4'), (3, 3)), (0, 0), 90)[N:2 * N, N:2 * N]; s[..., 0] = np.clip(.5 * (1 + (cv2.GaussianBlur(l.astype('f4'), (0, 0), 1.2) - 1) * .95), 0, 1); cv2.imwrite(assets.O + '/textures/suelo.png', (s * 255).round().astype('u1'))      # and its grain for the cliffs of the land
+s = cv2.imread(GROUND, -1).astype('f4') / 255; l = lum / cv2.GaussianBlur(np.tile(lum.astype('f4'), (3, 3)), (0, 0), 90 * K)[N:2 * N, N:2 * N]; s[..., 0] = np.clip(.5 * (1 + (cv2.GaussianBlur(l.astype('f4'), (0, 0), 1.2) - 1) * .95), 0, 1); cv2.imwrite(GROUND, (s * 255).round().astype('u1'))      # and its grain for the cliffs of the land
 # plaster that has seen rain: blotches, hair cracks, runs, places where the coat has come off
 st = f(412, 1, 14, 1.3); run = np.clip(f(413, 3, 300, 1.1, ax=.045, ay=1.), 0, 3); hair = 1 - ss(.0, .022, np.abs(f(414, 2, 90, 1.35) + .02 * n3)) * 1.; hair *= ss(.1, .9, f(415, 1, 8, 1.2)); off = ss(1.62, 1.72, f(416, 2, 120, 1.45)); rim = ss(1.52, 1.62, f(416, 2, 120, 1.45)) * (1 - off)
 c = np.array([.80, .79, .77]) * (1 + .035 * st + .028 * n2 + .015 * n3 - .040 * run - .34 * hair + .06 * rim)[..., None]; c = c * (1 - off)[..., None] + np.array([.60, .56, .51]) * (1 + .10 * n2 + .07 * n3)[..., None] * off[..., None]; assets.ktx('estuco', np.clip(c, 0, 1) * 255); norm('estuco_n', cv2.GaussianBlur((.5 + .10 * n2 + .05 * n3 - .7 * off - .30 * hair).astype('f4'), (0, 0), 1.), .8)

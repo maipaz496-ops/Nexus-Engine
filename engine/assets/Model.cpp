@@ -85,7 +85,7 @@ void shrinkImageToLimit(Image& img,uint32_t maxSide){
 void decodeModelImages(ModelData& model){
   std::vector<std::string> warn(model.images.size()); std::atomic<size_t> next{0}; const uint32_t limit=gTexLimit.load()*(model.skins.empty()?1u:2u);   // characters are seen from much closer than scenery
   auto work=[&]{ for(size_t i;(i=next++)<model.images.size();){
-    ModelImage& im=model.images[i]; if(im.decodeAttempted) continue; im.decodeAttempted=true;
+    ModelImage& im=model.images[i]; if(im.decodeAttempted) continue; im.decodeAttempted=true; if(im.packed()) continue;            // blocks of the GPU stay as they are
     std::string err; bool ok= im.embedded() ? (!im.encoded.empty()&&decodeImage(im.encoded.data(),im.encoded.size(),im.decoded,&err))
                                             : loadImageFile(im.path,im.decoded,&err);
     if(im.embedded()&&im.encoded.empty()&&err.empty()) err="no image data";

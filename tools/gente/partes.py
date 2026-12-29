@@ -22,8 +22,9 @@ def paint(img,m,c,base,k=1.,sel=None):
     """dye the masked cloth: keeps folds and seams"""
     L=lum(img); o=np.clip(hexc(c)*np.clip(L/base,.05,2.2)**k,0,1); w=m if sel is None else m*sel; return img*(1-w)+o*w
 def hue(img): h=cv2.cvtColor(img,cv2.COLOR_BGR2HSV); return h[...,:1],h[...,1:2],h[...,2:]
-def atlas(c):
-    A=np.zeros((1024,1024,3),np.float32); put=lambda f,i:A.__setitem__((slice(BOX[f][1],BOX[f][1]+BOX[f][3]),slice(BOX[f][0],BOX[f][0]+BOX[f][2])),cv2.resize(i,BOX[f][2:],interpolation=cv2.INTER_AREA))
+def atlas(c,K=1):
+    """K=2: a picture of 2048 with what the 1024 one has to throw away"""
+    A=np.zeros((1024*K,1024*K,3),np.float32); put=lambda f,i:A.__setitem__((slice(BOX[f][1]*K,(BOX[f][1]+BOX[f][3])*K),slice(BOX[f][0]*K,(BOX[f][0]+BOX[f][2])*K)),cv2.resize(i,(BOX[f][2]*K,BOX[f][3]*K),interpolation=cv2.INTER_AREA if i.shape[0]>=BOX[f][3]*K and i.shape[1]>=BOX[f][2]*K else cv2.INTER_CUBIC))
     tone=hexc(c['piel'])/SKIN; hc=hexc(c['pelo'])
     # ---- face
     h=SRC['cabeza'].copy(); face=np.zeros((S,S,1),np.float32); face[:606]=1; a=np.array([182,204,246],np.float32)/255; b=np.array([105,92,163],np.float32)/255; d=b-a; hair=np.clip(((h-a)@d)/(d@d),0,1)[...,None]*face; y,x=np.mgrid[0:S,0:S].astype(np.float32); hair[(y>118)&(x>240)&(x<790)]=0; hair[(y>118)&(y<430)&(x>120)&(x<250)]*=0; hair[(y>118)&(y<430)&(x>780)&(x<900)]*=0; hair=np.clip(hair*1.25-.05,0,1)

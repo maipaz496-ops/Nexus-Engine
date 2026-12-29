@@ -1,0 +1,22 @@
+run 5
+shot p1
+tp -300 -99 18
+view 20 -10
+run 14
+shot p2
+tp -200 -99 -130
+view 60 -5
+run 14
+film 10 1.5 1.35 1.30
+run 2
+shot p3
+film
+tp -230 -99 -345
+view 100 2
+run 14
+shot p4
+time 3 ultra
+lobby
+run 30
+shot p0
+say

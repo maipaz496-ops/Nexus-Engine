@@ -15,7 +15,8 @@ public:
   // `root` = skeleton space -> world: its speed tells idle from moving.
   void update(Pose& pose,const BoneXform& root,float dt);
   void blink(){ if(t_<0) t_=0; }
-  float lid()const{ return c_; } float smile()const{ return smile_; } float gazeYaw()const{ return yaw_; } float gazePitch()const{ return pitch_; }   // 0 open .. 1 shut; 0..1; radians
+  float lid()const{ return c_; } float smile()const{ return smile_; } float cheer=1;      /* how much of that smile this person has: 0 stays serious */
+  float gazeYaw()const{ return yaw_; } float gazePitch()const{ return pitch_; }   // 0 open .. 1 shut; 0..1; radians
 private:
   float rnd(float a,float b);
   const Skeleton& sk_; int lid_[2], fold_[2], eye_[2], mouth_[2]; uint32_t s_;

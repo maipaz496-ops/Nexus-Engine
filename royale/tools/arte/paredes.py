@@ -22,10 +22,10 @@ def out(n, rgb, h, k, nk=2.2, big=True, normal=True, dirt=.9, wide=14, keep=True
     """rgb as seen (0..1), h height in thousandths of the picture"""
     s, gx, gy = relief(h, k, dirt, wide); L = lin(np.clip(rgb, 0, 1)) * s[..., None]
     if n in MEAN and keep: L *= np.array(MEAN[n]) / L.reshape(-1, 3).mean(0)
-    L = np.clip(L, 0, 1).astype('f4'); half = cv2.resize(L, (1024, 1024), interpolation=cv2.INTER_AREA); assets.ktx(n, np.clip(srgb(half), 0, 1) * 255)
-    if big and n != 'roca': assets.ktx(n + '_2k', np.clip(srgb(L), 0, 1) * 255)
+    L = np.clip(L, 0, 1).astype('f4'); z = 2048 if assets.HD else 1024; half = L if assets.HD else cv2.resize(L, (1024, 1024), interpolation=cv2.INTER_AREA); assets.ktx(n, np.clip(srgb(half), 0, 1) * 255)
+    if big and n != 'roca' and not assets.HD: assets.ktx(n + '_2k', np.clip(srgb(L), 0, 1) * 255)
     if n == 'roca': cv2.imwrite('/tmp/arte_roca_2k.png', np.clip(srgb(L), 0, 1)[..., ::-1] * 255)
-    if normal: x, y = [cv2.resize(q * nk, (1024, 1024), interpolation=cv2.INTER_AREA) for q in (-gx, gy)]; l = np.sqrt(x * x + y * y + 1); assets.ktx(n + '_n', (np.dstack([x / l, y / l, 1 / l]) * .5 + .5) * 255, False)
+    if normal: x, y = [cv2.resize(q * nk, (z, z), interpolation=cv2.INTER_AREA) for q in (-gx, gy)]; l = np.sqrt(x * x + y * y + 1); assets.ktx(n + '_n', (np.dstack([x / l, y / l, 1 / l]) * .5 + .5) * 255, False)
     cv2.imwrite(f'/tmp/arte_{n}.jpg', np.clip(srgb(half), 0, 1)[..., ::-1] * 255); print(n)
 want = lambda n: not ONLY or n in ONLY
 def bricks(rows, cols, seed, wob):

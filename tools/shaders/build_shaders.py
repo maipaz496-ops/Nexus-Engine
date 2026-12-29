@@ -89,6 +89,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(ROOT, "build", "spv"))
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--pc", action="store_true", help="the variants for computers (-DNX_PC); the manifest goes to the output folder, not to the repository")
     a = ap.parse_args()
     for tool in ("glslangValidator", "spirv-val", "spirv-cross"):
         if shutil.which(tool) is None:
@@ -100,7 +101,7 @@ def main():
         ext = os.path.splitext(src)[1]
         spv = os.path.join(out, fn + ".spv")
         cmd = ["glslangValidator", "-V", "--target-env", "vulkan1.1", "-I" + os.path.join(GLSL, "include"), "-e", "main", "-o", spv]
-        cmd += ["-D" + d for d in defs] + [os.path.join(GLSL, src)]
+        cmd += ["-D" + d for d in defs + (["NX_PC"] if a.pc else [])] + [os.path.join(GLSL, src)]
         rc, log = run(cmd)
         text = log.replace(os.path.join(GLSL, src), "").strip()
         if rc != 0 or "WARNING" in log.upper().replace("WARNINGS", ""):
@@ -122,8 +123,8 @@ def main():
         if cur != doc:
             print("shaders/manifest.json is stale: run python3 tools/shaders/build_shaders.py"); return 1
         print("OK: %d shaders compiled, validated (spirv-val vulkan1.1), no warnings, manifest up to date" % len(manifest)); return 0
-    open(MANIFEST, "w").write(doc)
-    print("OK: %d shaders -> %s ; wrote %s" % (len(manifest), out, MANIFEST)); return 0
+    where = os.path.join(out, "manifest.json") if a.pc else MANIFEST; open(where, "w").write(doc)
+    print("OK: %d shaders -> %s ; wrote %s" % (len(manifest), out, where)); return 0
 
 if __name__ == "__main__":
     sys.exit(main())

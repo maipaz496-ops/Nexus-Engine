@@ -12,6 +12,15 @@ float vfNoise(vec3 x) {
   return mix(mix(mix(vfHash(i), vfHash(i + vec3(1, 0, 0)), fr.x), mix(vfHash(i + vec3(0, 1, 0)), vfHash(i + vec3(1, 1, 0)), fr.x), fr.y),
              mix(mix(vfHash(i + vec3(0, 0, 1)), vfHash(i + vec3(1, 0, 1)), fr.x), mix(vfHash(i + vec3(0, 1, 1)), vfHash(i + vec3(1, 1, 1)), fr.x), fr.y), fr.z);
 }
+#ifdef NX_PC   // rays of the sun between the leaves and past the corners: every pixel looks towards the sun across the picture and counts how much open sky there is on the way
+void main() {
+  vec3 scene = SAMP(tColor, vUV).rgb; vec4 c = f.viewProj * vec4(f.cameraPos.xyz + f.sunDir.xyz * 1000.0, 1.0); if (c.w <= 0.0 || f.sunDir.y < 0.01) { outColor = vec4(scene, 1.0); return; }
+  vec2 sun = vec2(c.x / c.w * 0.5 + 0.5, 0.5 - c.y / c.w * 0.5), way = sun - vUV; float aspect = f.cameraParams.z / f.cameraParams.w, apart = length(way * vec2(aspect, 1.0)); vec2 off = max(abs(sun - 0.5) - 0.5, 0.0); float seen = 1.0 - smoothstep(0.0, 0.45, max(off.x, off.y)); if (seen <= 0.0) { outColor = vec4(scene, 1.0); return; }
+  way *= min(1.0, 0.55 / max(apart, 1e-3)); float jitter = ign(FRAMEPX), sky = 0.0, total = 0.0; const int n = 40;
+  for (int i = 0; i < n; i++) { float t = (float(i) + jitter) / float(n); vec2 q = vUV + way * t; if (any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0)))) break; float w = 1.0 - 0.75 * t; total += w; sky += SAMP(tDepth, q).r >= 1.0 ? w : 0.0; }
+  sky = total > 0.0 ? sky / total : 0.0; float glow = exp(-apart * 2.6); outColor = vec4(scene + f.sunColor.rgb * vec3(1.0, 0.86, 0.66) * (sky * sky * glow * seen * p.intensity * 0.030), 1.0);
+}
+#else
 void main() {
   vec3 scene = SAMP(tColor, vUV).rgb; float d = SAMP(tDepth, vUV).r;
   vec4 w = f.invViewProj * vec4(vUV.x * 2.0 - 1.0, 1.0 - vUV.y * 2.0, d, 1.0); vec3 P = w.xyz / w.w;
@@ -31,3 +40,4 @@ void main() {
   }
   outColor = vec4(scene * trans + scatter, 1.0);
 }
+#endif

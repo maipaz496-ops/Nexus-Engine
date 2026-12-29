@@ -9,7 +9,7 @@ from trimesh.ray.ray_pyembree import RayMeshIntersector
 from PIL import Image
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
-D = os.path.dirname(os.path.abspath(__file__)); SRC = D + '/../../assets/models/callejera.glb'; OUT = sys.argv[1] if len(sys.argv) > 1 else D + '/../assets/models/callejera.glb'
+D = os.path.dirname(os.path.abspath(__file__)); SRC = D + '/../../assets/models/callejera.glb'; OUT = sys.argv[1] if len(sys.argv) > 1 else D + '/../assets/models/callejera.glb'; HD = 2 if os.environ.get('NX_2K') else 1      # tools/pack2k.py: legs and head painted at 2048
 CT = {5121: 'u1', 5123: 'u2', 5125: 'u4', 5126: 'f4'}; NC = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4, 'MAT4': 16}
 raw = open(SRC, 'rb').read(); n = struct.unpack('<I', raw[12:16])[0]; J = json.loads(raw[20:20 + n]); BIN = raw[20 + n + 8:]
 def acc(i):
@@ -140,13 +140,14 @@ def blood(P, n):      # how near the blood is: 0..1
         v += .30 * ball(P, wrist, .03)
     return np.clip(v, 0, 1)
 def tone(rgb, P, n, sh, face=0.):
-    c = lin(rgb); c = c * (1 + np.reshape(face, (-1, 1)) * np.array([.02, -.18, -.10])); b = blood(P, n); m1, m2, m3 = noise(P, 14), noise(P, 45), noise(P, 130); b = np.clip(b + .10 * m1 + .10 * np.maximum(m2, 0), 0, 1.2)[:, None]
-    c = c * (1 + b * np.array([-.06, -.27, -.27])) * (1 + .035 * m1 + .030 * m2 + .022 * m3)[:, None] * np.array([.835, .79, .76]); return srgb(np.clip(c * (1 - sh[:, None] * np.array([.10, .22, .26])), 0, 1))
-for name, base, orm, N in (('calle_piel', 1, 2, 2048), ('calle_piel_piernas', 4, 5, 1024)):
-    ch = Chart(name, 1024); sh = .75 * shade(ch.P, ch.n, .16) + .25 * shade(ch.P, ch.n, .035); sh = np.clip(soft(ch, sh, 2.6) * 1.25 - .06, 0, .9); hr = soft(ch, shade(ch.P, ch.n, .12, 32, hair, .004), 3.) * .35 * (ch.P[:, 1] > 1.28); shut = np.maximum(sh, hr); O = picture(orm); o = O[ch.y, ch.x].copy(); b = blood(ch.P, ch.n)
+    c = lin(rgb); c = c * (1 + np.reshape(face, (-1, 1)) * np.array([.02, -.18, -.10])); b = blood(P, n); m1, m2, m3 = noise(P, 14), noise(P, 45), noise(P, 130) + (.7 * noise(P, 420) + .5 * noise(P, 1100) if HD > 1 else 0); b = np.clip(b + .10 * m1 + .10 * np.maximum(m2, 0), 0, 1.2)[:, None]
+    c = c * (1 + b * np.array([-.06, -.27, -.27])) * (1 + .035 * m1 + .030 * m2 + .022 * m3)[:, None] * np.array([1.01, 1.04, 1.06]); return srgb(np.clip(c * (1 - sh[:, None] * np.array([.10, .22, .26])), 0, 1))
+for name, base, orm, N in (('calle_piel', 1, 2, 2048), ('calle_piel_piernas', 4, 5, 1024 * HD)):
+    ch = Chart(name, 1024); sh = .75 * shade(ch.P, ch.n, .16) + .25 * shade(ch.P, ch.n, .035); sh = np.clip(soft(ch, sh, 2.6) * 1.25 - .06, 0, .9); hr = soft(ch, shade(ch.P, ch.n, .12, 32, hair, .004), 3.) * .35 * (ch.P[:, 1] > 1.28); shut = np.maximum(sh, hr) if name == 'calle_piel' else np.minimum(np.maximum(sh, hr), .45); O = picture(orm);      # of the legs the darkest part is never seen, and next to a shin in the picture it bled into it
+    o = O[ch.y, ch.x].copy(); b = blood(ch.P, ch.n)
     if name == 'calle_piel_piernas': o[:] = np.median(O[:600].reshape(-1, 3), 0)      # no shorts in the picture of the legs: under the hem there is skin
     lap = ss(1.17, 1.21, ch.P[:, 1]) * ss(1.33, 1.29, ch.P[:, 1]) * (abs(ch.P[:, 0]) < .15); o[:, 2] = np.maximum(o[:, 2] * (1 - lap), shut); o[:, 1] = np.clip(o[:, 1] * (.565 / np.median(o[:, 1])) * (1 + .10 * b + .05 * noise(ch.P, 60)), 0, 1); images[orm] = ch.spread(o, O)
-    big = Chart(name, N); I = picture(base); own = I[big.y, big.x]; s2 = cv2.resize(ch.spread(shut, np.zeros((1024, 1024))), (N, N), interpolation=cv2.INTER_LINEAR)[big.y, big.x]
+    big = Chart(name, N); I = picture(base); I = I if len(I) == N else cv2.resize(I, (N, N), interpolation=cv2.INTER_CUBIC); own = I[big.y, big.x]; s2 = cv2.resize(ch.spread(shut, np.zeros((1024, 1024))), (N, N), interpolation=cv2.INTER_LINEAR)[big.y, big.x]
     if name == 'calle_piel': waist = np.median(lin(own[(big.P[:, 1] > 1.255) & (big.P[:, 1] < 1.285) & (abs(big.P[:, 0]) < .14)]), 0)      # the two halves of the body meet here
     if name == 'calle_piel_piernas':      # one colour, the same as the arms
         ref = np.median(lin(picture(1)[:900, :600]).reshape(-1, 3), 0); up_ = ss(1.12, 1.24, big.P[:, 1])[:, None]; own = srgb(ref * (1 - up_) + waist * up_)
@@ -168,27 +169,52 @@ for name, base, orm, N in (('calle_piel', 1, 2, 2048), ('calle_piel_piernas', 4,
 def curve(a, b, c, k):      # through three points of the picture
     t = np.linspace(0, 1, k)[:, None]; m = 2 * np.array(b) - .5 * (np.array(a) + np.array(c)); return (1 - t) ** 2 * np.array(a) + 2 * t * (1 - t) * m + t * t * np.array(c)
 def paint(im):      # what a brush adds on the picture of the face: brows in the colour of the hair, lower lashes, the line of the lids, rosy lips
-    Z = 6; im = im.copy(); H, W = im.shape[:2]; r = np.random.default_rng(12); lum = im @ np.array([.3, .55, .15]); yy, xx = np.mgrid[0:H, 0:W].astype('f4')
-    brow = ss(.62, .42, lum) * (yy > 114) * (yy < 146) * (xx > 296) * (xx < 728); hole = cv2.dilate((brow > .02).astype('u1'), np.ones((9, 13), 'u1')); im = np.where(cv2.GaussianBlur(hole.astype('f4'), (0, 0), 1.)[..., None] > .02, cv2.GaussianBlur(cv2.inpaint((im[..., :3] * 255).clip(0, 255).astype('u1'), hole * 255, 7, cv2.INPAINT_TELEA).astype('f4') / 255, (0, 0), .8), im)
-    hairs = np.zeros((H * Z, W * Z), 'f4'); soft = cv2.GaussianBlur(brow.astype('f4'), (0, 0), 1.6); X = np.arange(W); mass = brow.sum(0)      # the brows again, hair by hair, along the old ones
+    im = im.copy(); H, W = im.shape[:2]; k_ = W // 1024; B = 1024; Z = 6; r = np.random.default_rng(12); lum = im @ np.array([.3, .55, .15]); yy, xx = np.mgrid[0:H, 0:W].astype('f4') / k_      # k_: how many texels to one of the small picture, in whose places everything is written
+    brow = ss(.62, .42, lum) * (yy > 114) * (yy < 146) * (xx > 296) * (xx < 728); hole = cv2.dilate((brow > .02).astype('u1'), np.ones((9 * k_, 13 * k_), 'u1')); im = np.where(cv2.GaussianBlur(hole.astype('f4'), (0, 0), 1. * k_)[..., None] > .02, cv2.GaussianBlur(cv2.inpaint((im[..., :3] * 255).clip(0, 255).astype('u1'), hole * 255, 7 * k_, cv2.INPAINT_TELEA).astype('f4') / 255, (0, 0), .8 * k_), im)
+    spots = ss(212, 228, yy) * ss(320, 306, yy) * (abs(xx - 512) < 260); q = im.astype('f4'); q = cv2.GaussianBlur(cv2.morphologyEx(q, cv2.MORPH_CLOSE, np.ones((9 * k_, 9 * k_), 'u1')), (0, 0), 3. * k_) + (q - cv2.GaussianBlur(q, (0, 0), 1.2 * k_)) * .35; im = im * (1 - spots[..., None]) + q * spots[..., None]      # no freckles
+    band = np.zeros((B * 4, B * 4), 'f4')
+    for o in (-1, 1):      # thin low brows that come down to the nose
+        w = curve((512 + o * 66, 134), (512 + o * 118, 118.5), (512 + o * 196, 107), 40)
+        for k in range(39): cv2.line(band, tuple(int(v * 64) for v in w[k]), tuple(int(v * 64) for v in w[k + 1]), 1., max(2, int(4 * np.interp(k, [0, 6, 20, 39], [5.5, 7.5, 6, 2.2]))), cv2.LINE_AA, 4)
+    brow = cv2.resize(band, (W, H), interpolation=cv2.INTER_AREA)
+    hairs = np.zeros((B * Z, B * Z), 'f4'); soft = cv2.GaussianBlur(brow.astype('f4'), (0, 0), 1.6 * k_); brow = cv2.resize(brow.astype('f4'), (B, B), interpolation=cv2.INTER_AREA); X = np.arange(B); mass = brow.sum(0)      # the brows again, hair by hair, along the old ones
     for x in np.concatenate([np.repeat(X[(mass > 1.5) & (X < 512)], 3), np.repeat(X[(mass > 1.5) & (X > 512)], 3)]):
         rows = np.where(brow[:, x] > .4)[0]
         if len(rows) < 2: continue
         o = -1 if x < 512 else 1; span = X[(mass > 1.5) & ((X < 512) == (x < 512))]; t = np.clip((x - span[-1]) / (span[0] - span[-1]) if o < 0 else (x - span[0]) / (span[-1] - span[0]), 0, 1); y = r.uniform(rows[0], rows[-1] + 1); L = r.uniform(6, 10) * (1 - .35 * t); d = np.array([o * (.45 + .55 * min(t * 2.2, 1)), -.85 + 1.25 * min(t * 1.6, 1)]) + r.normal(0, .09, 2); d /= np.hypot(*d); a = np.array([x, y]) - d * L * .5; w = curve(a, a + d * L * .5 + np.array([0, -.35]), a + d * L, 6)
         for k in range(5): cv2.line(hairs, tuple(int(v * Z * 16) for v in w[k]), tuple(int(v * Z * 16) for v in w[k + 1]), float(r.uniform(.55, .9)), max(1, int(round((.62 - .45 * k / 5) * Z))), cv2.LINE_AA, 4)
-    hairs = cv2.resize(hairs, (W, H), interpolation=cv2.INTER_AREA); brow = np.clip(np.maximum(hairs, soft * .58), 0, 1)[..., None]; im = im * (1 - brow) + np.array([.40, .19, .215]) * brow
-    red = ss(1.38, 1.60, im[..., 0] / np.maximum(im[..., 1], .05)) * (yy > 366) * (yy < 442) * (xx > 418) * (xx < 606) * ss(.25, .45, lum); im *= 1 - cv2.GaussianBlur(red.astype('f4'), (0, 0), 1.)[..., None] * np.array([.02, .15, .07])
-    ink = np.zeros((H * Z, W * Z), 'f4'); y0, x0 = 150 * Z, 300 * Z
+    hairs = cv2.resize(hairs, (W, H), interpolation=cv2.INTER_AREA); brow = np.clip(np.maximum(hairs, soft * .58), 0, 1)[..., None]; im = im * (1 - brow) + np.array([.36, .17, .215]) * brow
+    red = ss(1.38, 1.60, im[..., 0] / np.maximum(im[..., 1], .05)) * (yy > 366) * (yy < 442) * (xx > 418) * (xx < 606) * ss(.25, .45, lum); im *= 1 - cv2.GaussianBlur(red.astype('f4'), (0, 0), 1. * k_)[..., None] * np.array([.02, .15, .07]); red = cv2.GaussianBlur(red.astype('f4'), (0, 0), 1.6 * k_)[..., None] * .72 * ss(.42, .60, lum)[..., None]; im = im * (1 - red) + np.array([.90, .62, .60]) * red      # paler lips
+    ink = np.zeros((B * Z, B * Z), 'f4'); y0, x0 = 150 * Z, 300 * Z
     for a, b, c, o in (((325, 178), (388, 208.5), (436, 203.5), -1), ((700, 178), (634, 208.5), (588, 203.5), 1)):
         line = curve(a, b, c, 60); cv2.polylines(ink, [np.round(line[2:46] * Z * 16).astype(int)], False, .16, int(1.6 * Z), cv2.LINE_AA, 4)
-    ink = cv2.resize(ink, (W, H), interpolation=cv2.INTER_AREA)[..., None]; return im * (1 - ink) + np.array([.16, .075, .085]) * ink
+    ink = cv2.resize(ink, (W, H), interpolation=cv2.INTER_AREA)[..., None]; im = im * (1 - ink) + np.array([.16, .075, .085]) * ink
+    line = np.zeros((B * Z, B * Z), 'f4')
+    for o in (-1, 1):      # the line over the lashes, thicker outwards, ending in a wing; a thin one under the outer corner; the mole
+        X = lambda x: 512 + o * (512 - x); lid = np.array([(434, 199), (424, 183), (410, 168), (392, 161.5), (370, 162.5), (348, 169), (329, 178)]); t = np.linspace(0, 6, 80); lx, ly = (cv2.GaussianBlur(np.interp(t, np.arange(7), lid[:, k])[None], (0, 0), 3.)[0] for k in (0, 1)); wide_ = np.interp(t, [0, 2, 4, 6], [1.5, 4.5, 8.5, 12.]); up = np.stack([X(lx), ly + 2.5], 1); top = np.stack([X(lx - np.interp(t, [0, 6], [-1, 4])), ly + 2.5 - wide_], 1); tip = np.array([(X(299), 157.5)]); poly = np.concatenate([up, tip, top[::-1]]); cv2.fillPoly(line, [np.round(poly * Z * 16).astype(int)], .96, cv2.LINE_AA, 4)
+        w = curve((X(329), 180), (X(352), 194), (X(378), 203), 30); [cv2.line(line, tuple(int(v * Z * 16) for v in w[k]), tuple(int(v * Z * 16) for v in w[k + 1]), .75 * (1 - k / 32), max(1, int(Z * (2.4 - k * .06))), cv2.LINE_AA, 4) for k in range(29)]
+    cv2.circle(line, (int(585 * Z), int(440 * Z)), int(2.9 * Z), .86, -1, cv2.LINE_AA); line = cv2.GaussianBlur(cv2.resize(line, (W, H), interpolation=cv2.INTER_AREA), (0, 0), .5 * k_)[..., None]; return im * (1 - line) + np.array([.085, .045, .06]) * line
 # the head: cheeks, nose, chin, ears; the shade the hair throws on the forehead and the neck
-ch = Chart('calle_cabeza', 1024); I, O = picture(10), picture(11); o = O[ch.y, ch.x].copy(); own = I[ch.y, ch.x]; eye = .5 * (joint['face_eye_L'] + joint['face_eye_R']); half = abs(joint['face_eye_L'][0] - joint['face_eye_R'][0]) / 2; P = ch.P; skin = ss(.30, .55, own[:, 1]) * ss(1.9, 1.35, own[:, 0] / np.maximum(own[:, 1], .05))
-sh = np.clip(soft(ch, shade(P, ch.n, .05), 2.) * .8 - .05, 0, .6); hr = np.clip(soft(ch, shade(P, ch.n, .075, 64, hair, .003), 4.) * .85 - .06, 0, .62); shut = np.maximum(o[:, 2], np.maximum(sh * .7, hr)); mx = abs(P[:, 0]) - 0
-cheek = sum(ball(P, eye + [s * half * 1.25, -.034, .012], [.017, .012, .03]) for s in (-1, 1)); face = .62 * cheek + .50 * ball(P, eye + [0, -.032, .040], [.009, .009, .02]) + .22 * ball(P, eye + [0, -.090, .02], [.014, .009, .03]) + .35 * ss(half * 1.9, half * 2.4, mx) * (P[:, 1] < eye[1] + .03) * (P[:, 1] > eye[1] - .05)
-lips = ss(1.42, 1.62, own[:, 0] / np.maximum(own[:, 1], .05)) * ball(P, eye + [0, -.065, .03], [.020, .010, .04]); o[:, 2] = shut; new = tone(own, P, ch.n, shut * .30, face); new = own + (new - own) * skin[:, None]; new = new * (1 - lips[:, None] * np.array([.02, .20, .14])); o[:, 1] = np.clip(o[:, 1] * (1 - .08 * skin * ss(1.52, 1.44, P[:, 1])) * (1 - .22 * lips), 0, 1); images[10], images[11] = paint(ch.spread(new, I, 2)), ch.spread(o, O, 2); print('calle_cabeza shade', float(shut.mean()).__round__(3))
-# the iris: a clear blue that leans to green, with a dark ring
-E_ = picture(18); y_, x_ = np.mgrid[0:E_.shape[0], 0:E_.shape[1]] / E_.shape[0] - .5; r_ = np.hypot(x_, y_) / .204; i_ = ss(1.04, .94, r_)[..., None]; ring = (ss(.70, .98, r_) * ss(1.06, .98, r_))[..., None]; images[18] = E_ * (1 - i_ + i_ * np.array([.93, 1.03, .94])) * (1 - .38 * ring)
+ch = Chart('calle_cabeza', 1024); I, O = picture(10), picture(11); small_ = I; o = O[ch.y, ch.x].copy(); own = I[ch.y, ch.x]; eye = .5 * (joint['face_eye_L'] + joint['face_eye_R']); half = abs(joint['face_eye_L'][0] - joint['face_eye_R'][0]) / 2; P = ch.P; skin = ss(.30, .55, own[:, 1]) * ss(1.9, 1.35, own[:, 0] / np.maximum(own[:, 1], .05))
+sh = np.clip(soft(ch, shade(P, ch.n, .05), 2.) * .8 - .05, 0, .6); hr = np.clip(soft(ch, shade(P, ch.n, .075, 64, hair, .003), 4.) * .85 - .06, 0, .62); shut = np.maximum(o[:, 2], np.maximum(sh * .7, hr))
+def bloom(P, own):
+    mx = abs(P[:, 0]); cheek = sum(ball(P, eye + [s * half * 1.25, -.034, .012], [.017, .012, .03]) for s in (-1, 1)); face = .62 * cheek + .50 * ball(P, eye + [0, -.032, .040], [.009, .009, .02]) + .22 * ball(P, eye + [0, -.090, .02], [.014, .009, .03]) + .35 * ss(half * 1.9, half * 2.4, mx) * (P[:, 1] < eye[1] + .03) * (P[:, 1] > eye[1] - .05)
+    return face, ss(1.42, 1.62, own[:, 0] / np.maximum(own[:, 1], .05)) * ball(P, eye + [0, -.065, .03], [.020, .010, .04])
+def crisp(a):      # twice the size without the blur of enlarging: edges (lips, nostrils, freckles) are pulled together again
+    q = cv2.resize(a, None, fx=2, fy=2, interpolation=cv2.INTER_LANCZOS4)
+    for _ in range(2): lo, hi = cv2.erode(q, np.ones((3, 3), 'u1')), cv2.dilate(q, np.ones((3, 3), 'u1')); q = np.clip(q + .8 * (q - cv2.GaussianBlur(q, (0, 0), 1.6)), lo, hi)
+    return np.clip(q, 0, 1).astype('f4')
+face, lips = bloom(P, own); o[:, 2] = shut; o[:, 1] = np.clip(o[:, 1] * (1 - .08 * skin * ss(1.52, 1.44, P[:, 1])) * (1 - .22 * lips), 0, 1); images[11] = ch.spread(o, O, 2); print('calle_cabeza shade', float(shut.mean()).__round__(3)); big, s2, I2 = ch, shut, I
+if HD > 1: big = Chart('calle_cabeza', 2048); I2 = crisp(I); s2 = cv2.resize(ch.spread(shut, np.zeros((1024, 1024))), (2048, 2048), interpolation=cv2.INTER_LINEAR)[big.y, big.x]; own = I2[big.y, big.x]; P = big.P; skin = ss(.30, .55, own[:, 1]) * ss(1.9, 1.35, own[:, 0] / np.maximum(own[:, 1], .05)); face, lips = bloom(P, own)
+new = tone(own, P, big.n, s2 * .30, face); new = own + (new - own) * skin[:, None]; new = new * (1 - lips[:, None] * np.array([.02, .20, .14]))
+if HD > 1:      # what only fits in the big picture: the lines of the lips, the pores of nose, cheeks and forehead
+    a_ = np.arctan2(P[:, 0], .030 + (P[:, 2] - .070)); fold = np.zeros(len(P)); rl = np.random.default_rng(31)
+    for c in np.linspace(-.62, .62, 74): fold = np.maximum(fold, rl.uniform(.35, 1) * np.exp(-((a_ - c - rl.normal(0, .003) - .0009 * noise(P, 700)) / .0032) ** 2))
+    new = new * (1 - (lips * fold)[:, None] * np.array([.07, .13, .11])); pit = np.clip(noise(P, 1500) - .34, 0, 1) * 2.2; oily = np.clip(ball(P, eye + [0, -.030, .030], [.016, .022, .03]) * 1.1 + .55 * sum(ball(P, eye + [q * half * .9, -.034, .01], [.018, .014, .03]) for q in (-1, 1)) + .30 * ball(P, eye + [0, .045, .02], [.04, .02, .03]), 0, 1); new = new * (1 - (pit * oily * skin * (1 - lips))[:, None] * np.array([.026, .044, .044]))
+    e = 1.2e-4; hh_ = lambda P: 5.5e-5 * noise(P, 620) + 2.6e-5 * noise(P, 1400); N9 = cv2.resize(picture(9), (2048, 2048), interpolation=cv2.INTER_CUBIC); nn = N9[big.y, big.x] * 2 - 1; bt = big.B - big.n * (big.B * big.n).sum(1, keepdims=True); bt /= np.maximum(np.linalg.norm(bt, axis=1, keepdims=True), 1e-9); w = (skin * (1 - lips) * (.35 + .65 * oily)); gu, gv = ((hh_(P + e * ax) - hh_(P - e * ax)) / (2 * e) * w for ax in (big.T, bt)); nn[:, 0] -= gu; nn[:, 1] += gv; nn /= np.linalg.norm(nn, axis=1, keepdims=True); images[9] = big.spread(nn * .5 + .5, N9, 3)
+images[10] = paint(big.spread(new, I2, 2 * HD))
+# the iris
+E_ = picture(18); y_, x_ = np.mgrid[0:E_.shape[0], 0:E_.shape[1]] / E_.shape[0] - .5; r_ = np.hypot(x_, y_) / .204; i_ = ss(1.04, .94, r_)[..., None]; ring = (ss(.70, .98, r_) * ss(1.06, .98, r_))[..., None]; L_ = np.clip((E_ @ np.array([.3, .59, .11])) / .62, 0, 1.3)[..., None]; t_ = ss(-.6, .8, y_ / .204)[..., None]; hue_ = np.array([.30, .22, .33]) * (1 - t_) + np.array([.80, .62, .70]) * t_; images[18] = (E_ * (1 - i_) * np.array([1.06, 1.08, 1.09]) + i_ * hue_ * (.25 + .95 * L_)) * (1 - .45 * ring)      # a grey violet, dark under the lid, light below
 # dress and trainers: red = how open; the white is a cloth in the sun, not a lamp, and its folds hold a little colour
 ch = Chart('calle_vestido', 1024); O = picture(8); sh = .55 * shade(ch.P, ch.n, .14) + .45 * shade(ch.P, ch.n, .025); sh = np.clip(soft(ch, sh, 1.4) * 1.3 - .06, 0, .92); o = O[ch.y, ch.x].copy()
 own = lin(cv2.resize(picture(7), (1024, 1024), interpolation=cv2.INTER_AREA))[ch.y, ch.x]; white = ss(.25, .5, own[:, 1]); shoe = ss(.17, .14, ch.P[:, 1]); o[:, 1] = np.where(shoe > .5, o[:, 1] * .72, white * .85 + (1 - white) * .86)      # matt cloth, elastic a little smoother, trainers smoother still

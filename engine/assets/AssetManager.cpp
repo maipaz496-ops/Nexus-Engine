@@ -1,5 +1,7 @@
 #include "AssetManager.h"
 #include "MeshOptimizer.h"
+#include "TextureCodec.h"
+#include "../core/Log.h"
 #include <cctype>
 #include <algorithm>
 #include <cstring>
@@ -149,10 +151,12 @@ bool AssetManager::upload(Entry& e,ModelData&& data,std::string& err){
       const std::vector<uint8_t>& px=im.decoded.pixels; uint64_t h=1469598103934665603ull^((uint64_t)im.decoded.width<<32|im.decoded.height); size_t i=0;
       for(;i+8<=px.size();i+=8){ uint64_t w; std::memcpy(&w,&px[i],8); h^=w; h*=1099511628211ull; h^=h>>29; } for(;i<px.size();i++){ h^=px[i]; h*=1099511628211ull; }
       char hb[64]; std::snprintf(hb,sizeof hb,"embedded:%016llx:%ux%u",(unsigned long long)h,im.decoded.width,im.decoded.height); key=hb; }
+    else if(im.packed()){ uint64_t h=1469598103934665603ull; for(uint8_t c:im.encoded){ h^=c; h*=1099511628211ull; } char hb[64]; std::snprintf(hb,sizeof hb,"packed:%016llx:%zu",(unsigned long long)h,im.encoded.size()); key=hb; }
     else key=e.key+"#image"+std::to_string(r.image);
     TextureId t;
     if(!im.decoded.empty()) t=tm.create(key,im.decoded,u);
     else if((t=tm.find(key,u)).valid()) tm.addRef(t);
+    else if(im.packed()){ CompressedImage ci; std::string pe; if(!parseKTX1(im.encoded.data(),im.encoded.size(),ci,&pe)||!(t=tm.createCompressed(key,ci,u,&pe)).valid()) logWarn("assets","image '"+im.name+"': "+pe); }
     if(!t.valid()) return {};
     held[k]=t; if(std::find(a.textures.begin(),a.textures.end(),t)==a.textures.end()) a.textures.push_back(t);
     return t;

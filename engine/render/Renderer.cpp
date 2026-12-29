@@ -915,20 +915,21 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   uploadParticles();                                                      // instance data must be written outside of a pass
   fs.sceneColor=rt("SceneColor",fs.rw,fs.rh,kHDR);
   if(fs.mrt) fs.gbuffer=rt("GBuffer",fs.rw,fs.rh,kLDR);
+  const bool laid=fs.prepass&&!s.lite;      // the lite pass draws its own depth, with several samples: the early one only feeds what reads depth
   { rhi::RenderPassDesc pd; pd.toDrawable=false; pd.colorCount=fs.mrt?2:1; pd.color[0].texture=fs.sceneColor; set4(pd.color[0].clearColor,0,0,0,1);
     if(fs.mrt){ pd.color[1].texture=fs.gbuffer; set4(pd.color[1].clearColor,.5f,.5f,1,0); }
-    pd.depth.texture=fs.sceneDepth; pd.depth.load=fs.prepass?rhi::LoadAction::Load:rhi::LoadAction::Clear; pd.depth.store=s.lite&&!fs.refrTex.valid()?rhi::StoreAction::DontCare:rhi::StoreAction::Store;
-    if(s.lite&&s.samples>1&&!fs.mrt&&!fs.prepass&&!fs.refrTex.valid()) pd.samples=s.samples;
+    pd.depth.texture=fs.sceneDepth; pd.depth.load=laid?rhi::LoadAction::Load:rhi::LoadAction::Clear; pd.depth.store=s.lite&&!fs.refrTex.valid()?rhi::StoreAction::DontCare:rhi::StoreAction::Store;
+    if(s.lite&&s.samples>1&&!fs.mrt&&!laid&&!fs.refrTex.valid()) pd.samples=s.samples;
     pd.debugName="Lighting";
     beginPass(pd); bindSceneGlobals(fs,&fs.fu,sizeof fs.fu);
-    drawBatches(fs,fs.opaque,PassKind::Main,fs.mrt,fs.prepass,scene);
+    drawBatches(fs,fs.opaque,PassKind::Main,fs.mrt,laid,scene);
     rhi::PixelFormat cf[2]={kHDR,kLDR}; rhi::PipelineHandle sky=fullscreenPipeline(s.lite?"fs_sky_lite":"fs_sky",cf,fs.mrt?2:1,rhi::BlendMode::Opaque,true,fs.mrt);
     if(sky.valid()){ dev_.setPipeline(sky); curPipe_=sky; stats_.pipelineSwitches++; dev_.draw(3); stats_.drawCalls++; }
     if(fs.refrTex.valid()&&!fs.translucent.empty()){      // Stage 9.5 refraction: opaque scene + sky are final here -> copy them, then resume the same attachments for the translucent pass
       dev_.endRenderPass(); dev_.copyTexture(fs.sceneColor,fs.refrTex); stats_.refractionCopies++;
       rhi::RenderPassDesc p2=pd; p2.color[0].load=rhi::LoadAction::Load; if(fs.mrt) p2.color[1].load=rhi::LoadAction::Load; p2.depth.load=rhi::LoadAction::Load; p2.debugName="LightingWater";
       beginPass(p2); bindSceneGlobals(fs,&fs.fu,sizeof fs.fu); }
-    drawBatches(fs,fs.translucent,PassKind::Main,fs.mrt,fs.prepass,scene);
+    drawBatches(fs,fs.translucent,PassKind::Main,fs.mrt,laid,scene);
     drawParticles(fs);
     dev_.endRenderPass(); }
   particleInst_.clear(); particleBatches_.clear(); computeJobs_.clear();

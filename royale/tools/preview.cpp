@@ -7,6 +7,8 @@
 #include "core/Profiler.h"
 #ifdef NX_METAL      // the same pictures from the Metal code of the iPhone: the first argument is the .metallib
 #include "MetalPreview.h"
+#elif defined NX_D3D12      // from the DirectX 12 code of Windows: the first argument is the folder of the shaders
+#include "rhi/d3d12/D3D12Device.h"
 #else
 #include "rhi/vulkan/VulkanDevice.h"
 #endif
@@ -17,9 +19,11 @@
 #include <sstream>
 using namespace royale;
 int main(int c,char** v){
-  if(c<6){ std::printf("usage: preview manifest assets save rules out [WxH] [lite|high]\n"); return 2; } GameDesc g; g.assets=v[2]; g.save=v[3]; g.rules=v[4]; g.fixedResolution=true; g.seed=7; g.log=[](const char* s){ std::printf("%s\n",s); }; if(c>6) std::sscanf(v[6],"%ux%u",&g.width,&g.height); if(c>7) g.lite=std::string(v[7])!="high"; if(const char* q=std::getenv("NX_LEVEL")) std::sscanf(q,"%d,%f",&g.hold,&g.holdScale);
+  if(c<6){ std::printf("usage: preview manifest assets save rules out [WxH] [lite|high]\n"); return 2; } GameDesc g; g.assets=v[2]; g.save=v[3]; g.rules=v[4]; g.fixedResolution=true; g.seed=7; g.log=[](const char* s){ std::printf("%s\n",s); }; if(c>6) std::sscanf(v[6],"%ux%u",&g.width,&g.height); g.pc=std::getenv("NX_PC")!=nullptr; if(c>7) g.lite=std::string(v[7])!="high"; if(const char* q=std::getenv("NX_LEVEL")) std::sscanf(q,"%d,%f",&g.hold,&g.holdScale);
 #ifdef NX_METAL
   std::string e; auto dev=MetalPreview::create(g.width,g.height,v[1],&e); g.gpu="Apple"; 
+#elif defined NX_D3D12
+  rhi::D3D12DeviceDesc d; d.width=g.width; d.height=g.height; d.shaders=v[1]; d.software=std::getenv("NX_WARP")!=nullptr; d.debug=std::getenv("NX_VALID")!=nullptr; std::string e; auto dev=rhi::createD3D12Device(d,&e); if(dev) std::printf("%s on %s\n",dev->backendName(),dev->deviceName().c_str());
 #else
   rhi::VulkanDeviceDesc d; d.width=g.width; d.height=g.height; d.shaderManifest=v[1]; d.enableValidation=std::getenv("NX_VALID")!=nullptr; std::string e; auto dev=rhi::createVulkanDevice(d,&e); 
 #endif
@@ -28,7 +32,7 @@ int main(int c,char** v){
     while(std::getline(std::cin,line)){ std::istringstream in(line); std::string k; in>>k; float x=0,y=0,z=0; Ui& ui=game.ui();
       if(k=="run"){ int n=1; in>>n; const bool draw=std::getenv("NX_FAST")==nullptr; (void)draw; for(int i=0;i<n;i++){ game.frame(1.f/30.f); pcm.resize(pcm.size()+3200); game.sounds().pump(&pcm[pcm.size()-3200],1600); } }
       else if(k=="hold"){ in>>x>>y; const float bx=190*u, by=H-190*u; if(!stick){ ui.touch(1,0,bx,by); stick=true; } ui.touch(1,1,bx+x*92*u,by-y*92*u); } else if(k=="free"){ ui.touch(1,2,0,0); stick=false; }
-      else if(k=="press"||k=="down"||k=="up"){ std::string b; in>>b; if(!ui.press(b,k!="up",k=="press"?2:3)){ bad++; std::printf("BAD  no button %s\n",b.c_str()); } if(k=="press"){ game.frame(1.f/30.f); ui.press(b,false,2); } }
+      else if(k=="press"||k=="down"||k=="up"){ std::string b; in>>b; if(g.pc&&k=="press"&&(b=="jump"||b=="crouch"||b=="prone"||b=="reload"||b=="nade"||b=="heal")){ Input q; q.jump=b=="jump"; q.stance=b=="crouch"?1:b=="prone"?2:-1; q.reload=b=="reload"; q.throwIt=b=="nade"; q.heal=b=="heal"; game.frame(1.f/30.f,q); continue; } if(g.pc&&k=="press"&&(b=="bag"||b=="map")){ ui.toggle(b=="map"); game.frame(1.f/30.f); continue; } if(!ui.press(b,k!="up",k=="press"?2:3)){ bad++; std::printf("BAD  no button %s\n",b.c_str()); } if(k=="press"){ game.frame(1.f/30.f); ui.press(b,false,2); } }
       else if(k=="view"){ in>>x>>y; game.camera().set(x*kPi/180.f,y*kPi/180.f); } else if(k=="turn"){ in>>x>>y; game.camera().turn(x*kPi/180.f,y*kPi/180.f); } else if(k=="tp"){ in>>x>>y>>z; const float ground=game.land().height(x,z); const_cast<Land&>(game.land()).solid(game.world(),{x,0,z},true); game.player().teleport({x,y<-50?ground+.05f:y,z},game.camera().yaw()); }
       else if(k=="eye"){ float a=0,b=0; if(in>>x>>y>>z>>a>>b){ static Camera cam; cam=Camera{}; cam.position={x,y,z}; cam.yaw=a*kPi/180.f; cam.pitch=b*kPi/180.f; cam.fovY=1.f; cam.nearZ=.3f; cam.farZ=3000; game.film=&cam; game.showUi=false; } else { game.film=nullptr; game.showUi=true; } }      // from any place: x y z yaw pitch
       else if(k=="reach"){      // walks everywhere on foot round one building of each kind: every place for loot must be reached

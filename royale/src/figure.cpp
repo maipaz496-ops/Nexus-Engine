@@ -15,7 +15,7 @@ bool FigureKind::load(AssetManager& a,Renderer& r,const std::string& dir,std::st
   return true; }
 bool Figure::create(const FigureKind& k,AssetManager& a,Renderer& r,Scene& s,uint32_t seed,std::string& err){
   k_=&k; a_=&a; r_=&r; s_=&s; InstantiateOptions o; o.skinned=true; inst_=a.instantiate(k.model,s,{},o); if(!inst_.valid()||inst_.skinParts.empty()){ err="cannot place the character"; return false; }
-  an_=std::make_unique<Animator>(k.rig.skeleton,k.rig.clips,k.controller); loco_=std::make_unique<Locomotion>(*k.rig.skeleton,k.controller->loco); hair_=std::make_unique<SpringBones>(*k.rig.skeleton); if(hair_->empty()) hair_.reset(); face_=std::make_unique<FaceLife>(*k.rig.skeleton,seed); if(face_->empty()) face_.reset(); pLow_=an_->paramIndex("Low"); pRate_=an_->paramIndex("LowRate");
+  an_=std::make_unique<Animator>(k.rig.skeleton,k.rig.clips,k.controller); loco_=std::make_unique<Locomotion>(*k.rig.skeleton,k.controller->loco); hair_=std::make_unique<SpringBones>(*k.rig.skeleton); if(hair_->empty()) hair_.reset(); face_=std::make_unique<FaceLife>(*k.rig.skeleton,seed); face_->cheer=.12f; if(face_->empty()) face_.reset(); pLow_=an_->paramIndex("Low"); pRate_=an_->paramIndex("LowRate");
   arms_.setup(*k.rig.skeleton); air_.setup(*k.rig.skeleton);
   an_->postProcess=[this](Pose& p){ loco_->post(p); if(!down_){ settle(p); arms_.pose(p,aim_); air_.pose(p,airIn_); } if(hair_){ const BoneXform& b=arms_.back(); hair_->setBackrest(pack_.item>=0&&!down_,b.t+b.r.rotate({0,0,-.135f}),b.r.rotate({0,0,1}),.125f,0.f,9.f); hair_->update(p,root_,dt_); } if(face_) face_->update(p,root_,dt_); }; return true; }
 // Empty hands hang beside the dress, not in it: the arms open a few degrees while she stands or walks.

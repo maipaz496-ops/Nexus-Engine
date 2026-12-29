@@ -2,8 +2,11 @@
 import math, os, sys, numpy as np, cv2, cairocffi as ca
 from PIL import Image, ImageDraw, ImageFont
 H = os.path.dirname(os.path.abspath(__file__)); R = H + '/../..'; sys.path.insert(0, R + '/pc/tools'); O = H + '/../assets'; os.makedirs(O + '/textures', exist_ok=True)
+HD = os.environ.get('NX_2K'); K2 = 2 if HD else 1      # tools/pack2k.py: everything drawn again at twice the size, kept as pictures in this folder, for phones with ASTC
 def ktx(name, rgb, srgb=True, alpha=None):
     """A picture of the GPU's own format (ETC2, 4 or 8 bits a pixel) with its smaller copies. rgb: 0..255 as it is seen, or a normal map."""
+    if HD:
+        p = np.clip(rgb, 0, 255); p = p if alpha is None else np.dstack([p, np.clip(alpha, 0, 255)]); p = (p.astype('f4') + .5).astype('u1'); [os.remove(q) for q in (f'{HD}/{name}.c.png', f'{HD}/{name}.n.png') if os.path.exists(q)]; cv2.imwrite(f'{HD}/{name}.{"c" if srgb else "n"}.png', p[..., [2, 1, 0] + [3] * (alpha is not None)], [16, 1]); return
     import etcpak, struct
     a = rgb.astype('f4') / 255; lin = np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4) if srgb else a * 2 - 1; al = None if alpha is None else alpha.astype('f4') / 255; L = []; h, w = a.shape[:2]
     while True:
@@ -30,7 +33,7 @@ def surfaces():
         x, y = B[..., 0] / 127.5 - 1, B[..., 1] / 127.5 - 1; z = np.sqrt(np.clip(1 - x * x - y * y, 0, 1)); ktx(n + '_n', (np.dstack([x, y, z]) * .5 + .5) * 255, False)
 def island():
     """Brick, roof tile, cloth, parquet; the four grains of the land; branches of the pine, the palm and the bush."""
-    import telas; rng = np.random.default_rng(5); N = 1024; yy, xx = np.mgrid[0:N, 0:N].astype('f4') / N; ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    import telas; rng = np.random.default_rng(5); N = 1024 * K2; yy, xx = np.mgrid[0:N, 0:N].astype('f4') / N; ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
     def out(n, c, h, k=2.2):
         h = cv2.GaussianBlur(np.tile(h.astype('f4'), (3, 3)), (0, 0), 1.)[N:2 * N, N:2 * N]; gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * N / 512 * k, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * N / 512 * k; l = np.sqrt(gx * gx + gy * gy + 1)
         ktx(n, np.clip(c, 0, 1) * 255); ktx(n + '_n', (np.dstack([-gx / l, gy / l, 1 / l]) * .5 + .5) * 255, False)
@@ -41,16 +44,18 @@ def island():
     we = np.sin(xx * 128 * math.pi) * np.sin(yy * 128 * math.pi); out('tela', np.full((N, N, 3), .78) * (1 + .07 * we + .06 * n1)[..., None], .5 + .3 * we, .5)
     v = yy * 8; r = np.floor(v); u = xx * 2 + rng.random(8)[r.astype(int)]; q = np.floor(u).astype(int) % 3; e = np.minimum(np.minimum(u % 1, 1 - u % 1) * 4, np.minimum(v % 1, 1 - v % 1)); tone = rng.random((8, 3))[r.astype(int), q]; g = f(303, 2, 500, .9, ax=1., ay=.06).T if False else f(303, 2, 500, .9, ax=.06, ay=1.); out('parquet', np.array([.62, .45, .30]) * ((.78 + .36 * tone) * (1 + .10 * g) * (.45 + .55 * ss(.0, .035, e)))[..., None], ss(0, .04, e), .8)
     from scipy.spatial import cKDTree
-    def stones(seed, n, lo, hi):   # pebbles with light from one side, on a soft floor
+    def stones(seed, n, lo, hi):
+        lo, hi = lo * K2, hi * K2   # pebbles with light from one side, on a soft floor
         r = np.random.default_rng(seed); a = np.zeros((N, N), 'f4'); m = np.zeros((N, N), 'f4')
         for _ in range(n):
             x, y, s, k = r.random() * N, r.random() * N, r.uniform(lo, hi) * r.random() ** .5 + 2, r.uniform(.75, 1.3); q = int(s * 1.6) + 2; X, Y = np.meshgrid(np.arange(-q, q + 1), np.arange(-q, q + 1)); an = r.random() * 3.14; u, v = X * np.cos(an) + Y * np.sin(an), (Y * np.cos(an) - X * np.sin(an)) * r.uniform(1.1, 1.7); d = np.sqrt(u * u + v * v) / s; c = np.clip((1 - d) * s * .5, 0, 1); sh = np.clip(1.05 + (-X * .7 - Y * .7) / s * .5, .4, 1.5) * k; iy, ix = np.ix_((np.arange(-q, q + 1) + int(y)) % N, (np.arange(-q, q + 1) + int(x)) % N); sd = np.clip(1 - np.hypot(X - s * .35, Y - s * .35) / (s * 1.25), 0, 1) * .5; a[iy, ix] = a[iy, ix] * (1 - c) + sh * c; m[iy, ix] = np.maximum(m[iy, ix] * 1., c); 
         return a, m
     f1, f2, f3 = f(310, 2, 60, 1.6), f(311, 8, 200, 1.2), f(312, 60, 512, .4); sa, sm = stones(9, 900, 2.5, 11)
     sb, sn = stones(10, 5200, 1.2, 4.5); earth = 1 + .05 * f1 + .07 * f2 + .085 * f3; earth = earth * (1 - sn) + sn * (sb * 1.10); earth = earth * (1 - sm) + sm * (sa * 1.12); con = 1 + .05 * f(313, 2, 80, 1.5) + .05 * f3 + .03 * f2
-    P = lambda n: (lambda a: (lambda l: l / cv2.GaussianBlur(np.tile(l, (3, 3)), (0, 0), 90)[1024:2048, 1024:2048])((a.astype('f4') / 255) ** 2.2 @ np.array([.11, .59, .30], 'f4')))(cv2.imread(f'{R}/assets/textures/terrain/proc_{n}_1k.jpg'))
-    A = telas.telas()['asfalto'][0][..., :3].astype('f4').mean(2); A = cv2.resize(A, (N, N)); A = (A / 255) ** 2.2; A /= cv2.GaussianBlur(np.tile(A, (3, 3)), (0, 0), 90)[N:2 * N, N:2 * N]; g = [np.clip(.5 * (1 + (x - 1) * k), 0, 1) for x, k in ((cv2.GaussianBlur(np.tile(P('grass'), (3, 3)), (0, 0), 1.1)[N:2 * N, N:2 * N], .72), (earth, .95), (cv2.GaussianBlur(np.tile(P('rock'), (3, 3)), (0, 0), 1.3)[N:2 * N, N:2 * N], .75), (.5 * con + .5 * cv2.GaussianBlur(np.tile(A, (3, 3)), (0, 0), 1.)[N:2 * N, N:2 * N], .7))]
-    cv2.imwrite(O + '/textures/suelo.png', (np.dstack([g[2], g[1], g[0], g[3]]).astype('f4') * 255).round().astype('u1'))
+    P = lambda n: (lambda a: (lambda l: l / cv2.GaussianBlur(np.tile(l, (3, 3)), (0, 0), 90 * K2)[N:2 * N, N:2 * N])((a.astype('f4') / 255) ** 2.2 @ np.array([.11, .59, .30], 'f4')))(cv2.imread(f'{R}/assets/textures/terrain/proc_{n}_{K2}k.jpg'))
+    A = telas.telas()['asfalto'][0][..., :3].astype('f4').mean(2); A = cv2.resize(A, (N, N)); A = (A / 255) ** 2.2; A /= cv2.GaussianBlur(np.tile(A, (3, 3)), (0, 0), 90 * K2)[N:2 * N, N:2 * N]; g = [np.clip(.5 * (1 + (x - 1) * k), 0, 1) for x, k in ((cv2.GaussianBlur(np.tile(P('grass'), (3, 3)), (0, 0), 1.1)[N:2 * N, N:2 * N], .72), (earth, .95), (cv2.GaussianBlur(np.tile(P('rock'), (3, 3)), (0, 0), 1.3)[N:2 * N, N:2 * N], .75), (.5 * con + .5 * cv2.GaussianBlur(np.tile(A, (3, 3)), (0, 0), 1.)[N:2 * N, N:2 * N], .7))]
+    cv2.imwrite((HD + '/suelo.c.png') if HD else O + '/textures/suelo.png', (np.dstack([g[2], g[1], g[0], g[3]]).astype('f4') * 255).round().astype('u1'))
+    if HD: return      # the leaves come from arte/arboles.py
     def sheet(n, w, h, draw):
         z = 2; s = ca.ImageSurface(ca.FORMAT_ARGB32, w * z, h * z); c = ca.Context(s); c.scale(z, z); c.set_line_cap(1); draw(c); a = np.frombuffer(s.get_data(), 'u1').reshape(h * z, w * z, 4).astype('f4'); a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA); al = a[..., 3:] / 255; col = np.where(al > .02, a[..., :3] / np.maximum(al, .02), 0); m = (al > .3).astype('f4'); t, wt = col * m, m[..., 0]
         for _ in range(7): B = cv2.GaussianBlur(t, (0, 0), 3); Wt = cv2.GaussianBlur(wt, (0, 0), 3); hole = wt < .5; t[hole] = (B / np.maximum(Wt, 1e-4)[..., None])[hole] * (Wt[hole] > 1e-4)[..., None]; wt = np.maximum(wt, (Wt > 1e-4).astype('f4'))

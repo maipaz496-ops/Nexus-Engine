@@ -1,0 +1,56 @@
+cs_particles compute c2 u0 u1
+fs_bloom_down fragment c0 s0 t0
+fs_bloom_prefilter fragment c0 s0 t0
+fs_bloom_up fragment c0 s0 t0 t1
+fs_debug_line fragment
+fs_depth_masked fragment b2 b3 s0 t0
+fs_dof fragment c0 c1 s0 t0 t1
+fs_fxaa fragment c0 s0 t0
+fs_fxaa_lite fragment c0 s0 t0
+fs_lite fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_arm fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_baked fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_blend fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_char fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_city fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_cloth fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_eye fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_folk fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_ground fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t3 t4 t5 t7 t10 t14
+fs_lite_hair fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_hair_masked fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_masked fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_paint fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_lite_skin fragment b2 b3 b5 b6 c1 s0 s2 t0 t1 t2 t5 t7 t10 t14
+fs_masked fragment b2 b3 b4 b5 b6 c1 q8 q9 s0 s1 s2 t0 t1 t2 t3 t4 t5 t6 t7 t10 t12 t13
+fs_masked_gb fragment b2 b3 b4 b5 b6 c1 q8 q9 s0 s1 s2 t0 t1 t2 t3 t4 t5 t6 t7 t10 t12 t13
+fs_motion_blur fragment c0 c1 s0 t0 t1
+fs_opaque fragment b2 b3 b4 b5 b6 c1 q8 q9 s0 s1 s2 t0 t1 t2 t3 t4 t5 t6 t7 t10 t12 t13
+fs_opaque_gb fragment b2 b3 b4 b5 b6 c1 q8 q9 s0 s1 s2 t0 t1 t2 t3 t4 t5 t6 t7 t10 t12 t13
+fs_particle fragment c0 s0 t0
+fs_prefilter fragment c0 q0 s0
+fs_present fragment s0 t0
+fs_shadow_masked fragment b2 b3 s0 t0
+fs_sharpen fragment c1 s0 t0
+fs_sky fragment c1 s0 t11
+fs_sky_capture fragment c1 s0 t11
+fs_sky_lite fragment c1 s0 t11
+fs_ssao fragment c0 c1 s0 t0
+fs_ssao_blur fragment c0 c1 s0 t0 t1
+fs_ssr fragment c0 c1 s0 t0 t1 t2
+fs_tonemap fragment c0 s0 t0 t1
+fs_tonemap_lite fragment c0 s0 t0 t1
+fs_translucent fragment b2 b3 b4 b5 b6 c1 q8 q9 s0 s1 s2 t0 t1 t2 t3 t4 t5 t6 t7 t10 t12 t13
+fs_ui fragment s0 t0 t1
+fs_volfog fragment c0 c1 s0 t0 t1
+vs_debug_line vertex b0 c1
+vs_depth vertex b2 c1
+vs_depth_skinned vertex b2 b9 c1
+vs_fullscreen vertex
+vs_main vertex b2 c1
+vs_main_skinned vertex b2 b9 c1
+vs_particle vertex b0 c1
+vs_shadow vertex b2 c7
+vs_shadow_skinned vertex b2 b9 c7
+vs_sky vertex
+vs_ui vertex b0 c1

@@ -1,0 +1,26 @@
+LOODLINE 2027 - version de prueba para Windows 10 y 11 (DirectX 12)
+
+COMO ABRIRLO
+1. Extrae TODO el .zip en una carpeta (clic derecho > Extraer todo). No lo abras desde adentro del .zip.
+2. Doble clic en "LOODLINE 2027.exe".
+3. Si Windows muestra "Windows protegio tu PC", es porque el juego todavia no tiene firma: Mas informacion > Ejecutar de todas formas.
+
+TECLAS
+W A S D        caminar            Clic izquierdo   disparar
+SHIFT          correr             Clic derecho     apuntar
+ESPACIO        saltar / abrir el paracaidas
+C o CTRL       agacharse          Z                tirarse al piso
+R              recargar           G                granada
+5              curarse            F                levantar lo que tenes adelante
+1 2 3 4        cambiar de arma (tambien la rueda)
+TAB            mochila            M                mapa
+ESC            soltar el mouse / cerrar
+F3             ver los fps        F10              fps sin limite
+F11            ventana / pantalla completa
+F12            captura (queda en Imagenes\LOODLINE 2027)
+Tambien anda con mando de Xbox.
+
+GRAFICOS: en el lobby, Ajustes > Graficos. Con 6 GB o mas de video arranca en Ultra.
+
+SI NO ABRE: manda el archivo loodline.log. Esta en %LOCALAPPDATA%\LOODLINE 2027
+(pega esa ruta en la barra de una carpeta).
