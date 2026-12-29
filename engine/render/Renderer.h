@@ -142,6 +142,7 @@ public:
   bool skyProbeReady()const{ return skyProbe_.ready; }
   void setSunMap(TextureId map,Vec3 sun,float world);      // light of the sun over a whole map, worked out beforehand for this one direction (toward the sun): r top of the shade above the ground, g b foot and top of the shade of a crown (0..40 m), a height of the ground (-16..112 m); world: side in metres, centred. Read by the lite shaders beyond the reach of the shadow maps, and only while the sun stands there
   void setCloudTexture(TextureId noise);                 // tiling noise (r heaps, g wisps, b cirrus): the procedural sky draws clouds with volume from it; ignored while a sky texture is set
+  void setWalker(int i,Vec3 foot,float radius){ if(i>=0&&i<4) walkers_[i]={foot,radius}; }      // who bends the grass of the meadows; radius 0: nobody
   void setSkyTexture(TextureId equirect);                // optional LDR equirectangular sky (BaseColor usage); invalid = procedural
   const SkyState& skyState()const{ return sky_; }
   PostProcessStack& postProcess(){ return post_; }
@@ -208,7 +209,7 @@ private:
   struct DynMesh { std::vector<rhi::BufferHandle> ring; size_t count=0; bool used=false, dirty=false; std::vector<Vertex> pending; };   // pending: latest CPU-skinned vertices, uploaded inside the frame
   std::vector<SkinSlot> skins_; std::vector<uint32_t> freeSkins_; std::vector<DynMesh> dyns_; std::vector<uint32_t> freeDyns_; struct ShadowProxy { GpuMesh fine, coarse; float texel=0.f; }; std::vector<ShadowProxy> shadowProxies_; float shadowTexel_=0.f /* of the view being drawn */;
   std::vector<float> boneScratch_; std::vector<rhi::BufferHandle> boneBuffers_; size_t boneCapacity_=0; bool boneFrozen_=false;
-  DynamicResolution dynres_; SkyState sky_; Mat4 prevViewProj_; bool havePrev_=false;
+  DynamicResolution dynres_; SkyState sky_; Mat4 prevViewProj_; Vec3 origin_{}, prevOrigin_{}; Mat4 nearView(const Mat4& view,Vec3 eye)const; bool havePrev_=false; struct Walker { Vec3 at; float radius=0; } walkers_[4];
   JobSystem* jobs_=nullptr; uint64_t frame_=0; uint32_t w_=1,h_=1; float time_=0; RenderStats stats_;
   std::vector<std::string> passLog_;
   struct ParticleBatchRec { uint32_t first=0, count=0; TextureId tex; bool additive=false; uint32_t cols=1, rows=1; rhi::BufferHandle ext[4]; uint32_t extN=0; };   // extN>0: GPU-simulated, instances live in ext[frame % extN]

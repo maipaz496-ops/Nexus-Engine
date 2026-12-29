@@ -1,4 +1,4 @@
-// NEXUS ENGINE - Vulkan GLSL 450: shared structs, resource declarations and helpers (single source, no duplicated layouts).
+// UREN - Vulkan GLSL 450: shared structs, resource declarations and helpers (single source, no duplicated layouts).
 // Mirrors platform/ios/App/ShaderCommon.h and engine/render/GpuTypes.h. Every member is a vec4 / mat4 / uvec4 row so std140 == std430 == the C++ layout.
 // Descriptor mapping (see shaders/glsl/README.md): set 0 = vertex-stage buffers (binding = Metal vertex buffer slot), set 1 = fragment-stage buffers (binding = fragment
 // buffer slot), set 2 = fragment textures (binding = texture slot), set 3 = fragment samplers (binding = sampler slot). Compute: set 0, binding = buffer slot.
@@ -38,6 +38,8 @@ struct FrameUniforms {
   vec4 waterParams;    // planar reflection bound, refraction bound, reflection strength, refraction strength
   vec4 waterRipples[8];// interaction ripples (x, z, age, amplitude)
   vec4 waterCaustics;  // enabled, water level (world y), strength, -
+  vec4 worldOrigin;    // positions here are near the camera: the true ones are this much further (x, z). Patterns that lie on the ground add it
+  vec4 walkers[4];     // who bends the grass: foot xyz, radius
 };
 struct InstanceGPU { mat4 model; mat4 normalMat; uvec4 meta; uvec4 lights; };   // meta: material, tangent sign bits, count|probe<<8, flags
 struct MaterialParams { vec4 baseColor; vec4 emissive; vec4 mrsn; vec4 aoClip; vec4 uvTransform; uvec4 flags; };

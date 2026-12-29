@@ -1,5 +1,5 @@
 # The open world of Aether Interactive. It shares her body, her figure and the engine with the battle royale (royale_game).
-add_library(mundo_game STATIC src/world.cpp src/shapes.cpp src/ground.cpp src/pantalla.cpp src/aventura.cpp)
+add_library(mundo_game STATIC src/world.cpp src/shapes.cpp src/ground.cpp src/pantalla.cpp src/taller.cpp src/aventura.cpp)
 target_compile_features(mundo_game PUBLIC cxx_std_20)
 target_include_directories(mundo_game PUBLIC src)
 target_link_libraries(mundo_game PUBLIC royale_game)

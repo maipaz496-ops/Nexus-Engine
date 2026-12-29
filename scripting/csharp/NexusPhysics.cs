@@ -1,4 +1,4 @@
-// NEXUS ENGINE - C# physics API (Stage 6): PREPARED, NOT COMPILED, NOT RUN.
+// UREN - C# physics API (Stage 6): PREPARED, NOT COMPILED, NOT RUN.
 // There is no C# runtime / scripting host in the engine yet (see docs/ROADMAP.md, "C# scripting": NOT STARTED) and the development sandbox has no .NET SDK.
 // This file is the managed face of engine/physics/PhysicsCAPI.h: plain P/Invoke declarations plus thin Rigidbody / Collider / Physics wrappers whose
 // members map 1:1 onto the C++ API (ScenePhysics). It is meant to be dropped into the future scripting layer once a runtime exists; names and

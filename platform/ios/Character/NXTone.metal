@@ -1,4 +1,4 @@
-// NEXUS ENGINE - last pass: exposure, micro contrast, ACES filmic curve, grade. One full-screen triangle, 5 reads (6 with bloom).
+// UREN - last pass: exposure, micro contrast, ACES filmic curve, grade. One full-screen triangle, 5 reads (6 with bloom).
 #include "NXCharacterShared.h"
 using namespace metal;
 struct TOut { float4 position [[position]]; float2 uv; };

@@ -2,7 +2,7 @@
 //   base slot (uv set 1) = colour of the whole world; metal slot = a row of 64 paints; emissive slot = four grains
 //   uv: ground  x metres to the edge of the road, y = -1 - metres over the water / 8 | blade  y 0 root .. 1 tip, x its own shade | leaves  y 2..3 light in the crown, x paint | solid things  y 4..5 light, x paint
 {
-  mediump vec3 G = normalize(vNormal); float mode = vUV.y; vec2 q = vWorldPos.xz; mediump vec3 c = base.rgb, sum = vec3(0.0); mediump float trans = 0.0, wrap = 0.10, hard = 0.30;
+  mediump vec3 G = normalize(vNormal); float mode = vUV.y; vec2 q = vWorldPos.xz + f.worldOrigin.xz; mediump vec3 c = base.rgb, sum = vec3(0.0); mediump float trans = 0.0, wrap = 0.10, hard = 0.30;
   if (mode < 1.5) {
     mediump vec4 g1 = TEX(tEmissive, q * 0.021), g2 = TEX(tEmissive, q * 0.0047 + 0.3); mediump float p = TEX(tEmissive, q * 0.13).r, near = smoothstep(90.0, 20.0, dist);
     c *= 0.66 + 0.68 * smoothstep(0.38, 0.64, g2.r); c = mix(c, c * vec3(1.45, 1.12, 0.62), 0.42 * smoothstep(0.42, 0.72, g2.g)); c = mix(c, c * vec3(0.62, 0.90, 0.88), 0.45 * smoothstep(0.40, 0.75, g1.b)); c *= 1.0 + 0.22 * (smoothstep(0.40, 0.60, p) - 0.5) * near;

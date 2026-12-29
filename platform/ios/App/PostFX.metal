@@ -1,4 +1,4 @@
-// NEXUS ENGINE - post-processing (Stage 3.2): SSAO, bloom, depth of field, motion blur, SSR, tone mapping + colour
+// UREN - post-processing (Stage 3.2): SSAO, bloom, depth of field, motion blur, SSR, tone mapping + colour
 // grading, FXAA, present, and an example custom LDR effect. Parameter blocks mirror engine/render/PostProcess.h.
 // UNVERIFIED until compiled by `xcrun metal` (no Metal toolchain on Linux).
 #include "ShaderCommon.h"

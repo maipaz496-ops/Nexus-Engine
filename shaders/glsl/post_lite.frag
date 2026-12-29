@@ -14,6 +14,10 @@ layout(set = 2, binding = 0) uniform texture2D tHdr;
 layout(set = 2, binding = 1) uniform mediump texture2D tBloom;
 void main() {
   vec3 x = SAMP(tHdr, vUV).rgb; if (p.bloomIntensity > 0.0) x += SAMP(tBloom, vUV).rgb * p.bloomIntensity;
+  if (p.texel.z > 0.0) {      // texel: sun on the screen, strength, width / height. What is bright towards the sun is drawn out away from it; trees and houses in between leave shade
+    vec2 way = p.texel.xy - vUV; float far = length(way * vec2(p.texel.w, 1.0)), reach = min(far, 0.75); vec2 st = way * (reach / max(far, 1e-3)) * 0.1; float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    mediump vec3 r = vec3(0.0); mediump float w = 1.0; vec2 q = vUV + st * j; for (int i = 0; i < 10; i++) { r += min(SAMP(tBloom, clamp(q, 0.0, 1.0)).rgb, vec3(3.0)) * w; w *= 0.93; q += st; }
+    x += r * (p.texel.z * 0.075) * smoothstep(1.5, 0.1, far) * smoothstep(0.02, 0.30, far); }
   x *= (p.exposure * p.whiteBalance.rgb * p.colorFilter.rgb); x = max(x, vec3(0.0));
   mediump vec3 c = saturate((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14)) * p.brightness;
   mediump vec3 e = toSrgb(saturate(c)); e = saturate((e - 0.5) * p.contrast + 0.5); mediump float l = dot(e, vec3(0.2126, 0.7152, 0.0722)); e = saturate(mix(vec3(l), e, p.saturation));

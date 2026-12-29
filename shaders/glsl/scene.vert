@@ -49,7 +49,8 @@ void main() {
   vec4 wp = I.model * lp;
 #if defined(NX_MAIN) || defined(NX_DEPTH)
 #ifndef NX_SKINNED
-  if (inTangent.w > 1.5) { float h = inTangent.w - 2.0, t = f.cameraParams.y * f.windParams.w; vec2 d = f.windParams.xy; float s = dot(wp.xz, d), wave = sin(s * 0.16 - t * 1.9 + 0.8 * sin(dot(wp.xz, vec2(-d.y, d.x)) * 0.11)) * 0.5 + 0.5, k = h * f.windParams.z * (0.10 + 0.42 * wave * wave + 0.07 * sin(t * 6.0 + wp.x * 2.3 + wp.z * 1.7)); wp.xz += d * k; wp.y -= k * k * 0.5; }      // grass, leaves: how high over its root a corner stands comes with it; gusts run over the field
+  if (inTangent.w > 1.5) { float h = inTangent.w - 2.0, t = f.cameraParams.y * f.windParams.w; vec2 d = f.windParams.xy, wq = wp.xz + f.worldOrigin.xz; float s = dot(wq, d), wave = sin(s * 0.16 - t * 1.9 + 0.8 * sin(dot(wq, vec2(-d.y, d.x)) * 0.11)) * 0.5 + 0.5, k = h * f.windParams.z * (0.10 + 0.42 * wave * wave + 0.07 * sin(t * 6.0 + wp.x * 2.3 + wp.z * 1.7)); wp.xz += d * k; wp.y -= k * k * 0.5;
+    if (h < 1.6) for (int i = 0; i < 4; i++) { vec4 a = f.walkers[i]; if (a.w <= 0.0) continue; vec2 e = wp.xz - a.xz; float r = length(e), q = 1.0 - smoothstep(0.12 * a.w, a.w, r); q *= step(abs(wp.y - h - a.y), 1.2); if (q <= 0.0) continue; wp.xz += (r > 0.01 ? e / r : d) * (h * q * 0.75); wp.y -= h * q * 0.62; } }      // grass, leaves: how high over its root a corner stands comes with it; gusts run over the field
   else wp.xyz += nxWindOffset(inPos, I.model, I.meta.w);   // the skinned variants have no wind in Shaders.metal either
 #endif
 #endif

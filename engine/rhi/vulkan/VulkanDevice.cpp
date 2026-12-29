@@ -506,7 +506,7 @@ private:
   }
   // ---- init helpers ----
   bool createInstance(std::string* err){
-    VkApplicationInfo ai{VK_STRUCTURE_TYPE_APPLICATION_INFO}; ai.pApplicationName="Nexus"; ai.pEngineName="Nexus Engine"; ai.apiVersion=VK_API_VERSION_1_1;
+    VkApplicationInfo ai{VK_STRUCTURE_TYPE_APPLICATION_INFO}; ai.pApplicationName="Nexus"; ai.pEngineName="UREN"; ai.apiVersion=VK_API_VERSION_1_1;
     std::vector<const char*> ext; for(auto& e:desc_.instanceExtensions) ext.push_back(e.c_str()); std::vector<const char*> layers;
     uint32_t n=0; vkEnumerateInstanceExtensionProperties(nullptr,&n,nullptr); std::vector<VkExtensionProperties> ep(n); vkEnumerateInstanceExtensionProperties(nullptr,&n,ep.data());
     auto hasExt=[&](const char* s){ for(auto& e:ep) if(!std::strcmp(e.extensionName,s)) return true; return false; };

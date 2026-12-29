@@ -23,7 +23,7 @@ struct ShadowSettings {
   uint32_t maxShadowedLocalLights=4; bool peopleOnly=false;      // peopleOnly: only skinned meshes throw a shadow (the weakest phones)
 };
 struct SSAOSettings { bool enabled=true; float radius=.6f, intensity=1.f, power=1.5f; uint32_t samples=12; bool halfResolution=true; };
-struct BloomSettings { bool enabled=true; float threshold=1.f, knee=.5f, intensity=.06f, scatter=.7f; uint32_t levels=5; };
+struct BloomSettings { float shafts=0; /* rays of the sun between leaves and houses, only with the lite chain: 0 none .. 1 */ bool enabled=true; float threshold=1.f, knee=.5f, intensity=.06f, scatter=.7f; uint32_t levels=5; };
 struct DepthOfFieldSettings { bool enabled=false; float focusDistance=10.f, focusRange=6.f, maxBlurPixels=8.f; };
 struct MotionBlurSettings { bool enabled=false; float strength=.5f; uint32_t samples=8; };
 struct SSRSettings { bool enabled=false; float maxDistance=30.f, thickness=.4f, maxRoughness=.45f, intensity=1.f; uint32_t steps=24; };

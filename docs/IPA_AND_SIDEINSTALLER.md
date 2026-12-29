@@ -8,7 +8,7 @@
 ## What SideInstaller needs (from its public pages, checked 3 Dec 2026)
 Sources: [sideinstaller.net](https://sideinstaller.net/) and a third-party description at [silzee.com](https://silzee.com/sideloading-tools/sideinstaller). The two disagree on small details (version numbers, supported iOS ranges), so **read the official site / its GitHub before installing and do not take a copy from any other domain** (its own page warns about sideinstaller.com).
 * It signs apps **on the device with your Apple Account** and offers a **"Custom .ipa"** option: any `.ipa` picked from Files or pasted as a link. Therefore the right input is the **unsigned** `NexusEngine.ipa` from CI. A signed IPA is not required (a signature from another certificate would be replaced when it re-signs).
-* iOS support reported: iOS 27+ works on its own; iOS 17.4 to 26.x needs a pairing file created once on a computer; below 17.4 unsupported. NEXUS ENGINE itself targets iOS 16.0+, so the **limit is SideInstaller's, not the app's**.
+* iOS support reported: iOS 27+ works on its own; iOS 17.4 to 26.x needs a pairing file created once on a computer; below 17.4 unsupported. UREN itself targets iOS 16.0+, so the **limit is SideInstaller's, not the app's**.
 * It uses a local VPN (LocalDevVPN or similar) during install, according to the third-party page.
 * Apple's free-account rules still apply (typically a few apps at a time and a short validity that has to be refreshed; the exact numbers are not stated by the sources, so check Apple's current rules).
 * SideInstaller is a setup tool that can also install other sideloading apps. This project uses it **only for the Custom .ipa path** and does not use or recommend SideStore.
@@ -24,7 +24,7 @@ Sources: [sideinstaller.net](https://sideinstaller.net/) and a third-party descr
 ## Install with SideInstaller
 1. Put `NexusEngine.ipa` in the Files app (or copy its Release download link).
 2. Open SideInstaller, sign in with your Apple Account, choose **Custom .ipa**, pick the file / paste the link, follow its prompts (certificate selection, VPN).
-3. Open NEXUS ENGINE from the home screen. If iOS says the developer is untrusted: Settings -> General -> VPN & Device Management -> trust your Apple ID.
+3. Open UREN from the home screen. If iOS says the developer is untrusted: Settings -> General -> VPN & Device Management -> trust your Apple ID.
 4. **Renewing:** free-account signatures expire; open SideInstaller again and re-install/refresh the same IPA before it expires (its own docs describe the schedule). Download a newer IPA from GitHub to update the app.
 
 ## Bundle identifier

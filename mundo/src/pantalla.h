@@ -6,7 +6,9 @@
 #include <string>
 #include <string_view>
 namespace mundo {
+class Taller;
 class Pantalla {
+  friend class Taller;      // the workshop draws with the same pen
 public:
   struct Seen { Vec3 at; float yaw=0; Land land=kAlba; std::string note; float dark=0; float age=0; /* since she came into this land */ std::string_view place; };
   bool create(Renderer& r,const World& w,const std::string& assets,std::string& err); void resize(float w,float h,float inset); void touch(int finger,int phase,float x,float y); void take(royale::Input& in); void draw(const Seen& s); const UiLayer& layer()const{ return l_; }

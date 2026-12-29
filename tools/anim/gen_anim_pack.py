@@ -188,7 +188,7 @@ nn = [dict(x) for x in nodes]
 for x in nn:
     if 'mesh' in x: x['mesh'] = 0
 skin = dict(sk); skin['inverseBindMatrices'] = ibm
-g = {'asset': {'version': '2.0', 'generator': 'NEXUS ENGINE procedural animation pack 1'}, 'scene': J.get('scene', 0), 'scenes': J['scenes'], 'nodes': nn,
+g = {'asset': {'version': '2.0', 'generator': 'UREN procedural animation pack 1'}, 'scene': J.get('scene', 0), 'scenes': J['scenes'], 'nodes': nn,
      'meshes': [{'name': 'stub', 'primitives': [{'attributes': {'POSITION': pa, 'NORMAL': na, 'JOINTS_0': ja, 'WEIGHTS_0': wa}, 'indices': iaa}]}], 'skins': [skin], 'animations': anims, 'accessors': accs, 'bufferViews': bvs, 'buffers': [{'byteLength': len(out)}]}
 js = json.dumps(g, separators=(',', ':')).encode(); js += b' '*((4-len(js) % 4) % 4); bn = bytes(out)+b'\0'*((4-len(out) % 4) % 4)
 open(dst, 'wb').write(struct.pack('<4sII', b'glTF', 2, 12+8+len(js)+8+len(bn))+struct.pack('<I4s', len(js), b'JSON')+js+struct.pack('<I4s', len(bn), b'BIN\0')+bn)

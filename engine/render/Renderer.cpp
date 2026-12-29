@@ -230,7 +230,7 @@ uint32_t Renderer::boneBase(uint32_t slot){
   k.stamp=frame_+1; k.base=(uint32_t)(boneScratch_.size()/16); boneScratch_.insert(boneScratch_.end(),k.palette.begin(),k.palette.end()); stats_.skinPalettes++; stats_.skinBytes+=(uint32_t)(k.palette.size()*4); return k.base; }
 uint32_t Renderer::writeInstance(FrameState& fs,const Scene& scene,uint32_t di,uint32_t lightCount,const uint8_t* lights,uint32_t probe){
   (void)fs; const Drawable& d=drawables_[di]; const Mat4& W=scene.get(d.entity).world;
-  InstanceGPU g{}; copyM(g.model,W); const float det3=W.det3(); Mat4 nm=W.normalMatrix(det3); copyM(g.normalMat,nm);   // Stage 10: cofactor normal matrix (was a full 4x4 inverse + transpose per instance)
+  InstanceGPU g{}; copyM(g.model,W); g.model[12]-=origin_.x; g.model[14]-=origin_.z; const float det3=W.det3(); Mat4 nm=W.normalMatrix(det3); copyM(g.normalMat,nm);   // Stage 10: cofactor normal matrix (was a full 4x4 inverse + transpose per instance)
   float sign=det3<0?-1.f:1.f;
   g.meta[0]=materials_.gpuIndex(materials_.alive(d.material)?d.material:materials_.defaultMaterial()); std::memcpy(&g.meta[1],&sign,4);
   lightCount=std::min(lightCount,kMaxLightsPerInstance); g.meta[2]=lightCount|(probe<<8);
@@ -312,11 +312,14 @@ void Renderer::drawBatches(const FrameState& fs,const std::vector<Batch>& batche
     if(kind==PassKind::Shadow){ stats_.shadowDrawCalls++; stats_.shadowTriangles+=(gm.indexCount/3u)*b.count; }
   }
 }
-void Renderer::fillFrameUniforms(FrameUniforms& fu,const Mat4& view,const Mat4& proj,Vec3 eye,float nearZ,float farZ,uint32_t w,uint32_t h,
+Mat4 Renderer::nearView(const Mat4& v,Vec3 eye)const{ if(origin_.x==0&&origin_.z==0) return v; const Vec3 e=eye-origin_; Mat4 o=v; for(int r=0;r<3;r++) o.m[12+r]=-(v.m[r]*e.x+v.m[4+r]*e.y+v.m[8+r]*e.z); return o; }
+void Renderer::fillFrameUniforms(FrameUniforms& fu,const Mat4& whole,const Mat4& proj,Vec3 eyeWorld,float nearZ,float farZ,uint32_t w,uint32_t h,
                                  const FrameState& fs,bool forCapture){
   const RenderSettings& s=fs.s; fu=FrameUniforms{};
+  // what the GPU gets is near the camera: far from the middle of a big world a float has no millimetres left
+  const Mat4 view=nearView(whole,eyeWorld); const Vec3 eye=eyeWorld-origin_; set4(fu.worldOrigin,origin_.x,0,origin_.z,0); for(int i=0;i<4;i++) set4(fu.walkers[i],walkers_[i].at.x-origin_.x,walkers_[i].at.y,walkers_[i].at.z-origin_.z,walkers_[i].radius);
   Mat4 vp=proj*view; copyM(fu.viewProj,vp); copyM(fu.view,view); copyM(fu.proj,proj); copyM(fu.invViewProj,vp.inverse()); copyM(fu.invProj,proj.inverse());
-  copyM(fu.prevViewProj,forCapture||!havePrev_?vp:prevViewProj_);
+  copyM(fu.prevViewProj,forCapture||!havePrev_?vp:prevViewProj_*Mat4::TRS(origin_-prevOrigin_,Quat{},{1,1,1}));
   set4(fu.cameraPos,eye.x,eye.y,eye.z,nearZ); set4(fu.cameraParams,farZ,time_,(float)w,(float)h);
   Vec3 sc=sky_.sunColor*s.sky.sunIntensity;
   set4(fu.sunDir,sky_.sunDirection.x,sky_.sunDirection.y,sky_.sunDirection.z,s.sky.sunDiskSize); set4(fu.sunColor,sc.x,sc.y,sc.z,s.sky.skyIntensity);
@@ -333,7 +336,7 @@ void Renderer::fillFrameUniforms(FrameUniforms& fu,const Mat4& view,const Mat4& 
   uint32_t ci=0; for(const ShadowView& v:fs.shadowViews) if(v.face<0&&v.splitFar>0&&ci<4) fu.cascadeSplits[ci++]=v.splitFar;
   set4(fu.shadowParams,1.f/(float)fs.atlasSize,s.shadows.filterRadiusTexels,s.shadows.cascadeBlend,s.shadows.maxDistance);
   { const WaterRenderSettings& W=s.water; set4(fu.waterParams,(fs.planarTex.valid()&&!forCapture)?1.f:0.f,(fs.refrTex.valid()&&!forCapture)?1.f:0.f,std::max(0.f,std::min(4.f,std::isfinite(W.reflectionStrength)?W.reflectionStrength:1.f)),std::max(0.f,std::min(.5f,std::isfinite(W.refractionStrength)?W.refractionStrength:.03f))); }
-  for(int i=0;i<8;i++){ const float* r=s.water.ripples[i]; const bool ok=!forCapture&&std::isfinite(r[0])&&std::isfinite(r[1])&&std::isfinite(r[2])&&std::isfinite(r[3]); set4(fu.waterRipples[i],ok?r[0]:0.f,ok?r[1]:0.f,ok?r[2]:0.f,ok?r[3]:0.f); }
+  for(int i=0;i<8;i++){ const float* r=s.water.ripples[i]; const bool ok=!forCapture&&std::isfinite(r[0])&&std::isfinite(r[1])&&std::isfinite(r[2])&&std::isfinite(r[3]); set4(fu.waterRipples[i],ok?r[0]-origin_.x:0.f,ok?r[1]-origin_.z:0.f,ok?r[2]:0.f,ok?r[3]:0.f); }
   set4(fu.waterCaustics,(!forCapture&&s.water.caustics&&std::isfinite(s.water.causticLevel))?1.f:0.f,std::isfinite(s.water.causticLevel)?s.water.causticLevel:0.f,std::max(0.f,std::min(4.f,std::isfinite(s.water.causticStrength)?s.water.causticStrength:1.f)),0.f);
   set4(fu.aoParams,(fs.ssao&&!forCapture)?1.f:0.f,s.lite?s.economy:1.f,s.lite?(sunMap_.valid()&&sunMapWorld_>0&&dot(sunMapDir_,sky_.sunDirection)>.9995f?1.f/sunMapWorld_:0.f):s.probes.intensity,s.lite&&!forCapture?.045f+.03f*sky_.nightFactor:0.f);   // w: fill and rim of people (scene_lite.frag NX_CHAR)
   set4(fu.renderParams,1.f/(float)w,1.f/(float)h,std::max(0.f,std::min(1.f,s.weather.wet)),std::max(0.f,std::min(1.f,s.weather.rain)));
@@ -657,6 +660,7 @@ void Renderer::drawParticles(const FrameState& fs){
 RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   PhaseTimer phaseTimer; NX_PHASE(phaseTimer,"render.setup");
   struct GhostGuard { Renderer* r; ~GhostGuard(){ if(r->lodGhosts_){ const size_t keep=r->drawables_.size()-r->lodGhosts_; r->drawables_.resize(keep); r->visible_.resize(keep); r->worldBounds_.resize(keep); r->lodGhosts_=0; } } } ghostGuard{this};   // LOD cross-fade / shadow proxies are frame-local
+  { const auto far=[](float v){ return std::fabs(v)<4096.f?0.f:std::round(v/1024.f)*1024.f; }; origin_={far(cam.position.x),0,far(cam.position.z)}; }
   stats_={}; passLog_.clear(); instances_.clear();
   { // ---- Stage 10.2 memory: gauges, pressure reaction, texture streaming/compression settings ----
     const MemorySettings& ms=settings.memory; StreamingSettings ss=textures_.streaming(); ss.enabled=ms.streaming; ss.initialDim=std::max(1u,ms.streamInitialDim); ss.maxUploadsPerFrame=std::max(1u,ms.streamMaxUploadsPerFrame); ss.maxBytesPerFrame=(size_t)std::max(1u,ms.streamMaxMBPerFrame)<<20; textures_.setStreaming(ss);
@@ -864,6 +868,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   if(!instances_.empty()) dev_.updateBuffer(fs.instBuf,0,instances_.data(),instances_.size()*sizeof(InstanceGPU));
   if(!boneScratch_.empty()){ ensureBoneBuffers(boneScratch_.size()/16); fs.boneBuf=boneBuffers_[ring%boneBuffers_.size()]; dev_.updateBuffer(fs.boneBuf,0,boneScratch_.data(),boneScratch_.size()*sizeof(float)); }
   boneFrozen_=true;                                   // palettes needed by probe captures that were not used by the main view are skipped
+  if(origin_.x!=0||origin_.z!=0){ const Mat4 back=Mat4::TRS(origin_,Quat{},{1,1,1}); for(LightGPU& l:fs.lightGpu){ l.positionRange[0]-=origin_.x; l.positionRange[2]-=origin_.z; } for(size_t i=0;i<fs.shadowGpu.size();i++) copyM(fs.shadowGpu[i].viewProj,fs.shadowViews[i].viewProj*back); for(ProbeGPU& p:fs.probeGpu) for(float* v:{p.position,p.boxMin,p.boxMax}){ v[0]-=origin_.x; v[2]-=origin_.z; } }
   if(!fs.lightGpu.empty()) dev_.updateBuffer(fs.frameBuf,kOffLights,fs.lightGpu.data(),fs.lightGpu.size()*sizeof(LightGPU));
   if(!fs.shadowGpu.empty()) dev_.updateBuffer(fs.frameBuf,kOffShadows,fs.shadowGpu.data(),fs.shadowGpu.size()*sizeof(ShadowViewGPU));
   if(!fs.probeGpu.empty()) dev_.updateBuffer(fs.frameBuf,kOffProbes,fs.probeGpu.data(),fs.probeGpu.size()*sizeof(ProbeGPU));
@@ -878,7 +883,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
       const ShadowView& sv=fs.shadowViews[v]; const LightDesc& l=lights_[gpuToSlot[sv.lightIndex]].desc;
       dev_.setViewport({(float)sv.rect.x,(float)sv.rect.y,(float)sv.rect.size,(float)sv.rect.size});
       dev_.setDepthBias(s.shadows.depthBias*l.shadowDepthBias,s.shadows.slopeBias,.02f);
-      dev_.setVertexBytes(sv.viewProj.m,64,kBufShadowView);
+      dev_.setVertexBytes(fs.shadowGpu[v].viewProj,64,kBufShadowView);
       dev_.setVertexBufferOffset(fs.instBuf,0,kBufInstances); dev_.setFragmentBuffer(fs.instBuf,0,kBufInstances);
       if(fs.boneBuf.valid()) dev_.setVertexBufferOffset(fs.boneBuf,0,kBufBones);
       dev_.setFragmentBuffer(fs.matBuf,0,kBufMaterials); dev_.setFragmentSampler(textures_.defaultSampler(),kSampMaterial);
@@ -949,6 +954,8 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   Vec3 wb=post::whiteBalance(s.color.temperature,s.color.tint); set4(tp.whiteBalance,wb.x,wb.y,wb.z,1);
   set4(tp.colorFilter,s.color.colorFilter.x,s.color.colorFilter.y,s.color.colorFilter.z,1);
   tp.texel[0]=1.f/fs.rw; tp.texel[1]=1.f/fs.rh; tp.texel[2]=1.f/w_; tp.texel[3]=1.f/h_;
+  if(s.lite){ tp.texel[2]=0; if(s.bloom.shafts>0&&fs.bloom.valid()){ const Vec3 d=sky_.sunDirection, e=cam.position+d*100.f; const Mat4& m=fs.vp; const float W=m.at(3,0)*e.x+m.at(3,1)*e.y+m.at(3,2)*e.z+m.at(3,3); if(W>1.f&&d.y>-.02f){
+      const float x=(m.at(0,0)*e.x+m.at(0,1)*e.y+m.at(0,2)*e.z+m.at(0,3))/W*.5f+.5f, y=.5f-(m.at(1,0)*e.x+m.at(1,1)*e.y+m.at(1,2)*e.z+m.at(1,3))/W*.5f, out=std::max({0.f,-x,x-1,-y,y-1}); tp.texel[0]=x; tp.texel[1]=y; tp.texel[2]=s.bloom.shafts*std::clamp(1-out*1.6f,0.f,1.f)*std::clamp((d.y+.02f)*12.f,0.f,1.f); tp.texel[3]=(float)fs.rw/(float)fs.rh; } } }
   rhi::PipelineHandle finalPipe; const rhi::PixelFormat drawableFmt=rhi::PixelFormat::Drawable;
   if(fxaa||ldrEffects){
     rhi::TextureHandle ldr=rt("LDR",fs.rw,fs.rh,kLDR); tp.outputLinear=0; tp.writeLuma=1;
@@ -978,7 +985,7 @@ RenderStats Renderer::render(const Scene& scene,const Camera& cam){
   if(debugDraw_&&debugDraw_->count()) drawDebugOverlay(fs.vp,w_,h_);
   if(ui_&&!ui_->quads.empty()) drawUi(w_,h_);
   dev_.endFrame();
-  prevViewProj_=fs.vp; havePrev_=true; frame_++;
+  prevViewProj_=fs.proj*nearView(fs.view,cam.position); prevOrigin_=origin_; havePrev_=true; frame_++;
   stats_.renderTargetBytes=targets_.bytes();
   stats_.textureBytes=textures_.stats().gpuBytes; stats_.meshBytes=memory_.used(MemCategory::Meshes); stats_.memoryPressure=memory_.pressure(); stats_.streamedTextures=textures_.streamingStats().streamedTextures;
   stats_.textureUpgrades=textures_.streamingStats().upgrades; stats_.textureDowngrades=textures_.streamingStats().downgrades;

@@ -27,7 +27,7 @@ void loop(){
       mundo::Start q; q.assets=g.assets; q.save=g.save; q.width=w; q.height=h; q.memory=g.memory; q.gpu=dev->deviceName(); game=std::make_unique<mundo::Aventura>(); bool ok=false; try{ ok=game->start(*dev,q,err); } catch(const std::exception& e){ err=e.what(); } if(!ok){ dead=true; status("error "+err+" ["+dev->deviceName()+"]"); continue; } { auto a=audio::makeAAudioBackend(); audio::AndroidAudio* p=a.get(); if(game->attachAudio(std::move(a))) sound=p; } status("ok "+dev->deviceName()); last=std::chrono::steady_clock::now(); continue; }
     if(sound) sound->service();
     if(!dev->restoreSurface(w,h)){ std::this_thread::sleep_for(std::chrono::milliseconds(50)); continue; } if(resized) game->resize(w,h);
-    for(const Finger& f:fingers) game->screen().touch(f.id,f.phase,f.x,f.y); const auto now=std::chrono::steady_clock::now(); const float dt=std::chrono::duration<float>(now-last).count(); last=now; try{ game->frame(dt>0?dt:.016f,{}); } catch(const std::exception& e){ dead=true; status(std::string("error ")+e.what()); } } }
+    for(const Finger& f:fingers) game->touch(f.id,f.phase,f.x,f.y); const auto now=std::chrono::steady_clock::now(); const float dt=std::chrono::duration<float>(now-last).count(); last=now; try{ game->frame(dt>0?dt:.016f,{}); } catch(const std::exception& e){ dead=true; status(std::string("error ")+e.what()); } } }
 std::string text(JNIEnv* e,jstring s){ const char* c=e->GetStringUTFChars(s,nullptr); std::string r=c?c:""; if(c) e->ReleaseStringUTFChars(s,c); return r; }
 }
 #define JNI(R,N) extern "C" JNIEXPORT R JNICALL Java_com_aether_mundo_Native_##N

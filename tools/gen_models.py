@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates NEXUS ENGINE model test fixtures (tests/data/models) and the sample model (assets/models/showcase.glb).
+"""Generates UREN model test fixtures (tests/data/models) and the sample model (assets/models/showcase.glb).
 
 Requires Python 3 + numpy + Pillow. Run from the repo root:  python3 tools/gen_models.py
 Files are written directly from the glTF 2.0 / Wavefront OBJ specifications (no exporter in between), so every feature

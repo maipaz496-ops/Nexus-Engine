@@ -24,7 +24,7 @@ bool Gpu::start(const std::vector<const char*>& sx,const MakeSurface& make,VkSur
 #define X(f) f=(PFN_##f)get(VK_NULL_HANDLE,#f);
   NX_VK_GLOBAL(X)
 #undef X
-  VkApplicationInfo ai{VK_STRUCTURE_TYPE_APPLICATION_INFO}; ai.pApplicationName="BLOODLINE 2099"; ai.pEngineName="Nexus Engine"; ai.engineVersion=2; ai.apiVersion=VK_API_VERSION_1_2;
+  VkApplicationInfo ai{VK_STRUCTURE_TYPE_APPLICATION_INFO}; ai.pApplicationName="BLOODLINE 2099"; ai.pEngineName="UREN"; ai.engineVersion=2; ai.apiVersion=VK_API_VERSION_1_2;
   VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO}; ci.pApplicationInfo=&ai; ci.enabledExtensionCount=(uint32_t)sx.size(); ci.ppEnabledExtensionNames=sx.data(); const char* layer="VK_LAYER_KHRONOS_validation"; if(std::getenv("NX_VALID")){ ci.enabledLayerCount=1; ci.ppEnabledLayerNames=&layer; validation=true; }
   if(VkResult r=vkCreateInstance(&ci,nullptr,&inst);r){ err="Vulkan no arranca: "+words(r)+". Actualiza el driver de la placa de video."; return false; }
 #define X(f) f=(PFN_##f)get(inst,#f);

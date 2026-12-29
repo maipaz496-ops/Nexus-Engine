@@ -1,4 +1,4 @@
-# NEXUS ENGINE
+# UREN
 > Motor gráfico 3D propio en C++ y C# para iOS, basado en Metal. (descripción original del repositorio)
 
 **Stage 11 (iOS / Xcode / CI / IPA)**: docs/XCODE.md, docs/GITHUB_ACTIONS.md, docs/IPA_AND_SIDEINSTALLER.md, docs/IOS_BUILD.md. The IPA is built unsigned by `.github/workflows/ios-ipa.yml` and installed with SideInstaller (Custom .ipa). **CI builds the `NexusEngine` iOS app (Release, arm64, unsigned) on GitHub macOS runners, and as of 2026-12-21 it was installed via SideInstaller and launched on a real iPhone for the first time — it ran (demo scene + touch fly-cam worked).** `NexusEditor` still fails to build in CI (unrelated `brew install xcodegen` runner issue, not a code problem) and remains unverified on-device. C# scripts do not run on iOS yet.

@@ -1,4 +1,4 @@
-// NEXUS ENGINE - shared Metal declarations (Stage 3.2). Mirrors engine/render/GpuTypes.h, Lighting.h, Material.h.
+// UREN - shared Metal declarations (Stage 3.2). Mirrors engine/render/GpuTypes.h, Lighting.h, Material.h.
 // UNVERIFIED until compiled by `xcrun metal` (CI job / platform/macos/MetalRenderTests); no Metal toolchain on Linux.
 #pragma once
 #include <metal_stdlib>
@@ -26,6 +26,7 @@ struct FrameUniforms {
   float4 waterParams;   // Stage 9.5: planar reflection bound, refraction bound, reflection strength, refraction strength
   float4 waterRipples[8];   // Water phase 3: interaction ripples (x, z, age, amplitude)
   float4 waterCaustics;     // Water phase 4: enabled, water level (world y), strength, -
+  float4 worldOrigin; float4 walkers[4];
 };
 // Stage 9.4 vertex wind (UNVERIFIED, no Metal toolchain here). meta.w bit 1 = sway, bits 16..23 = amount * 64. The same function MUST run in the depth pre-pass and the main pass (the lighting
 // pass depth-tests against the pre-pass) -- the shadow pass does not get frame uniforms and keeps the rest pose (documented limitation).

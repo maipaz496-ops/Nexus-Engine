@@ -234,17 +234,18 @@ void main() {
 #ifdef NX_TRANSLUCENT
   bool water = (flags & kWater) != 0u; float nearF = 1.0;
   if (water) {
-    nearF = 1.0 - saturate((dist - 8.0) / 80.0); float tm = f.cameraParams.y; vec2 w1 = vWorldPos.xz * 0.9 + tm * vec2(0.7, 0.4), w2 = vWorldPos.xz * 2.1 - tm * vec2(0.5, -0.8);
+    nearF = 1.0 - saturate((dist - 8.0) / 80.0); float tm = f.cameraParams.y; vec2 wq = vWorldPos.xz + f.worldOrigin.xz, w1 = wq * 0.9 + tm * vec2(0.7, 0.4), w2 = wq * 2.1 - tm * vec2(0.5, -0.8);
     mediump vec2 rip = vec2(cos(w1.x + w1.y * 0.6) * 0.6 + cos(w2.x * 1.3 - w2.y) * 0.35, cos(w1.y - w1.x * 0.5) * 0.6 + cos(w2.y * 1.1 + w2.x * 0.7) * 0.35);
     N = normalize(N + vec3(rip.x, 0.0, rip.y) * ((0.03 + 0.06 * nearF) * (uv1.x > 0.0 ? smoothstep(420.0, 90.0, dist) : 1.0))); rough = 0.12; metallic = 0.0;
     if (uv1.x > 0.0) {   // the sea of the island knows how deep it is: clear over the sand, dark further out, foam that comes and goes at the shore
       float deep = vUV.y > 0.5 ? vUV.x : TEX(tMetal, uv1).r * 8.0 - 1.0;      // its depth from a picture of the map, or from the corners of the sheet
-      vec2 q = vWorldPos.xz; mediump float n1 = saturate(0.5 + 3.0 * (texture(sampler2D(tEmissive, smp), q * 0.031 + tm * vec2(0.006, 0.004), 3.0).r - 0.5)), n2 = saturate(0.5 + 3.0 * (texture(sampler2D(tEmissive, smp), q * 0.067 - tm * vec2(0.007, -0.009), 2.5).b - 0.5)), clear = exp(-max(deep, 0.0) * 0.85);
+      vec2 q = wq; mediump float n1 = saturate(0.5 + 3.0 * (texture(sampler2D(tEmissive, smp), q * 0.031 + tm * vec2(0.006, 0.004), 3.0).r - 0.5)), n2 = saturate(0.5 + 3.0 * (texture(sampler2D(tEmissive, smp), q * 0.067 - tm * vec2(0.007, -0.009), 2.5).b - 0.5)), clear = exp(-max(deep, 0.0) * 0.85);
       base.rgb = mix(vec3(0.010, 0.075, 0.105), vec3(0.075, 0.300, 0.275), clear) * (0.80 + 0.40 * TEX(tEmissive, q * 0.0045 + 0.2).r); base.a = mix(1.0, 0.30, clear);
       mediump float web = smoothstep(0.10, 0.02, abs(n1 + n2 - 1.0)), line = smoothstep(0.80, 1.0, sin(deep * 6.5 + tm * 0.9 + (n1 - 0.5) * 2.4)), foam = smoothstep(0.20, 0.03, deep + (n2 - 0.5) * 0.34) * (0.30 + 0.70 * smoothstep(0.30, 0.62, n1)) + line * smoothstep(1.30, 0.30, deep) * smoothstep(0.30, 0.65, n2) * 0.75;
       foam = saturate(foam) * step(-0.95, deep); base.rgb = mix(base.rgb, vec3(0.78, 0.82, 0.82), foam); base.a = max(base.a, 0.95 * foam); rough = mix(mix(0.12, 0.34, smoothstep(80.0, 420.0, dist)), 0.7, foam);
+      { vec3 Ng = normalize(vec3(rip.x * 0.05 + (n1 - 0.5) * 0.16, 1.0, rip.y * 0.05 + (n2 - 0.5) * 0.16)); float s = saturate(dot(reflect(-V, Ng), f.sunDir.xyz)), s2 = s * s; s2 *= s2; s2 *= s2; s2 *= s2; s2 *= s2; s2 *= s2; emissive += f.sunColor.rgb * ((0.22 * s2 + 1.6 * s2 * s2 * s2 * s2) * (1.0 - foam) * saturate(f.sunDir.y * 12.0)); }      // the road of light under the sun, broken by the ripples
     } else {   // a pool or a fountain: a net of light moves over the tiles
-      vec2 q = vWorldPos.xz; mediump float n1 = texture(sampler2D(tEmissive, smp), q * 0.11 + tm * vec2(0.013, 0.009), 1.0).r, n2 = texture(sampler2D(tEmissive, smp), q * 0.13 - tm * vec2(0.011, -0.014), 1.0).b, web = smoothstep(0.075, 0.0, abs(n1 + n2 - 1.0)); base.rgb = mix(base.rgb, vec3(0.55, 0.85, 0.85), 0.6 * web); base.a = mix(base.a, 0.62, web); } }
+      vec2 q = wq; mediump float n1 = texture(sampler2D(tEmissive, smp), q * 0.11 + tm * vec2(0.013, 0.009), 1.0).r, n2 = texture(sampler2D(tEmissive, smp), q * 0.13 - tm * vec2(0.011, -0.014), 1.0).b, web = smoothstep(0.075, 0.0, abs(n1 + n2 - 1.0)); base.rgb = mix(base.rgb, vec3(0.55, 0.85, 0.85), 0.6 * web); base.a = mix(base.a, 0.62, web); } }
 #endif
 #ifndef NX_CHAR
   if ((flags & kUnlit) != 0u) { outColor = vec4(base.rgb + emissive, 1.0); if (vUV1.y > 0.0) { vec3 sky0 = mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w; outColor.rgb = nxInterior(base.rgb, vTangent.xyz, vUV1, rough, vWorldPos, toEye / dist, sky0) + (base.rgb * 0.3 + 0.02) * sky0 * smoothstep(10.0, 40.0, dist);   // seen from the street, daylight reaches the fittings by the glass

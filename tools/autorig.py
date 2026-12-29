@@ -230,7 +230,7 @@ def write_glb(path, tgt, jointsJ, jointsW, rj, k, off, jointWorld):
     ia = add(tgt['idx'].astype('<u4').ravel().reshape(-1, 1), 'SCALAR', 5125, 34963); accs[ia]['count'] = int(tgt['idx'].size)
     ba = add(ibm.reshape(-1, 16), 'MAT4', 5126)
     skin_o = {'joints': list(range(len(jn))), 'inverseBindMatrices': ba, 'skeleton': roots[0], 'name': 'Armature'}
-    doc = {'asset': {'version': '2.0', 'generator': 'NEXUS ENGINE autorig v1'}, 'scene': 0, 'scenes': [{'nodes': roots + [mesh_node]}], 'nodes': nodes,
+    doc = {'asset': {'version': '2.0', 'generator': 'UREN autorig v1'}, 'scene': 0, 'scenes': [{'nodes': roots + [mesh_node]}], 'nodes': nodes,
            'meshes': [{'name': 'Body', 'primitives': [{'attributes': attrs, 'indices': ia, 'material': 0}]}], 'materials': [{'name': 'Material_0', 'doubleSided': False}],
            'skins': [skin_o], 'accessors': accs, 'bufferViews': bvs, 'buffers': [{'byteLength': len(out)}]}
     js = json.dumps(doc, separators=(',', ':')).encode(); js += b' ' * ((4 - len(js) % 4) % 4); bn = bytes(out) + b'\0' * ((4 - len(out) % 4) % 4)

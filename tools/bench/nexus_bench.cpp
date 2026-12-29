@@ -1,4 +1,4 @@
-// NEXUS ENGINE benchmark harness (Stage 10). Host CPU only: it measures the C++ core (math, job system, renderer CPU path against the validating MockDevice).
+// UREN benchmark harness (Stage 10). Host CPU only: it measures the C++ core (math, job system, renderer CPU path against the validating MockDevice).
 // It says NOTHING about GPU time or about an iPhone: those need real hardware (see docs/PERFORMANCE.md). Build with -DCMAKE_BUILD_TYPE=Release.
 // Usage: nexus_bench [--json] [--quick] [filter]
 #include "../../tests/MockDevice.h"

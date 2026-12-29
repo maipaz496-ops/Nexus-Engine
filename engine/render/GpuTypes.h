@@ -26,8 +26,10 @@ struct FrameUniforms {
   float waterParams[4];     // Stage 9.5: planar reflection bound, refraction bound, reflection strength, refraction strength
   float waterRipples[8][4]; // Water phase 3: interaction ripples (x, z, age, amplitude)
   float waterCaustics[4];   // Water phase 4: enabled, water level (world y), strength, reserved
+  float worldOrigin[4];     // the world as the GPU sees it begins here (x, z; Renderer::render): world = what a shader calls world + this
+  float walkers[4][4];      // who bends the grass: foot x y z (as the GPU sees it), radius (0: nobody)
 };
-static_assert(sizeof(FrameUniforms)==6*64+27*16,"must match FrameUniforms in ShaderCommon.h");
+static_assert(sizeof(FrameUniforms)==6*64+32*16,"must match FrameUniforms in ShaderCommon.h");
 
 constexpr uint32_t kMaxLightsPerInstance=16;
 struct InstanceGPU {

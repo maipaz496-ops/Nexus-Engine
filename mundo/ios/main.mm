@@ -23,7 +23,7 @@ void run(){
       game=std::make_unique<mundo::Aventura>(); bool ok=false; try{ ok=game->start(*dev,q,err); } catch(const std::exception& e){ err=e.what(); }
       if(!ok){ dead=true; status("error "+err+" ["+q.gpu+"]"); continue; } game->resize(w,h,inset); if(!game->attachAudio(audio::makeAppleAudioBackend())) NSLog(@"Mundo no sound"); status("ok "+q.gpu); last=Clock::now(); continue; }
     if(sized) game->resize(w,h,inset);
-    for(const Finger& f:fingers) game->screen().touch(f.id,f.phase,f.x-inset,f.y);
+    for(const Finger& f:fingers) game->touch(f.id,f.phase,f.x-inset,f.y);
     const auto now=Clock::now(); const float dt=std::chrono::duration<float>(now-last).count(); last=now;
     try{ game->frame(dt>0?std::min(dt,.1f):.016f,{}); } catch(const std::exception& e){ dead=true; status(std::string("error ")+e.what()); }
     if(++frames%300==0){ const auto d=rhi::metalDiagnostics(*dev); const auto& s=game->stats(); NSLog(@"Mundo %ux%u, %u calls, %u tris, cpu %.1f ms, gpu %.1f ms, %u errors",s.renderWidth,s.renderHeight,s.drawCalls,s.triangles,game->cpuMs(),dev->lastGpuFrameMs(),d.commandBufferErrors+d.pipelineFailures+d.missingFunctions); for(size_t i=0;i<d.messages.size()&&i<4;i++) NSLog(@"Mundo %s",d.messages[i].c_str()); }

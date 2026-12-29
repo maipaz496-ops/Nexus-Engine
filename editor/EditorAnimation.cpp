@@ -148,7 +148,7 @@ bool writeTestCharacterFiles(const std::string& absDir,std::string* err){
   Json prims=Json::array(); prims.push(prim); Json mesh=Json::object(); mesh.set("name","Body"); mesh.set("primitives",prims); Json meshes=Json::array(); meshes.push(mesh);
   Json skin=Json::object(); skin.set("name","Rig"); skin.set("inverseBindMatrices",aIbm); Json jn=Json::array(); for(int i=0;i<kBoneCount;i++) jn.push(i); skin.set("joints",jn); skin.set("skeleton",0); Json skins=Json::array(); skins.push(skin);
   Json sc=Json::object(); Json sn=Json::array(); sn.push(0); sn.push(kBoneCount); sc.set("nodes",sn); Json scenes=Json::array(); scenes.push(sc);
-  Json asset=Json::object(); asset.set("version","2.0"); asset.set("generator","NEXUS ENGINE test character"); root.set("asset",asset); root.set("scene",0); root.set("scenes",scenes); root.set("nodes",nodes); root.set("meshes",meshes); root.set("skins",skins);
+  Json asset=Json::object(); asset.set("version","2.0"); asset.set("generator","UREN test character"); root.set("asset",asset); root.set("scene",0); root.set("scenes",scenes); root.set("nodes",nodes); root.set("meshes",meshes); root.set("skins",skins);
   root.set("animations",anims); Json bufs=Json::array(); Json b0=Json::object(); b0.set("uri","TestCharacter.bin"); b0.set("byteLength",(uint64_t)B.d.size()); bufs.push(b0); root.set("buffers",bufs); root.set("bufferViews",bufferViews); root.set("accessors",accessors);
   std::error_code ec; fs::create_directories(absDir,ec);
   { std::ofstream f(absDir+"/TestCharacter.bin",std::ios::binary); if(!f){ if(err)*err="cannot write TestCharacter.bin"; return false; } f.write((const char*)B.d.data(),(std::streamsize)B.d.size()); }

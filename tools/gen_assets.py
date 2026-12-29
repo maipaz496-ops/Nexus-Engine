@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerates NEXUS ENGINE image test fixtures (tests/data) and sample PBR textures (assets/textures).
+"""Regenerates UREN image test fixtures (tests/data) and sample PBR textures (assets/textures).
 
 Requires Python 3 + numpy + Pillow.  Run from the repo root:  python3 tools/gen_assets.py
 PNG fixtures are written by a small hand-rolled encoder so every filter type, Adam7 interlacing,

@@ -1,4 +1,4 @@
-BLOODLINE 2099 - calle de prueba de Nexus Engine 2 (Windows)
+BLOODLINE 2099 - calle de prueba de UREN 2 (Windows)
 
 1. Descomprimi todo el .zip en una carpeta.
 2. Abri BLOODLINE2099.exe. Si Windows avisa que no conoce el programa: Mas informacion, Ejecutar de todas formas.

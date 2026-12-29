@@ -1,4 +1,4 @@
-// NEXUS ENGINE - light springs for the bones of the hair: inertia, damping, gravity, wind, and spheres she does not let the locks through. No heap after build(), about 0.01 ms for 40 bones.
+// UREN - light springs for the bones of the hair: inertia, damping, gravity, wind, and spheres she does not let the locks through. No heap after build(), about 0.01 ms for 40 bones.
 #pragma once
 #include <cstddef>
 #include <vector>

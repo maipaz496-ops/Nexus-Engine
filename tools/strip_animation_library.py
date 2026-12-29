@@ -31,7 +31,7 @@ pa=add(P,'VEC3',5126,[0,0,0],[1e-3,1e-3,0]); na=add(N,'VEC3',5126); ja=add(J,'VE
 nodes=[dict(n) for n in j['nodes']]
 for n in nodes:
     if 'mesh' in n: n['mesh']=0
-out2={'asset':{'version':'2.0','generator':'NEXUS ENGINE animation library (mesh stripped)'},'scene':j.get('scene',0),'scenes':j['scenes'],'nodes':nodes,
+out2={'asset':{'version':'2.0','generator':'UREN animation library (mesh stripped)'},'scene':j.get('scene',0),'scenes':j['scenes'],'nodes':nodes,
  'meshes':[{'name':'stub','primitives':[{'attributes':{'POSITION':pa,'NORMAL':na,'JOINTS_0':ja,'WEIGHTS_0':wa},'indices':ia}]}],'skins':[skin],'animations':anims,'accessors':accs,'bufferViews':bvs,'buffers':[{'byteLength':len(out)}]}
 js=json.dumps(out2,separators=(',',':')).encode(); js+=b' '*((4-len(js)%4)%4)
 bn=bytes(out)+b'\0'*((4-len(out)%4)%4)
