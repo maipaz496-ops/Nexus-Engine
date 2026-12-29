@@ -1,0 +1,2 @@
+2026-12-29 19:20:09.799 Loodline[41062:110520] Royale rules: C# 14, .NET 10.0.16, iossimulator-x64
+com.aether.loodline: 41062
