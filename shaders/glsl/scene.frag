@@ -109,6 +109,8 @@ void addLight(vec3 L, vec3 radiance, vec3 N, vec3 V, float NoV, float a, vec3 f0
   spe += F_Schlick(f0, VoH) * (D_GGX(NoH, a) * V_SmithGGXCorrelated(NoV, NoL, a)) * radiance * NoL;
 }
 vec3 nxSky(vec3 d) { return mix(f.groundColor.rgb, mix(f.skyHorizon.rgb, f.skyZenith.rgb, saturate(d.y)), saturate(0.5 + d.y * 2.0)) * f.skyZenith.w; }
+// Ground of a painted terrain: every layer is seen at two sizes that take turns, so the eye finds no squares.
+vec3 nxGround(texture2D t, vec2 uv, float k) { vec2 r = vec2(uv.x * 0.809 - uv.y * 0.588, uv.x * 0.588 + uv.y * 0.809) * 0.43 + 0.37; return mix(SAMP2D(t, smp, uv).rgb, SAMP2D(t, smp, r).rgb, k); }
 struct Shaded { vec3 diffuse; vec3 specular; float alpha; vec3 N; float roughness; float reflectivity; };
 
 Shaded shadeSurface(bool frontFacing) {
@@ -120,8 +122,11 @@ Shaded shadeSurface(bool frontFacing) {
   #define NX_UV(slot) uvT[(uvSets >> (slot)) & 1u]
   vec4 base;
   if ((flags & kSplat) != 0u) {
-    vec4 wgt = SAMP2D(tBase, clampSmp, vUV); wgt /= max(wgt.x + wgt.y + wgt.z + wgt.w, 1e-4); vec2 tuv = vWorldPos.xz * m.uvTransform.xy;
-    base = vec4(SAMP2D(tNormal, smp, tuv).rgb * wgt.x + SAMP2D(tMetal, smp, tuv).rgb * wgt.y + SAMP2D(tRough, smp, tuv).rgb * wgt.z + SAMP2D(tAO, smp, tuv).rgb * wgt.w, 1.0) * m.baseColor;
+    vec4 wgt = SAMP2D(tBase, clampSmp, vUV); wgt /= max(wgt.x + wgt.y + wgt.z + wgt.w, 1e-4); vec2 wq = vWorldPos.xz + f.worldOrigin.xz, tuv = wq * m.uvTransform.xy;
+    float turn = smoothstep(0.38, 0.62, cnoise(wq * 0.11) * 0.6 + cnoise(wq * 0.31 + 7.0) * 0.4), broad = cnoise(wq * 0.017) * 0.6 + cnoise(wq * 0.052 + 31.0) * 0.4;
+    vec3 g0 = nxGround(tNormal, tuv, turn), g1 = nxGround(tMetal, tuv, turn), g2 = nxGround(tRough, tuv, turn), g3 = nxGround(tAO, tuv, turn);
+    vec4 hi = wgt + 0.55 * vec4(luminance(g0), luminance(g1), luminance(g2), luminance(g3)) * step(vec4(0.004), wgt); hi = max(hi - (max(max(hi.x, hi.y), max(hi.z, hi.w)) - 0.22), 0.0) * step(vec4(0.004), wgt); hi /= max(hi.x + hi.y + hi.z + hi.w, 1e-4);   // stones come through the grass, not a grey mist
+    base = vec4((g0 * hi.x + g1 * hi.y + g2 * hi.z + g3 * hi.w) * mix(vec3(0.80, 0.84, 0.86), vec3(1.16, 1.12, 1.04), broad), 1.0) * m.baseColor;
   } else base = SAMP2D(tBase, smp, NX_UV(kSlotBase)) * m.baseColor;
   vec3 emissive = SAMP2D(tEmissive, smp, NX_UV(kSlotEmissive)).rgb * m.emissive.rgb * m.emissive.w;
   s.alpha = base.a; s.roughness = 1.0; s.reflectivity = 0.0;
@@ -141,10 +146,13 @@ Shaded shadeSurface(bool frontFacing) {
     float strip = SAMP2D(tEmissive, smp, fuv).b; vec3 col = mix(wall, w.color * (1.0 - F) + mirror * F * mix(vec3(0.80, 0.93, 1.0), vec3(1.0), fr), w.glass) + tube * strip * mix(0.06, 0.85, night);
     s.diffuse = col; s.specular = vec3(0.0); s.roughness = mix(0.8, 0.1, w.glass); return s; }
   float metallic, roughness, ao;
-  if ((flags & kSplat) != 0u) { metallic = 1.0; roughness = 1.0; ao = 1.0; }
+  if ((flags & kSplat) != 0u) { metallic = 1.0; roughness = 1.0; ao = 1.0;
+    float near = 1.0 - smoothstep(12.0, 70.0, length(vWorldPos - f.cameraPos.xyz)), hl = luminance(base.rgb); vec3 sx = dFdx(vWorldPos), sy = dFdy(vWorldPos), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1);   // relief from the picture itself
+    vec3 slope = sign(det) * (dFdx(hl) * r1 + dFdy(hl) * r2) * (0.30 * near); N = normalize(abs(det) * N - slope); }
   else if ((flags & kPackedORM) != 0u) { vec3 orm = SAMP2D(tMetal, smp, NX_UV(kSlotMetal)).rgb; ao = orm.r; roughness = orm.g; metallic = orm.b; }
   else if ((flags & kMetalRoughGB) != 0u) { vec2 mr = SAMP2D(tMetal, smp, NX_UV(kSlotMetal)).gb; roughness = mr.x; metallic = mr.y; ao = SAMP2D(tAO, smp, NX_UV(kSlotAO)).r; }
   else { metallic = SAMP2D(tMetal, smp, NX_UV(kSlotMetal)).r; roughness = SAMP2D(tRough, smp, NX_UV(kSlotRough)).r; ao = SAMP2D(tAO, smp, NX_UV(kSlotAO)).r; }
+  if ((flags & kWater) != 0u) ao = 1.0;
   metallic = saturate(metallic * m.mrsn.x); roughness = clamp(roughness * m.mrsn.y, kMinRoughness, 1.0);
   ao = mix(1.0, ao, m.aoClip.x);
   if (f.aoParams.x > 0.5) ao *= SAMP2D(tSSAO, clampSmp, gl_FragCoord.xy * f.renderParams.xy).r;
@@ -251,9 +259,9 @@ Shaded shadeSurface(bool frontFacing) {
       vec3 seen = cityMirror(P + M * 0.05, Q, cnight, nxSky(Q), mix(f.groundColor.rgb, f.skyHorizon.rgb, 0.7) * f.skyZenith.w, ground ? mix(1.0, 0.25, wet) : 0.0); F *= ground ? film : 1.0; s.diffuse *= 1.0 - F; s.specular = s.specular * (1.0 - F) + seen * F; } }
   if ((flags & kWater) == 0u && f.waterCaustics.x > 0.5 && P.y < f.waterCaustics.y) {
     float wd = f.waterCaustics.y - P.y; float tc = f.cameraParams.y * 0.6; vec2 cp = P.xz * 0.7;
-    float c1 = 0.5 + 0.5 * sin(cp.x * 3.0 + sin(cp.y * 2.3 + tc) * 1.5 + tc), c2 = 0.5 + 0.5 * sin(cp.y * 3.4 + sin(cp.x * 2.1 - tc) * 1.7 - tc * 1.2);
-    float caus = pow(c1 * c2, 3.0) * 6.0 * exp(-wd * 0.3) * smoothstep(0.0, 0.25, wd) * saturate(N.y) * saturate(f.sunDir.y * 2.0);
-    s.diffuse += diffuseColor * f.sunColor.rgb * caus * f.waterCaustics.z * ao;
+    float c1 = cnoise(P.xz * 0.8 + f.worldOrigin.xz * 0.8 + tc * vec2(0.5, 0.35)), c2 = cnoise(P.xz * 1.25 + f.worldOrigin.xz * 1.25 - tc * vec2(0.4, 0.6));
+    float caus = pow(1.0 - abs(c1 + c2 - 1.0), 14.0) * 1.8 * exp(-wd * 0.3) * smoothstep(0.0, 0.25, wd) * saturate(N.y) * saturate(f.sunDir.y * 2.0);
+    s.diffuse += diffuseColor * f.sunColor.rgb * caus * f.waterCaustics.z * ao * (1.0 - smoothstep(25.0, 110.0, length(P - f.cameraPos.xyz)));
   }
   if ((flags & kWater) != 0u) {
     vec2 suv = gl_FragCoord.xy * f.renderParams.xy; vec2 dN = (N.xz - normalize(vNormal).xz);
@@ -270,7 +278,14 @@ Shaded shadeSurface(bool frontFacing) {
       float steep = 1.0 - normalize(vNormal).y; vec2 fp = vWorldPos.xz * 3.1 + f.cameraParams.y * vec2(0.4, 0.3);
       float breakup = 0.55 + 0.45 * sin(fp.x) * sin(fp.y * 1.3 + fp.x * 0.5);
       float foam = smoothstep(0.22, 0.45, steep) * breakup * (1.0 - saturate((length(vWorldPos - f.cameraPos.xyz) - 40.0) / 120.0));
-      s.diffuse = mix(s.diffuse, vec3(0.92, 0.96, 1.0) * (luminance(dif) + luminance(irradiance)) * 0.9, saturate(foam) * 0.8);
+      vec3 shore = SAMP2D(tAO, clampSmp, vUV).rgb;   // depth / 8 m, how much, how wide / 8 m (WaterSystem::fine)
+      if (shore.b < 0.98 && shore.r < 0.99) {
+        float deep = shore.r * 8.0, wide = max(shore.b * 8.0, 0.05), tm = f.cameraParams.y, far = smoothstep(60.0, 420.0, length(vWorldPos - f.cameraPos.xyz)); vec2 q = vWorldPos.xz + f.worldOrigin.xz;
+        float n1 = mix(cnoise(q * 0.55 + tm * vec2(0.10, 0.06)), 0.5, far), n2 = cnoise(q * 1.35 - tm * vec2(0.12, 0.17)), n3 = cnoise(q * 0.21 + 11.0 + tm * 0.05), web = mix(smoothstep(0.05 + 0.22 * n3, 0.0, abs(n1 + n2 - 1.0)), 0.35, far);
+        float rim = smoothstep(wide * 0.45, 0.0, deep + (n1 - 0.5) * wide * 0.35), roll = smoothstep(0.72, 1.0, sin(deep / wide * 7.0 + tm * 0.8 + (n1 - 0.5) * 3.0)) * smoothstep(wide * 1.7, wide * 0.3, deep) * mix(smoothstep(0.35, 0.65, n2), 0.5, far);
+        foam = max(foam, shore.g * saturate(rim * (0.45 + 0.55 * web) + roll * 0.7 + smoothstep(wide * 1.4, 0.0, deep) * web * 0.35)); s.alpha = max(s.alpha, saturate(foam)); }
+      vec3 white = irradiance; for (uint i = 0u; i < min(f.counts.x, 2u); i++) white += lights[i].color.rgb * (saturate(-lights[i].directionType.y) / kPI);
+      s.diffuse = mix(s.diffuse, vec3(0.86, 0.90, 0.92) * white, saturate(foam) * 0.92); s.specular *= 1.0 - 0.8 * saturate(foam);
     }
   }
   return s;

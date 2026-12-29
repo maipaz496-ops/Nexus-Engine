@@ -18,6 +18,7 @@ public:
   bool underwaterFx=true, caustics=true;           // Phase 4: tinted fog when the camera is under a body / sun light patterns on lit surfaces below the water level
   bool cameraUnderwater()const{ return camUnder_; }
   bool reflections=true, refraction=true; float reflectionScale=.5f;   // Stage 9.5: planar reflection (Medium+ quality) / refraction (High+) of the first visible body's level; the renderer only runs them while a water material is visible
+  bool fine=false;                                // a large body has small cells in its middle and wide ones at the rim, and the shader draws the foam of the shore from the depth (the AO slot of the material); before the first update
   float distanceScale=1.f;                        // governor: multiplies every body's animDistance (wave animation range)
   void update(const Camera& cam,double time);     // after TerrainSystem::update, before Renderer::render
   void reset();
@@ -38,7 +39,7 @@ public:
   const WaterStats& stats()const{ return stats_; }
   std::vector<std::string> issues()const{ return issues_; }
 private:
-  struct Body { WaterC applied; Vec3 centre{}; bool built=false; GpuMesh mesh; uint32_t dyn=0xFFFFFFFFu; Entity ent; MaterialHandle mat; TextureId tex; std::vector<Vertex> verts; int N=0;
+  struct Body { WaterC applied; Vec3 centre{}; bool built=false; GpuMesh mesh; uint32_t dyn=0xFFFFFFFFu; Entity ent; MaterialHandle mat; TextureId tex, deep; bool warp=false; std::vector<Vertex> verts; int N=0;
     uint64_t bakeTver=0; WaterC bakeC; Vec3 bakeCentre{}; bool baked=false; double pendingSince=0; bool pendingSet=false; double simTime=0; bool haveTime=false; WaveSet waves; float level=0; bool frozen=false; AABB bounds{};
     // Phase 5 river: centre-line samples (world), vertices as (along, across) with their rest position / level / flow
     struct RS { float x=0,z=0,y=0,fx=0,fz=0; }; bool river=false; float hw=0; int across=0, along=0; std::vector<RS> rs; std::vector<float> rx,rz,rl,rfx,rfz; float bx0=0,bz0=0,bsx=1,bsz=1; uint64_t builtTver=0;
@@ -49,6 +50,7 @@ private:
   struct Rip { float x=0,z=0,age=0,amp=0; }; struct ActorState { bool in=false; float wade=0, bub=0; };
   bool camUnder_=false, fogSaved_=false; FogSettings fogSaved_v; std::vector<Splash> bubbles_;
   Rip rip_[8]; std::unordered_map<ObjectId,ActorState> actors_; std::vector<Splash> splashes_; double lastTime_=-1;
+  static float spread(const Body& b,int i){ const float u=(float)i/(float)b.N; if(!b.warp) return u; const float t=2*u-1; return .5f+.5f*t*(.16f+.84f*t*t*t*t); }
   World& w_; terrain::TerrainSystem* terrain_; std::unordered_map<ObjectId,Body> bodies_; WaterStats stats_; std::vector<std::string> issues_; bool gc_=false;
 };
 }

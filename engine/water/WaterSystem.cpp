@@ -24,7 +24,7 @@ WaterSystem::WaterSystem(World& w,terrain::TerrainSystem* t):w_(w),terrain_(t){}
 WaterSystem::~WaterSystem(){ reset(); }
 void WaterSystem::unload(Body& b){
   Renderer& R=w_.renderer(); if(b.ent.valid()&&w_.scene().alive(b.ent)){ R.removeDrawablesFor(b.ent); w_.scene().destroy(b.ent); }
-  if(b.dyn!=0xFFFFFFFFu) R.destroyDynamicMesh(b.dyn); if(b.mesh.vb.valid()) R.releaseMesh(b.mesh); if(b.mat.valid()) R.materials().destroy(b.mat); if(b.tex.valid()) R.textures().release(b.tex); gc_=true;
+  if(b.dyn!=0xFFFFFFFFu) R.destroyDynamicMesh(b.dyn); if(b.mesh.vb.valid()) R.releaseMesh(b.mesh); if(b.mat.valid()) R.materials().destroy(b.mat); if(b.tex.valid()) R.textures().release(b.tex); if(b.deep.valid()) R.textures().release(b.deep); gc_=true;
   b.ent=Entity{}; b.mesh=GpuMesh{}; b.mat={}; b.tex={}; b.dyn=0xFFFFFFFFu; b.built=false; b.baked=false; b.verts.clear(); b.haveTime=false; }
 void WaterSystem::reset(){ for(auto& r:rip_) r=Rip{}; actors_.clear(); splashes_.clear(); bubbles_.clear(); if(fogSaved_){ w_.renderer().settings.fog=fogSaved_v; fogSaved_=false; } camUnder_=false; lastTime_=-1; for(auto& kv:bodies_) unload(kv.second); bodies_.clear(); w_.renderer().textures().collectGarbage(); stats_=WaterStats{}; }
 void WaterSystem::build(ObjectId id,Body& b,const WaterC& c,Vec3 centre){
@@ -47,31 +47,33 @@ void WaterSystem::build(ObjectId id,Body& b,const WaterC& c,Vec3 centre){
     for(int j=0;j+1<b.along;j++) for(int i=0;i+1<M;i++){ uint32_t a=j*M+i, bq=a+1, cq=a+M, d=cq+1; m.indices.insert(m.indices.end(),{a,cq,bq,bq,cq,d}); }
     b.level=sm.empty()?centre.y:sm.front().y; }
   else {
-    m.vertices.resize((size_t)(N+1)*(N+1)); b.bx0=centre.x-c.sizeX*.5f; b.bz0=centre.z-c.sizeZ*.5f; b.bsx=c.sizeX; b.bsz=c.sizeZ;
+    b.warp=fine&&std::max(c.sizeX,c.sizeZ)>600.f; m.vertices.resize((size_t)(N+1)*(N+1)); b.bx0=centre.x-c.sizeX*.5f; b.bz0=centre.z-c.sizeZ*.5f; b.bsx=c.sizeX; b.bsz=c.sizeZ;
     const float x0=centre.x-c.sizeX*.5f, z0=centre.z-c.sizeZ*.5f;
-    for(int j=0;j<=N;j++) for(int i=0;i<=N;i++){ Vertex& v=m.vertices[(size_t)j*(N+1)+i]; v=Vertex{}; v.px=x0+c.sizeX*i/N; v.py=centre.y; v.pz=z0+c.sizeZ*j/N; v.ny=1; v.u=(float)i/N; v.v=(float)j/N; v.tx=0; v.tw=1; }
+    for(int j=0;j<=N;j++) for(int i=0;i<=N;i++){ Vertex& v=m.vertices[(size_t)j*(N+1)+i]; v=Vertex{}; v.u=spread(b,i); v.v=spread(b,j); v.px=x0+c.sizeX*v.u; v.py=centre.y; v.pz=z0+c.sizeZ*v.v; v.ny=1; v.tx=0; v.tw=1; }
     for(int j=0;j<N;j++) for(int i=0;i<N;i++){ uint32_t a=j*(N+1)+i, bq=a+1, cq=a+(N+1), d=cq+1; m.indices.insert(m.indices.end(),{a,cq,bq,bq,cq,d}); } }
   m.computeBounds(); b.mesh=R.uploadMesh(m); b.verts=m.vertices; b.dyn=R.createDynamicMesh(m.vertices.size()); b.ent=w_.scene().create("water_"+std::to_string(id));
   b.mat=R.materials().createMaterial("Water_"+std::to_string(id),BlendMode::Translucent,true,kSwitchWater);
   Drawable d; d.mesh=b.mesh; d.entity=b.ent; d.material=b.mat; d.castShadows=c.castShadows; d.dyn=b.dyn; R.add(d); b.built=true; b.applied=c; stats_.rebuilds++; b.haveTime=false; }
 void WaterSystem::fillVertices(Body& b,const WaterC& c,double t){
   const int N=b.N; const float x0=b.centre.x-c.sizeX*.5f, z0=b.centre.z-c.sizeZ*.5f; AABB bb; bb.min={1e30f,1e30f,1e30f}; bb.max={-1e30f,-1e30f,-1e30f};
-  for(size_t k=0;k<b.verts.size();k++){ Vertex& v=b.verts[k]; float rx,rz,lv; if(b.river){ rx=b.rx[k]; rz=b.rz[k]; lv=b.rl[k]; } else { int j=(int)(k/(size_t)(N+1)), i=(int)(k%(size_t)(N+1)); rx=x0+c.sizeX*i/N; rz=z0+c.sizeZ*j/N; lv=b.centre.y; }
-    Vec3 d,n; b.waves.eval(rx,rz,t,d,&n); v.px=rx+d.x; v.py=lv+d.y; v.pz=rz+d.z; v.nx=n.x; v.ny=n.y; v.nz=n.z; v.tx=b.river?b.rfx[k]:0.f; v.ty=0; v.tz=b.river?b.rfz[k]:0.f; v.tw=1;
+  for(size_t k=0;k<b.verts.size();k++){ Vertex& v=b.verts[k]; float rx,rz,lv,calm=1; if(b.river){ rx=b.rx[k]; rz=b.rz[k]; lv=b.rl[k]; } else { int j=(int)(k/(size_t)(N+1)), i=(int)(k%(size_t)(N+1)); rx=x0+c.sizeX*v.u; rz=z0+c.sizeZ*v.v; lv=b.centre.y; if(b.warp){ const float su=std::fabs(2*v.u-1), sv=std::fabs(2*v.v-1); calm=1.f-sm(.10f,.55f,std::max(su,sv)); } }
+    Vec3 d,n; b.waves.eval(rx,rz,t,d,&n); if(calm<1){ d=d*calm; n=normalize(Vec3{n.x*calm,n.y,n.z*calm}); }      /* wide cells cannot carry the waves */ v.px=rx+d.x; v.py=lv+d.y; v.pz=rz+d.z; v.nx=n.x; v.ny=n.y; v.nz=n.z; v.tx=b.river?b.rfx[k]:0.f; v.ty=0; v.tz=b.river?b.rfz[k]:0.f; v.tw=1;
     bb.min={std::min(bb.min.x,v.px),std::min(bb.min.y,v.py),std::min(bb.min.z,v.pz)}; bb.max={std::max(bb.max.x,v.px),std::max(bb.max.y,v.py),std::max(bb.max.z,v.pz)}; }
   b.bounds=bb; b.simTime=t; b.haveTime=true; }
 void WaterSystem::bake(ObjectId id,Body& b,const WaterC& c,Vec3 centre){
-  Renderer& R=w_.renderer(); const int N=c.bakeResolution; Image im; im.width=im.height=(uint32_t)N; im.pixels.resize((size_t)N*N*4); terrain::GroundSampler gs; if(terrain_) gs=terrain_->sampler();
+  Renderer& R=w_.renderer(); const int N=c.bakeResolution; Image im; im.width=im.height=(uint32_t)N; im.pixels.resize((size_t)N*N*4); Image dp; if(fine){ dp.width=dp.height=im.width; dp.pixels.resize(im.pixels.size()); } terrain::GroundSampler gs; if(terrain_) gs=terrain_->sampler();
   const float x0=b.bx0, z0=b.bz0, sx=b.bsx, sz=b.bsz;
   for(int j=0;j<N;j++) for(int i=0;i<N;i++){
     float x=x0+(i+.5f)/N*sx, z=z0+(j+.5f)/N*sz, gy; float depth=c.depthFade*2.f; float lvl=centre.y; float edge=1.f; if(b.river){ float d; b.riverNear(x,z,lvl,d); edge=1.f-sm(.72f,1.f,d/b.hw); if(d>b.hw*1.001f) edge=0.f; }
     if(!gs.empty()&&gs.sample(x,z,gy)) depth=lvl-gy;
-    float r=0,g=0,bl=0,a=0;
+    if(fine){ uint8_t* q=&dp.pixels[((size_t)j*N+i)*4]; q[0]=(uint8_t)std::lround(std::clamp(depth/8.f,0.f,1.f)*255); q[1]=(uint8_t)std::lround(std::clamp(c.foamAmount,0.f,1.f)*255*edge); q[2]=(uint8_t)std::lround(std::clamp(c.foamWidth/8.f,0.f,.95f)*255); q[3]=255; }
+    float r=0,g=0,bl=0,a=0; if(fine&&depth<=0) depth=1e-3f;      // the shore is where the ground comes out, not where a pixel of this picture ends
     if(depth>0){ float t=sm(0.f,c.depthFade,depth); r=c.shallowColor.x+(c.deepColor.x-c.shallowColor.x)*t; g=c.shallowColor.y+(c.deepColor.y-c.shallowColor.y)*t; bl=c.shallowColor.z+(c.deepColor.z-c.shallowColor.z)*t; a=c.shallowOpacity+(c.deepOpacity-c.shallowOpacity)*t;
-      if(c.foamWidth>0&&c.foamAmount>0){ float f=(1.f-sm(0.f,c.foamWidth,depth))*c.foamAmount; f*=.55f+.45f*vn(x*.8f,z*.8f); f=sm(.12f,.6f,f); r+=(c.foamColor.x-r)*f; g+=(c.foamColor.y-g)*f; bl+=(c.foamColor.z-bl)*f; a=std::max(a,f*.95f); } }
+      if(!fine&&c.foamWidth>0&&c.foamAmount>0){ float f=(1.f-sm(0.f,c.foamWidth,depth))*c.foamAmount; f*=.55f+.45f*vn(x*.8f,z*.8f); f=sm(.12f,.6f,f); r+=(c.foamColor.x-r)*f; g+=(c.foamColor.y-g)*f; bl+=(c.foamColor.z-bl)*f; a=std::max(a,f*.95f); } }
     a*=edge; uint8_t* q=&im.pixels[((size_t)j*N+i)*4]; q[0]=b8(r); q[1]=b8(g); q[2]=b8(bl); q[3]=b8(a); }
   TextureId nt=R.textures().create("water/"+std::to_string(id)+"/"+std::to_string(stats_.bakes)+"#"+std::to_string(b.bakeTver),im,TextureUsage::BaseColor);
   if(b.mat.valid()&&nt.valid()){ R.materials().setTexture(b.mat,TextureSlot::BaseColor,nt); R.materials().setColor(b.mat,"BaseColor",1.f,1.f,1.f); R.materials().setScalar(b.mat,"Opacity",1.f); R.materials().setScalar(b.mat,"Roughness",c.roughness); R.materials().setScalar(b.mat,"Specular",c.specular); }
+  if(fine){ TextureId dt=R.textures().create("water/"+std::to_string(id)+"/"+std::to_string(stats_.bakes)+"#"+std::to_string(b.bakeTver)+"d",dp,TextureUsage::Data); if(b.mat.valid()&&dt.valid()) R.materials().setTexture(b.mat,TextureSlot::AmbientOcclusion,dt); if(b.deep.valid()) R.textures().release(b.deep); b.deep=dt; }
   if(b.tex.valid()) R.textures().release(b.tex); b.tex=nt; b.baked=true; b.bakeC=c; b.bakeCentre=centre; gc_=true; stats_.bakes++; }
 
 void WaterSystem::ripple(Vec3 pos,float amp){

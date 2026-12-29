@@ -2108,6 +2108,28 @@
    "spv": "spv/fs_masked_gb.spv",
    "stage": "fragment"
   },
+  "fs_mip": {
+   "bindings": [
+    {
+     "binding": 0,
+     "name": "tSrc",
+     "set": 2,
+     "type": "sampled_image"
+    },
+    {
+     "binding": 0,
+     "name": "smp",
+     "set": 3,
+     "type": "sampler"
+    }
+   ],
+   "defines": [],
+   "entry": "main",
+   "source": "shaders/glsl/mip.frag",
+   "specialization": [],
+   "spv": "spv/fs_mip.spv",
+   "stage": "fragment"
+  },
   "fs_motion_blur": {
    "bindings": [
     {

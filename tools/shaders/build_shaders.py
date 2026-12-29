@@ -27,7 +27,7 @@ SHADERS = {
   "fs_ssao": ("ssao.frag", []), "fs_ssao_blur": ("ssao_blur.frag", []),
   "fs_bloom_prefilter": ("bloom.frag", ["NX_PREFILTER"]), "fs_bloom_down": ("bloom.frag", ["NX_DOWN"]), "fs_bloom_up": ("bloom.frag", ["NX_UP"]),
   "fs_dof": ("dof.frag", []), "fs_motion_blur": ("motion_blur.frag", []), "fs_ssr": ("ssr.frag", []), "fs_volfog": ("volfog.frag", []),
-  "fs_tonemap": ("tonemap.frag", []), "fs_fxaa": ("fxaa.frag", []), "fs_present": ("present.frag", []), "fs_sharpen": ("sharpen.frag", []),
+  "fs_tonemap": ("tonemap.frag", []), "fs_fxaa": ("fxaa.frag", []), "fs_present": ("present.frag", []), "fs_mip": ("mip.frag", []), "fs_sharpen": ("sharpen.frag", []),
   "vs_debug_line": ("debug_line.vert", []), "fs_debug_line": ("debug_line.frag", []),
   "vs_ui": ("ui.vert", []), "fs_ui": ("ui.frag", []), "vs_studio": ("studio.vert", []), "fs_studio": ("studio.frag", []),
   "vs_particle": ("particle.vert", []), "fs_particle": ("particle.frag", []),
