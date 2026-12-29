@@ -1,0 +1,1 @@
+Ropa guardada. vestido_blanco.glb: ella con el vestido blanco y la cara anterior (se usa copiandolo sobre royale/assets/models/callejera.glb). El conjunto nuevo sale de royale/tools/vestir.sh.

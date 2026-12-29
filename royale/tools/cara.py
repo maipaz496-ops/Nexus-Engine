@@ -25,7 +25,7 @@ def field(P):
     x, y, z = np.abs(P[..., 0]), P[..., 1], P[..., 2]; w, f, b = WIDE(y), FRONT(y), BACK(y); mid = .012 + .030 * ss(1.55, 1.49, y); p = 2.35 - .25 * ss(1.52, 1.495, y)
     d = np.where(z > mid, (z - mid) / np.maximum(f - mid, 1e-3), (mid - z) / np.maximum(mid - b, 1e-3)); q = np.where(z > mid, p, 2.1); s = (np.maximum(x / np.maximum(w, 1e-3), 1e-6) ** q + np.maximum(d, 1e-6) ** q) ** (1 / q); head = (s - 1) * np.minimum(w, .06)
     jaw = 1.4930 + .034 * ss(.085, .012, z) + .010 * ss(.02, -.04, z) + .10 * np.maximum(x - .035, 0) - y      # the underside, rising to the ears
-    neck = np.sqrt((x / .0355) ** 2 + ((z - (.004 - .10 * (y - 1.45))) / .0385) ** 2) - 1; neck = neck * .036 + .5 * np.maximum(y - 1.535, 0); h = smax(head, jaw, .009); k = .010; t = np.clip(.5 + .5 * (neck - h) / k, 0, 1); v = neck * (1 - t) + h * t - k * t * (1 - t)
+    neck = np.sqrt((x / .0355) ** 2 + ((z - (.003 + .09 * (y - 1.45))) / .0350) ** 2) - 1; neck = neck * .035 + .5 * np.maximum(y - 1.535, 0); h = smax(head, jaw, .009); k = .010; t = np.clip(.5 + .5 * (neck - h) / k, 0, 1); v = neck * (1 - t) + h * t - k * t * (1 - t)
     fz = ss(.05, .08, z); u = y - EY      # what stands out of it: nose, lips, chin; the hollows of the eyes
     ridge = np.interp(u, [-.0415, -.0385, -.0355, -.0320, -.0260, -.0170, -.0060, .004], [0, .0022, .0066, .0084, .0056, .0024, .0008, 0]); wd = np.interp(u, [-.040, -.034, -.024, 0], [.0052, .0050, .0040, .0046]); v = v - fz * ridge * np.exp(-(x / wd) ** 2 * .75)
     v = v - fz * (.0016 * G(u, -.0585, .0026) * G(x, 0, .0070) + .0011 * G(u, -.0525, .0018) * G(x, 0, .0085) - .0005 * G(u, -.0553, .0012) * G(x, 0, .0080) - .0009 * G(u, -.0660, .0030) * G(x, 0, .009)); v = v + fz * .0034 * np.exp(-(((x - EX - .001) / .019) ** 2 + ((u + .001) / .0125) ** 2) ** 1.3)
@@ -37,9 +37,9 @@ def reach(d):      # along rays from the middle of the head: where they leave it
     return .5 * (a + b)
 def warp(n, middle, tight):      # more columns where the face is
     t = np.linspace(-1, 1, n); return (t * (1 - tight) + tight * t ** 3) if middle else t
-COL, ROW = 121, 111; tu = warp(COL, True, .55); th = tu * np.pi; vv = np.linspace(0, 1, ROW); lat = np.interp(vv, np.linspace(0, 1, 9), np.radians([90, 58, 36, 19, 4, -12, -30, -58, -84])); lat = cv2.GaussianBlur(np.concatenate([np.full(9, lat[0]), lat, np.full(9, lat[-1])])[None], (0, 0), 2.)[0][9:-9]; lat[0] = np.pi / 2
+COL, ROW = (101, 91) if N_ > 1024 else (81, 73); tu = warp(COL, True, .55); th = tu * np.pi; vv = np.linspace(0, 1, ROW); lat = np.interp(vv, np.linspace(0, 1, 9), np.radians([90, 58, 36, 19, 4, -12, -30, -58, -84])); lat = cv2.GaussianBlur(np.concatenate([np.full(9, lat[0]), lat, np.full(9, lat[-1])])[None], (0, 0), 2.)[0][9:-9]; lat[0] = np.pi / 2
 D = np.stack(np.broadcast_arrays(np.sin(th)[None] * np.cos(lat)[:, None], np.sin(lat)[:, None], np.cos(th)[None] * np.cos(lat)[:, None]), -1); T = reach(D); P = C + D * T[..., None]
-low = 1.398; under = P[..., 1] < low; P[under] = (C + D * np.minimum(T, (low - C[1]) / np.minimum(D[..., 1], -1e-3))[..., None])[under]
+low = 1.392; under = P[..., 1] < low; P[under] = (C + D * np.minimum(T, (low - C[1]) / np.minimum(D[..., 1], -1e-3))[..., None])[under]
 u_, v_ = np.meshgrid(.5 + .5 * np.linspace(-1, 1, COL) * .996, .004 + .992 * vv); UV = np.stack([u_, v_], -1); idx = np.arange(COL * ROW).reshape(ROW, COL); a, b, c, d = idx[:-1, :-1].ravel(), idx[:-1, 1:].ravel(), idx[1:, :-1].ravel(), idx[1:, 1:].ravel(); F = np.concatenate([np.stack([a, c, b], 1), np.stack([b, c, d], 1)]); P, UV = P.reshape(-1, 3), UV.reshape(-1, 2); F = F[(P[F][:, :, 1].max(1) > low + 1e-4)]
 # ---------------------------------------------------------------- the eyes: curves in millimetres from the pupil, x outwards
 UP = np.array([(-13.4, -4.8), (-11.6, 1.0), (-8.6, 5.0), (-3.0, 7.9), (4.4, 8.5), (11.4, 7.1), (17.2, 3.9), (21.0, -.6)]); DOWN = np.array([(-13.4, -4.8), (-9.6, -8.0), (-4.4, -10.2), (2.6, -11.1), (10.4, -10.0), (16.6, -6.6), (21.0, -.6)])
@@ -61,7 +61,7 @@ def finer(P, UV, F, pick):      # triangles of the eye region cut in four, their
         while not (q[r] >= 0 and (c == 1 or q[(r + 1) % 3] >= 0)): r += 1
         t, q = np.roll(t, -r), np.roll(q, -r); out += [(t[0], q[0], t[2]), (q[0], t[1], t[2])] if c == 1 else [(q[0], t[1], q[1]), (t[0], q[0], t[2]), (q[0], q[1], t[2])]
     return P, UV, np.array(out)
-for r in (9., 4.):
+for r in ((7., 2.6) if N_ > 1024 else (6.,)):
     x, y = eye_mm(P); front = P[:, 2] > .04; dd = np.where(front, dist(x, y), 99.); P, UV, F = finer(P, UV, F, (np.abs(dd[F]) < r).any(1))
 def clip(P, UV, F, g):      # what lies in the opening goes, cut exactly along its edge
     keep = g > 0; P, UV, g = list(P), list(UV), list(g); made = {}; out = []; rim = []

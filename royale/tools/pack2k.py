@@ -26,8 +26,8 @@ def arms():      # baked at 3072 x 1536 already: 4x4, they are always on the scr
     A = np.load(os.environ.get('FORJA', '/tmp/fj') + '/skin.npz')
     for k, s, q in (('c', '', 'c'), ('orm', '_orm', 'm'), ('n', '_n', 'n')): cv2.imwrite(f'{HD}/forja{s}.{q}.png', (np.clip(A[k].astype('f4'), 0, 1) * 255 + .5).astype('u1')[..., ::-1])
 def her():
-    """painted at 2048 (ella.py), modelled in Blender with four times the triangles on the skin (esculpe.py), and her pictures kept inside the GLB as ASTC"""
-    run(H + '/ella.py', HD + '/ella.glb'); run(H + '/esculpe.py', HD + '/ella.glb', HD + '/callejera.glb', '1', '2048'); glb(HD + '/callejera.glb', O + '/callejera.glb')
+    """painted at 2048 (ella.py), modelled in Blender with four times the triangles on the skin (esculpe.py), dressed (ropa.py), with her drawn face (cara.py), and her pictures kept inside the GLB as ASTC"""
+    run(H + '/ella.py', HD + '/ella.glb'); run(H + '/esculpe.py', HD + '/ella.glb', HD + '/cuerpo.glb', '1', '2048'); run(H + '/ropa.py', HD + '/cuerpo.glb', HD + '/vestida.glb', '1', '2048'); run(H + '/cara.py', HD + '/vestida.glb', HD + '/callejera.glb', '2048'); glb(HD + '/callejera.glb', O + '/callejera.glb')
 def glb(src, dst):
     import io, json; from PIL import Image
     b = open(src, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + n]); B = b[28 + n:]; use = {}
@@ -36,7 +36,7 @@ def glb(src, dst):
         for t, k in ((p.get('baseColorTexture'), 'c'), (p.get('metallicRoughnessTexture'), 'm'), (m.get('normalTexture'), 'n')):
             if t: use[J['textures'][t['index']]['source']] = k
     V = [B[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']] for v in J['bufferViews']]
-    def one(i): im = J['images'][i]; k = use.get(i, 'c'); a = np.asarray(Image.open(io.BytesIO(V[im['bufferView']]))); q = 4 if k == 'n' or a.shape[2] == 4 or 'cabeza' in im['name'] or 'ojos' in im['name'] else 6; V[im['bufferView']] = astc(a, k, q); im['mimeType'] = 'image/ktx'; print(f"{im['name']:24s} {a.shape[1]} x {a.shape[0]}  {len(V[im['bufferView']]) / 1048576:.1f} MB", flush=True)
+    def one(i): im = J['images'][i]; k = use.get(i, 'c'); a = np.asarray(Image.open(io.BytesIO(V[im['bufferView']]))); q = 4 if k == 'n' or a.shape[2] == 4 or any(w in im['name'] for w in ('cabeza', 'ojos', 'vestido_base')) else 6; V[im['bufferView']] = astc(a, k, q); im['mimeType'] = 'image/ktx'; print(f"{im['name']:24s} {a.shape[1]} x {a.shape[0]}  {len(V[im['bufferView']]) / 1048576:.1f} MB", flush=True)
     with ThreadPoolExecutor(2) as p: list(p.map(one, range(len(J['images']))))
     out = bytearray()
     for v, d in zip(J['bufferViews'], V): out.extend(b'\0' * (-len(out) % 4)); v.update(byteOffset=len(out), byteLength=len(d)); out.extend(d)
