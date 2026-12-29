@@ -559,12 +559,13 @@ void World::applyAssetToMaterial(const MaterialAsset& a,MaterialHandle h,const s
   L.setVector(h,"UVTiling",a.uvTiling,2); L.setVector(h,"UVOffset",a.uvOffset,2);
   L.setBlendMode(h,a.blend); L.setTwoSided(h,a.twoSided);
   L.setScalar(h,"Detail",a.detail); L.setScalar(h,"Sheen",a.sheen); L.setScalar(h,"Aniso",a.aniso); L.setScalar(h,"Soft",a.soft);
+  const bool packed=!a.textures[(int)TextureSlot::Metallic].empty()&&a.textures[(int)TextureSlot::Metallic]==a.textures[(int)TextureSlot::Roughness];      // one picture for shade, roughness and metal
   const uint32_t kind=materialKindSwitches(a.kind); if(kind) L.setScalar(h,"EmissiveIntensity",0.f);      // those shaders keep other things in the emissive values
   MaterialHandle src; if(const size_t cut=a.inherit.rfind('#');cut!=std::string::npos){ const ModelHandle mh=assets_.find(AssetManager::canonicalPath(resolve(a.inherit.substr(0,cut)))); const ModelAsset* ma=mh.valid()?assets_.get(mh):nullptr; const size_t i=(size_t)std::strtoul(a.inherit.c_str()+cut+1,nullptr,10); if(ma&&i<ma->materials.size()) src=ma->materials[i]; }
-  L.setSwitches(h,kind|(src.valid()&&a.textures[(int)TextureSlot::Metallic].empty()?L.switches(src)&(kSwitchPackedORM|kSwitchMetalRoughGB):0u)|(src.valid()&&a.textures[(int)TextureSlot::Normal].empty()?L.switches(src)&kSwitchNormalGreenDown:0u));
+  L.setSwitches(h,kind|(packed?(uint32_t)kSwitchPackedORM:0u)|(src.valid()&&a.textures[(int)TextureSlot::Metallic].empty()?L.switches(src)&(kSwitchPackedORM|kSwitchMetalRoughGB):0u)|(src.valid()&&a.textures[(int)TextureSlot::Normal].empty()?L.switches(src)&kSwitchNormalGreenDown:0u));
   const std::vector<std::string> prevMissing=e.missingTextures; e.missingTextures.clear();
   for(uint32_t i=0;i<kTextureSlotCount;i++){
-    const std::string& path=a.textures[i];
+    const std::string& path=a.textures[i]; if(packed&&(i==(uint32_t)TextureSlot::Roughness||i==(uint32_t)TextureSlot::AmbientOcclusion)){ L.clearTexture(h,(TextureSlot)i); continue; }
     if(path.empty()){
       if(i==(uint32_t)TextureSlot::Emissive&&bindKindGrain(L,h,a.kind,a.preset)) {}
       else if(src.valid()&&!(kind&&i==(uint32_t)TextureSlot::Emissive)) L.setTexture(h,(TextureSlot)i,L.texture(src,(TextureSlot)i),L.textureUVSet(src,(TextureSlot)i));

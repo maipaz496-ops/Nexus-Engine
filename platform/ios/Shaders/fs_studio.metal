@@ -55,7 +55,15 @@ fragment fs_studio_out fs_studio(fs_studio_in in [[stage_in]], constant NxClip& 
     {
         discard_fragment();
     }
-    float4 c = in.vColor * tTex.sample(smp, in.vUV, level(0.0));
+    float4 t = tTex.sample(smp, in.vUV, level(0.0));
+    float4 _77 = t;
+    float4 _82 = t;
+    float4 _95 = t;
+    float3 _98 = mix(_77.xyz / float3(12.9200000762939453125), pow((_82.xyz + float3(0.054999999701976776123046875)) / float3(1.05499994754791259765625), float3(2.400000095367431640625)), step(float3(0.040449999272823333740234375), _95.xyz));
+    t.x = _98.x;
+    t.y = _98.y;
+    t.z = _98.z;
+    float4 c = in.vColor * t;
     out.outColor = float4(c.xyz * c.w, c.w);
     return out;
 }

@@ -52,6 +52,7 @@
 #define I_INFO "\xef\x81\x9a"
 #define I_AREA "\xef\x87\xbe"
 #define I_BRUSH "\xef\x87\xbc"
+#define I_GRID "\xef\x80\x8a"
 #define I_FOCUS "\xef\x81\x9b"
 #define I_CIRCLE "\xef\x84\x91"
 #define I_SQUARE "\xef\x83\x88"
