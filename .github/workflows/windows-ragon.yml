@@ -18,7 +18,7 @@ jobs:
         run: |
           cmake -S . -B b -DCMAKE_TOOLCHAIN_FILE=$PWD/studio/windows/mingw.cmake -DCMAKE_BUILD_TYPE=Release -DNX_BUILD_TESTS=OFF -DNX_CXX_STANDARD=20
           cmake --build b -j4 --target ragon ragon_preview; x86_64-w64-mingw32-strip b/studio/*.exe
-          NX_NO_SPV=1 studio/tools/reunir.sh $PWD/prog/datos; rm -rf prog/datos/shaders; cp b/studio/RAGON.exe studio/windows/LEEME.txt prog/; cp b/studio/ragon_preview.exe .; ls -la prog
+          NX_NO_SPV=1 bash studio/tools/reunir.sh $PWD/prog/datos; rm -rf prog/datos/shaders; cp b/studio/RAGON.exe studio/windows/LEEME.txt prog/; cp b/studio/ragon_preview.exe .; ls -la prog
       - uses: actions/upload-artifact@v4
         with: { name: half, path: "prog\nragon_preview.exe", compression-level: 1, retention-days: 2 }
   windows:
