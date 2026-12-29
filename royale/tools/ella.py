@@ -235,14 +235,16 @@ for cell in range(8):      # fine hairs that come loose and cross the gaps, each
             X = np.floor(cx).astype(int) + q; ok = (X >= 0) & (X < 256); a = np.clip(w + .5 - abs(X + .5 - cx - .5), 0, 1)[ok]; yy, xx = y0 + y[ok], x0 + X[ok]; new = a > F16[yy, xx, 3]; src = F16[y0 + 60, x0 + int(x), :3]; F16[yy[new], xx[new], :3] = src * k; O17[yy[new], xx[new]] = (idv, .56, .12); F16[yy, xx, 3] = np.maximum(F16[yy, xx, 3], a)
 images[16], images[17] = F16, O17
 # ---- the locks: rows of a ribbon through a curve, more of them where it turns
-def ribbons(name, most=3, turn=.24):
+def ribbons(name, most=4, turn=.17):
     d = prims[name]; P = d['POSITION']; F = d['F']; e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]]]); nc, l = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(P),) * 2), directed=False); U = d['TEXCOORD_0']; W = np.zeros((len(P), len(S['joints'])), 'f4'); np.add.at(W, (np.arange(len(P))[:, None], d['JOINTS_0']), d['WEIGHTS_0']); A = np.concatenate([P, d['NORMAL'], U, d['TEXCOORD_1'], W], 1).astype('f8'); V, T, base, kept = [], [], 0, 0; fl = l[F[:, 0]]; order = np.argsort(l, kind='stable'); cut = np.searchsorted(l[order], np.arange(nc + 1)); fo = np.argsort(fl, kind='stable'); fc = np.searchsorted(fl[fo], np.arange(nc + 1))
     for c in range(nc):
         i = order[cut[c]:cut[c + 1]]; f = F[fo[fc[c]:fc[c + 1]]]; key = np.round(U[i, 1], 4); rows = np.unique(key); cols = np.unique(np.round(U[i, 0], 4)); R, C = len(rows), len(cols); grid = None
         if R * C == len(i) and R > 2:
             o = np.lexsort((np.round(U[i, 0], 4), key)); g = i[o].reshape(R, C); grid = g if np.allclose(U[g, 1], U[g, 1][:, :1], atol=2e-4) else None
         if grid is None: V.append(A[i]); m = np.full(len(P), -1); m[i] = np.arange(len(i)) + base; T.append(m[f]); base += len(i); kept += 1; continue
-        X = A[grid]; mid = X[:, :, :3].mean(1); s = np.diff(mid, axis=0); s /= np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-9); ang = np.arccos(np.clip((s[1:] * s[:-1]).sum(1), -1, 1)); an = np.concatenate([[0], ang, [0]]); Y = [X[0]]
+        X = A[grid]; Q = X[:, :, 10:]      # the pull of the bones changes little by little down the lock, not from one row to the next
+        for _ in range(2): Q[1:-1] = .25 * Q[:-2] + .5 * Q[1:-1] + .25 * Q[2:]
+        mid = X[:, :, :3].mean(1); s = np.diff(mid, axis=0); s /= np.maximum(np.linalg.norm(s, axis=1, keepdims=True), 1e-9); ang = np.arccos(np.clip((s[1:] * s[:-1]).sum(1), -1, 1)); an = np.concatenate([[0], ang, [0]]); Y = [X[0]]
         for r in range(R - 1):
             k = int(np.clip(np.ceil(max(an[r], an[r + 1]) / turn), 1, most)); p0, p1, p2, p3 = X[max(r - 1, 0)], X[r], X[r + 1], X[min(r + 2, R - 1)]; d1, d0, d2 = (np.linalg.norm((b - a)[:, :3], axis=1).mean() + 1e-6 for a, b in ((p1, p2), (p0, p1), (p2, p3)))
             m1 = ((p2 - p1) / d1 * d0 + (p1 - p0) / max(d0, 1e-5) * d1) / (d0 + d1) if r else (p2 - p1) / d1; m2 = ((p3 - p2) / max(d2, 1e-5) * d1 + (p2 - p1) / d1 * d2) / (d1 + d2) if r < R - 2 else (p2 - p1) / d1
