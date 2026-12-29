@@ -17,10 +17,10 @@ jobs:
       - name: The program, with DirectX 12
         run: |
           cmake -S . -B b -DCMAKE_TOOLCHAIN_FILE=$PWD/studio/windows/mingw.cmake -DCMAKE_BUILD_TYPE=Release -DNX_BUILD_TESTS=OFF -DNX_CXX_STANDARD=20
-          cmake --build b -j4 --target ragon ragon_preview; x86_64-w64-mingw32-strip b/studio/*.exe
-          NX_NO_SPV=1 bash studio/tools/reunir.sh $PWD/prog/datos; rm -rf prog/datos/shaders; cp b/studio/RAGON.exe studio/windows/LEEME.txt prog/; cp b/studio/ragon_preview.exe .; ls -la prog
+          cmake --build b -j4 --target ragon ragon_juego ragon_preview; x86_64-w64-mingw32-strip b/studio/*.exe
+          NX_NO_SPV=1 bash studio/tools/reunir.sh $PWD/prog/datos; rm -rf prog/datos/shaders; cp b/studio/RAGON.exe studio/windows/LEEME.txt prog/; cp b/studio/ragon_preview.exe b/studio/juego.exe .; ls -la prog
       - uses: actions/upload-artifact@v4
-        with: { name: half, path: "prog\nragon_preview.exe", compression-level: 1, retention-days: 2 }
+        with: { name: half, path: "prog\nragon_preview.exe\njuego.exe", compression-level: 1, retention-days: 2 }
   windows:
     needs: build
     runs-on: windows-latest
@@ -31,6 +31,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: half }
       - run: python tools/shaders/dxc.py prog/datos/shaders
+      - name: The template of the games, from this build
+        run: mkdir -p t/datos; cp juego.exe t/; cp -r prog/datos/shaders t/datos/; python studio/tools/plantillas.py --windows t; cp studio/plantillas/windows.zip prog/datos/plantillas/
       - name: The debug layer of DirectX
         continue-on-error: true
         timeout-minutes: 6
@@ -42,6 +44,9 @@ jobs:
       - name: Open the program itself
         run: |
           export NX_WARP=1 NX_FRAMES=60 NX_SIZE=1600x900; timeout 600 ./prog/RAGON.exe; echo "exit $?" | tee pub/salida.txt; cp "$LOCALAPPDATA/RAGON/ragon.log" pub/ || true; cat pub/ragon.log || true; mv prog/ragon.ppm pub/ventana.ppm || true
+      - name: A game made with it, on its own
+        run: |
+          export NX_WARP=1; F=$(ls casa/Exportados/*-Windows.zip | head -1); mkdir -p g; 7z x -y -og "$F" > /dev/null; ls -R g | head -30; cd g/*/; export NX_FRAMES=90 NX_SIZE=1280x720; X=$(ls *.exe); timeout 600 "./$X"; echo "juego exit $?" | tee -a ../../pub/salida.txt; mv ragon.ppm ../../pub/juego.ppm || true; cat "$LOCALAPPDATA/${X%.exe}/juego.log" | tee ../../pub/juego.log || true
       - name: Leave everything on the orphan branch ragon-windows
         if: always()
         run: |

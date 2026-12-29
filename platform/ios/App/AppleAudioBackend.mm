@@ -27,7 +27,11 @@ public:
       return noErr; }];
     [engine_ attachNode:node_]; [engine_ connect:node_ to:engine_.mainMixerNode format:fmt];
     NSError* e2=nil; if(![engine_ startAndReturnError:&e2]){ NSLog(@"[nexus-audio] engine: %@",e2); engine_=nil; node_=nil; return false; }
-    AVAudioEngine* e=engine_; void(^again)(NSNotification*)=^(NSNotification*){ if(!e.isRunning){ NSError* x=nil; [[AVAudioSession sharedInstance] setActive:YES error:&x]; [e startAndReturnError:&x]; } };   // headphones in or out, a call, back from the background
+    AVAudioEngine* e=engine_; void(^again)(NSNotification*)=^(NSNotification*){ if(!e.isRunning){ NSError* x=nil;
+#if TARGET_OS_IPHONE
+    [[AVAudioSession sharedInstance] setActive:YES error:&x];
+#endif
+     [e startAndReturnError:&x]; } };   // headphones in or out, a call, back from the background
     NSMutableArray* names=[NSMutableArray arrayWithObject:AVAudioEngineConfigurationChangeNotification];
 #if TARGET_OS_IPHONE
     [names addObjectsFromArray:@[AVAudioSessionInterruptionNotification,@"UIApplicationDidBecomeActiveNotification"]];

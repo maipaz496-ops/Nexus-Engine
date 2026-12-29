@@ -12,7 +12,7 @@
 namespace {
 using namespace nx; using Clock=std::chrono::steady_clock;
 struct Event { enum What { Move, Button, Wheel, Key, Text, Drop, Focus } what; int id=0; bool down=false; float x=0, y=0; std::string s; };
-NSWindow* win=nil; NSView* view=nil; CAMetalLayer* layer=nil; std::vector<Event> events; std::vector<int> held; bool busy=false, sized=true, hidden=false, active=true, over=false; uint32_t W=0, H=0; float scale=2, kept=0; int frames=0, limit=0; Clock::time_point last;
+NSWindow* win=nil; NSView* view=nil; CAMetalLayer* layer=nil; std::vector<Event> events; std::vector<int> held; bool busy=false, sized=true, hidden=false, active=true, over=false, grabbed=false; uint32_t W=0, H=0; float scale=2, kept=0; int frames=0, limit=0; Clock::time_point last;
 std::unique_ptr<rhi::IRenderDevice> dev; std::unique_ptr<ragon::Studio> app; std::string dead, home;
 void put(Event e){ if(events.size()<4096) events.push_back(std::move(e)); }
 std::string ask(bool folder,const char* title,const char* kinds){
@@ -29,17 +29,17 @@ void begin(){
   std::string err; busy=true; try{
     setPlatformImageDecoder(&platform::decodeWithImageIO); dev=rhi::createMetalDeviceForLayer(layer,W,H); if(!dev){ dead="Metal no está disponible en esta Mac."; busy=false; return; }
     ragon::StudioDesc q; q.assets=[NSBundle.mainBundle.resourcePath stringByAppendingString:@"/datos"].UTF8String; q.home=home; q.width=W; q.height=H; q.scale=scale; q.memory=NSProcessInfo.processInfo.physicalMemory; q.gpu=rhi::metalDeviceName(*dev);
-    q.host.openFile=[](const char* t,const char* k){ return ask(false,t,k); }; q.host.openFolder=[](const char* t){ return ask(true,t,nullptr); }; q.host.show=[](const std::string& p){ [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:p.c_str()]]]; }; q.host.title=[](const std::string& s){ win.title=[NSString stringWithUTF8String:s.c_str()]; }; q.host.close=[]{ over=true; }; q.host.holdMouse=[](bool on){ static bool was=false; if(on!=was){ was=on; if(on) [NSCursor hide]; else [NSCursor unhide]; } };
+    q.host.openFile=[](const char* t,const char* k){ return ask(false,t,k); }; q.host.openFolder=[](const char* t){ return ask(true,t,nullptr); }; q.host.show=[](const std::string& p){ [NSWorkspace.sharedWorkspace openURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:p.c_str()]]]; }; q.host.title=[](const std::string& s){ win.title=[NSString stringWithUTF8String:s.c_str()]; }; q.host.close=[]{ over=true; }; q.host.holdMouse=[](bool on){ static bool was=false; if(on&&!active) on=false; if(on!=was){ was=grabbed=on; CGAssociateMouseAndMouseCursorPosition(!on); if(on) [NSCursor hide]; else [NSCursor unhide]; } };
     app=std::make_unique<ragon::Studio>(*dev); if(!app->start(q,err)) dead=err.empty()?"No se pudo abrir.":err; else if(!app->attachAudio(audio::makeAppleAudioBackend())) NSLog(@"Ragon no sound"); NSLog(@"Ragon ok %s",q.gpu.c_str()); } catch(const std::exception& e){ dead=e.what(); } busy=false; last=Clock::now(); }
 void frame(){
   if(busy||!dead.empty()||over) return; measure(); if(!W||!H||hidden) return; if(!app){ begin(); return; } if(!active&&!limit&&!app->editor().isPlaying()&&std::chrono::duration<float>(Clock::now()-last).count()<.05f) return; busy=true;      // behind other windows it leaves the machine alone
   try{
     if(sized){ sized=false; app->resize(W,H,scale); } std::vector<Event> now; now.swap(events); for(const Event& e:now) switch(e.what){ case Event::Move: app->mouse(e.x,e.y); break; case Event::Button: app->button(e.id,e.down); break; case Event::Wheel: app->wheel(e.x,e.y); break; case Event::Key: app->key(e.id,e.down); break; case Event::Text: app->text(e.s.c_str()); break; case Event::Drop: app->drop(e.s); break; case Event::Focus: app->focus(e.down); break; }
-    if(limit&&frames==20) app->create("Prueba",1); if(limit&&frames==limit/2) app->create("Isla",3); const auto t=Clock::now(); const float dt=std::chrono::duration<float>(t-last).count(); last=t; app->frame(dt>0?std::min(dt,.1f):.016f); frames++; if((kept+=dt)>60&&app->editor().dirty()&&!app->editor().isPlaying()&&app->editor().project().isOpen()){ kept=0; app->keep(); }
+    if(limit&&frames==20) app->create("Prueba",1); if(limit&&frames==limit/2) app->create("Isla",3); const auto t=Clock::now(); const float dt=std::chrono::duration<float>(t-last).count(); last=t; app->frame(dt>0?std::min(dt,.1f):.016f); frames++; if(!app->isGame()&&(kept+=dt)>60&&app->editor().dirty()&&!app->editor().isPlaying()&&app->editor().project().isOpen()){ kept=0; app->keep(); }
     if(frames%300==0){ const auto d=rhi::metalDiagnostics(*dev); NSLog(@"Ragon frame %d, gpu %.1f ms, %u errors",frames,dev->lastGpuFrameMs(),d.commandBufferErrors+d.pipelineFailures+d.missingFunctions); for(size_t i=0;i<d.messages.size()&&i<4;i++) NSLog(@"Ragon %s",d.messages[i].c_str()); }
   } catch(const std::exception& e){ dead=e.what(); }
   busy=false; if(app->quit||(limit&&frames>=limit)) over=true; }
-void finish(){ if(app&&dead.empty()&&!limit&&app->editor().dirty()&&app->editor().project().isOpen()){ if(app->editor().isPlaying()) app->editor().perform("play.stop"); app->keep(); } app.reset(); dev.reset(); }      // closing never loses the work
+void finish(){ if(app&&!app->isGame()&&dead.empty()&&!limit&&app->editor().dirty()&&app->editor().project().isOpen()){ if(app->editor().isPlaying()) app->editor().perform("play.stop"); app->keep(); } app.reset(); dev.reset(); }      // closing never loses the work
 }
 @interface Surface : NSView @end
 @implementation Surface
@@ -48,7 +48,7 @@ void finish(){ if(app&&dead.empty()&&!limit&&app->editor().dirty()&&app->editor(
 - (BOOL)acceptsFirstResponder { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent*)e { return YES; }
 - (void)updateTrackingAreas { [super updateTrackingAreas]; for(NSTrackingArea* a in self.trackingAreas) [self removeTrackingArea:a]; [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:self.bounds options:NSTrackingMouseMoved|NSTrackingActiveInKeyWindow|NSTrackingInVisibleRect owner:self userInfo:nil]]; }
-- (void)move:(NSEvent*)e { const NSPoint p=[self convertPoint:e.locationInWindow fromView:nil]; if(!events.empty()&&events.back().what==Event::Move) events.pop_back(); put({Event::Move,0,false,(float)p.x*scale,(float)(self.bounds.size.height-p.y)*scale}); }
+- (void)move:(NSEvent*)e { if(grabbed&&app){ if(e.type==NSEventTypeMouseMoved||e.type==NSEventTypeLeftMouseDragged||e.type==NSEventTypeRightMouseDragged) app->look((float)e.deltaX*scale,(float)e.deltaY*scale); return; } const NSPoint p=[self convertPoint:e.locationInWindow fromView:nil]; if(!events.empty()&&events.back().what==Event::Move) events.pop_back(); put({Event::Move,0,false,(float)p.x*scale,(float)(self.bounds.size.height-p.y)*scale}); }
 - (void)press:(NSEvent*)e button:(int)b down:(bool)d { [self move:e]; put({Event::Button,b,d}); }
 - (void)mouseMoved:(NSEvent*)e { [self move:e]; }
 - (void)mouseDragged:(NSEvent*)e { [self move:e]; }

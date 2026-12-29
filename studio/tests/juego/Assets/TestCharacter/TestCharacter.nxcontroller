@@ -1,0 +1,443 @@
+{
+ "format": "nexus-animation-controller",
+ "version": 1,
+ "name": "TestCharacter",
+ "rootMotionBone": "",
+ "parameters": [
+  {
+   "name": "Speed",
+   "type": "float",
+   "default": 0
+  },
+  {
+   "name": "Grounded",
+   "type": "bool",
+   "default": 1
+  },
+  {
+   "name": "VerticalSpeed",
+   "type": "float",
+   "default": 0
+  },
+  {
+   "name": "Jump",
+   "type": "trigger",
+   "default": 0
+  },
+  {
+   "name": "Attack",
+   "type": "trigger",
+   "default": 0
+  },
+  {
+   "name": "Hit",
+   "type": "trigger",
+   "default": 0
+  },
+  {
+   "name": "Death",
+   "type": "trigger",
+   "default": 0
+  },
+  {
+   "name": "Reload",
+   "type": "trigger",
+   "default": 0
+  }
+ ],
+ "blendTrees": [
+  {
+   "name": "Locomotion",
+   "type": "simple1d",
+   "paramX": "Speed",
+   "paramY": "",
+   "normalizeDirect": true,
+   "children": [
+    {
+     "motion": {
+      "clip": "Idle"
+     },
+     "threshold": 0,
+     "x": 0,
+     "y": 0,
+     "timeScale": 1,
+     "directParam": ""
+    },
+    {
+     "motion": {
+      "clip": "Walk"
+     },
+     "threshold": 1.5,
+     "x": 0,
+     "y": 0,
+     "timeScale": 1,
+     "directParam": ""
+    },
+    {
+     "motion": {
+      "clip": "Run"
+     },
+     "threshold": 4,
+     "x": 0,
+     "y": 0,
+     "timeScale": 1,
+     "directParam": ""
+    }
+   ]
+  }
+ ],
+ "layers": [
+  {
+   "name": "Base",
+   "weight": 1,
+   "weightParam": "",
+   "blend": "override",
+   "defaultState": 0,
+   "mask": {
+    "bones": [],
+    "includeChildren": true,
+    "invert": false
+   },
+   "states": [
+    {
+     "name": "Locomotion",
+     "tag": "",
+     "motion": {
+      "tree": 0
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "loop",
+     "layerWeight": 1
+    },
+    {
+     "name": "Jump",
+     "tag": "",
+     "motion": {
+      "clip": "Jump"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "once",
+     "layerWeight": 1
+    },
+    {
+     "name": "Fall",
+     "tag": "",
+     "motion": {
+      "clip": "Fall"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "loop",
+     "layerWeight": 1
+    },
+    {
+     "name": "Attack",
+     "tag": "",
+     "motion": {
+      "clip": "Attack"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "once",
+     "layerWeight": 1
+    },
+    {
+     "name": "Hit",
+     "tag": "",
+     "motion": {
+      "clip": "Hit"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "once",
+     "layerWeight": 1
+    },
+    {
+     "name": "Death",
+     "tag": "",
+     "motion": {
+      "clip": "Death"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "once",
+     "layerWeight": 1
+    },
+    {
+     "name": "Reload",
+     "tag": "",
+     "motion": {
+      "clip": "Reload"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "once",
+     "layerWeight": 1
+    }
+   ],
+   "transitions": [
+    {
+     "from": -1,
+     "to": 5,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.1,
+     "offset": 0,
+     "canInterrupt": false,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Death",
+       "op": "trigger",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 0,
+     "to": 4,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.08,
+     "offset": 0,
+     "canInterrupt": true,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Hit",
+       "op": "trigger",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 1,
+     "to": 4,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.08,
+     "offset": 0,
+     "canInterrupt": true,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Hit",
+       "op": "trigger",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 2,
+     "to": 4,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.08,
+     "offset": 0,
+     "canInterrupt": true,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Hit",
+       "op": "trigger",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 3,
+     "to": 4,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.08,
+     "offset": 0,
+     "canInterrupt": true,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Hit",
+       "op": "trigger",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 6,
+     "to": 4,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.08,
+     "offset": 0,
+     "canInterrupt": true,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Hit",
+       "op": "trigger",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 0,
+     "to": 1,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.1,
+     "offset": 0,
+     "canInterrupt": false,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Jump",
+       "op": "trigger",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 0,
+     "to": 2,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.15,
+     "offset": 0,
+     "canInterrupt": false,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Grounded",
+       "op": "false",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 1,
+     "to": 2,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.15,
+     "offset": 0,
+     "canInterrupt": false,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "VerticalSpeed",
+       "op": "lt",
+       "value": 0
+      },
+      {
+       "param": "Grounded",
+       "op": "false",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 1,
+     "to": 0,
+     "hasExitTime": true,
+     "exitTime": 0.5,
+     "duration": 0.1,
+     "offset": 0,
+     "canInterrupt": false,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Grounded",
+       "op": "true",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 2,
+     "to": 0,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.1,
+     "offset": 0,
+     "canInterrupt": false,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Grounded",
+       "op": "true",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 0,
+     "to": 3,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.1,
+     "offset": 0,
+     "canInterrupt": false,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Attack",
+       "op": "trigger",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 3,
+     "to": 0,
+     "hasExitTime": true,
+     "exitTime": 0.95,
+     "duration": 0.15,
+     "offset": 0,
+     "canInterrupt": false,
+     "toSelf": false,
+     "conditions": []
+    },
+    {
+     "from": 0,
+     "to": 6,
+     "hasExitTime": false,
+     "exitTime": 1,
+     "duration": 0.1,
+     "offset": 0,
+     "canInterrupt": false,
+     "toSelf": false,
+     "conditions": [
+      {
+       "param": "Reload",
+       "op": "trigger",
+       "value": 0
+      }
+     ]
+    },
+    {
+     "from": 6,
+     "to": 0,
+     "hasExitTime": true,
+     "exitTime": 0.95,
+     "duration": 0.15,
+     "offset": 0,
+     "canInterrupt": false,
+     "toSelf": false,
+     "conditions": []
+    },
+    {
+     "from": 4,
+     "to": 0,
+     "hasExitTime": true,
+     "exitTime": 0.9,
+     "duration": 0.15,
+     "offset": 0,
+     "canInterrupt": false,
+     "toSelf": false,
+     "conditions": []
+    }
+   ]
+  }
+ ]
+}

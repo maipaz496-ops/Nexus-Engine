@@ -9,6 +9,8 @@ do play.start
 run 60
 shot 3-jugando
 do play.stop
+export pc
+export phone
 new Sierra 2
 run 16
 shot 4-montanas

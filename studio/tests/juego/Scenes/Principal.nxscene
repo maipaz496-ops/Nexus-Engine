@@ -1,0 +1,1231 @@
+{
+  "format": "nexus-scene",
+  "version": 8,
+  "minReaderVersion": 1,
+  "name": "Principal",
+  "settings": {
+    "sky": {
+      "dynamic": true,
+      "timeOfDay": 9.4,
+      "latitudeDeg": -32.9,
+      "dayOfYear": 172,
+      "northDeg": 0,
+      "sunDirectionOverride": [
+        -0.4,
+        -1,
+        -0.3
+      ],
+      "sunIntensity": 5.2,
+      "skyIntensity": 1,
+      "sunDiskSize": 1,
+      "sunDrivesDirectionalLight": true,
+      "ambientIntensity": 0.62
+    },
+    "fog": {
+      "enabled": true,
+      "color": [
+        0.55,
+        0.62,
+        0.72
+      ],
+      "density": 0.012,
+      "heightFalloff": 0.15,
+      "heightOffset": 0,
+      "startDistance": 8,
+      "maxOpacity": 0.85,
+      "tintFromSky": true
+    },
+    "exposureCompensation": -0.3,
+    "physics": {
+      "gravity": [
+        0,
+        -9.81,
+        0
+      ],
+      "fixedTimestep": 0.016666668,
+      "maxStepsPerFrame": 8,
+      "layerNames": [
+        "Default",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      "layerMatrix": [
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295,
+        4294967295
+      ]
+    }
+  },
+  "nextObjectId": 16,
+  "activeCamera": 0,
+  "objects": [
+    {
+      "id": 1,
+      "name": "Sol",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          6,
+          9,
+          4
+        ],
+        "rotation": [
+          -0.38791165,
+          0.27470842,
+          0.12230807,
+          0.8712638
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Light": {
+          "type": "directional",
+          "color": [
+            1,
+            1,
+            1
+          ],
+          "intensity": 3,
+          "range": 10,
+          "innerCone": 20,
+          "outerCone": 30,
+          "castShadows": true,
+          "shadowStrength": 1,
+          "enabled": true
+        }
+      }
+    },
+    {
+      "id": 2,
+      "name": "Piso",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          0,
+          0,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          40,
+          1,
+          40
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "plane",
+          "material": "Assets/Materials/Color.nxmat",
+          "castShadows": true
+        },
+        "Collider": {
+          "shape": "plane",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 3,
+      "name": "Cubo",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          -1.56,
+          0.5,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "cube",
+          "material": "Assets/Materials/Color 1.nxmat",
+          "castShadows": true
+        },
+        "Rigidbody": {
+          "mass": 1,
+          "useGravity": true,
+          "kinematic": false,
+          "drag": 0,
+          "angularDrag": 0.05,
+          "continuous": false,
+          "allowSleep": true,
+          "freezePositionX": false,
+          "freezeRotationX": false,
+          "freezePositionY": false,
+          "freezeRotationY": false,
+          "freezePositionZ": false,
+          "freezeRotationZ": false,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "angularVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 4,
+      "name": "Cubo",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          -0.52,
+          0.5,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "cube",
+          "material": "Assets/Materials/Color 2.nxmat",
+          "castShadows": true
+        },
+        "Rigidbody": {
+          "mass": 1,
+          "useGravity": true,
+          "kinematic": false,
+          "drag": 0,
+          "angularDrag": 0.05,
+          "continuous": false,
+          "allowSleep": true,
+          "freezePositionX": false,
+          "freezeRotationX": false,
+          "freezePositionY": false,
+          "freezeRotationY": false,
+          "freezePositionZ": false,
+          "freezeRotationZ": false,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "angularVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 5,
+      "name": "Cubo",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          0.52,
+          0.5,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "cube",
+          "material": "Assets/Materials/Color 3.nxmat",
+          "castShadows": true
+        },
+        "Rigidbody": {
+          "mass": 1,
+          "useGravity": true,
+          "kinematic": false,
+          "drag": 0,
+          "angularDrag": 0.05,
+          "continuous": false,
+          "allowSleep": true,
+          "freezePositionX": false,
+          "freezeRotationX": false,
+          "freezePositionY": false,
+          "freezeRotationY": false,
+          "freezePositionZ": false,
+          "freezeRotationZ": false,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "angularVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 6,
+      "name": "Cubo",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          1.56,
+          0.5,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "cube",
+          "material": "Assets/Materials/Color 4.nxmat",
+          "castShadows": true
+        },
+        "Rigidbody": {
+          "mass": 1,
+          "useGravity": true,
+          "kinematic": false,
+          "drag": 0,
+          "angularDrag": 0.05,
+          "continuous": false,
+          "allowSleep": true,
+          "freezePositionX": false,
+          "freezeRotationX": false,
+          "freezePositionY": false,
+          "freezeRotationY": false,
+          "freezePositionZ": false,
+          "freezeRotationZ": false,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "angularVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 7,
+      "name": "Cubo",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          -1.04,
+          1.501,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "cube",
+          "material": "Assets/Materials/Color 5.nxmat",
+          "castShadows": true
+        },
+        "Rigidbody": {
+          "mass": 1,
+          "useGravity": true,
+          "kinematic": false,
+          "drag": 0,
+          "angularDrag": 0.05,
+          "continuous": false,
+          "allowSleep": true,
+          "freezePositionX": false,
+          "freezeRotationX": false,
+          "freezePositionY": false,
+          "freezeRotationY": false,
+          "freezePositionZ": false,
+          "freezeRotationZ": false,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "angularVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 8,
+      "name": "Cubo",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          0,
+          1.501,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "cube",
+          "material": "Assets/Materials/Color 6.nxmat",
+          "castShadows": true
+        },
+        "Rigidbody": {
+          "mass": 1,
+          "useGravity": true,
+          "kinematic": false,
+          "drag": 0,
+          "angularDrag": 0.05,
+          "continuous": false,
+          "allowSleep": true,
+          "freezePositionX": false,
+          "freezeRotationX": false,
+          "freezePositionY": false,
+          "freezeRotationY": false,
+          "freezePositionZ": false,
+          "freezeRotationZ": false,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "angularVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 9,
+      "name": "Cubo",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          1.04,
+          1.501,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "cube",
+          "material": "Assets/Materials/Color 7.nxmat",
+          "castShadows": true
+        },
+        "Rigidbody": {
+          "mass": 1,
+          "useGravity": true,
+          "kinematic": false,
+          "drag": 0,
+          "angularDrag": 0.05,
+          "continuous": false,
+          "allowSleep": true,
+          "freezePositionX": false,
+          "freezeRotationX": false,
+          "freezePositionY": false,
+          "freezeRotationY": false,
+          "freezePositionZ": false,
+          "freezeRotationZ": false,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "angularVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 10,
+      "name": "Cubo",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          -0.52,
+          2.502,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "cube",
+          "material": "Assets/Materials/Color 8.nxmat",
+          "castShadows": true
+        },
+        "Rigidbody": {
+          "mass": 1,
+          "useGravity": true,
+          "kinematic": false,
+          "drag": 0,
+          "angularDrag": 0.05,
+          "continuous": false,
+          "allowSleep": true,
+          "freezePositionX": false,
+          "freezeRotationX": false,
+          "freezePositionY": false,
+          "freezeRotationY": false,
+          "freezePositionZ": false,
+          "freezeRotationZ": false,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "angularVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 11,
+      "name": "Cubo",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          0.52,
+          2.502,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "cube",
+          "material": "Assets/Materials/Color 9.nxmat",
+          "castShadows": true
+        },
+        "Rigidbody": {
+          "mass": 1,
+          "useGravity": true,
+          "kinematic": false,
+          "drag": 0,
+          "angularDrag": 0.05,
+          "continuous": false,
+          "allowSleep": true,
+          "freezePositionX": false,
+          "freezeRotationX": false,
+          "freezePositionY": false,
+          "freezeRotationY": false,
+          "freezePositionZ": false,
+          "freezeRotationZ": false,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "angularVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 12,
+      "name": "Cubo",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          0,
+          3.5030003,
+          0
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "cube",
+          "material": "Assets/Materials/Color 10.nxmat",
+          "castShadows": true
+        },
+        "Rigidbody": {
+          "mass": 1,
+          "useGravity": true,
+          "kinematic": false,
+          "drag": 0,
+          "angularDrag": 0.05,
+          "continuous": false,
+          "allowSleep": true,
+          "freezePositionX": false,
+          "freezeRotationX": false,
+          "freezePositionY": false,
+          "freezeRotationY": false,
+          "freezePositionZ": false,
+          "freezeRotationZ": false,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "angularVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 13,
+      "name": "Bola",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          0.3,
+          5.6,
+          0.9
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1.6,
+          1.6,
+          1.6
+        ]
+      },
+      "components": {
+        "MeshRenderer": {
+          "primitive": "sphere",
+          "material": "Assets/Materials/Color 11.nxmat",
+          "castShadows": true
+        },
+        "Rigidbody": {
+          "mass": 1,
+          "useGravity": true,
+          "kinematic": false,
+          "drag": 0,
+          "angularDrag": 0.05,
+          "continuous": false,
+          "allowSleep": true,
+          "freezePositionX": false,
+          "freezeRotationX": false,
+          "freezePositionY": false,
+          "freezeRotationY": false,
+          "freezePositionZ": false,
+          "freezeRotationZ": false,
+          "linearVelocity": [
+            0,
+            0,
+            0
+          ],
+          "angularVelocity": [
+            0,
+            0,
+            0
+          ]
+        },
+        "Collider": {
+          "shape": "sphere",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "rotation": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            1,
+            1
+          ],
+          "radius": 0.5,
+          "height": 2,
+          "mesh": "",
+          "isTrigger": false,
+          "layer": 0,
+          "friction": 0.5,
+          "bounce": 0
+        }
+      }
+    },
+    {
+      "id": 14,
+      "name": "Cámara",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          0,
+          2.4,
+          8
+        ],
+        "rotation": [
+          -0.06975647,
+          0,
+          0,
+          0.9975641
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Camera": {
+          "fovY": 60,
+          "near": 0.1,
+          "far": 200,
+          "aspect": 0
+        }
+      }
+    },
+    {
+      "id": 15,
+      "name": "Personaje",
+      "parent": 0,
+      "visible": true,
+      "locked": false,
+      "transform": {
+        "position": [
+          2,
+          0,
+          3
+        ],
+        "rotation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "scale": [
+          1,
+          1,
+          1
+        ]
+      },
+      "components": {
+        "Model": {
+          "path": "Assets/TestCharacter/TestCharacter.gltf",
+          "materialOverrides": {}
+        },
+        "Player": {
+          "walkSpeed": 1.5,
+          "runSpeed": 4,
+          "jumpSpeed": 5,
+          "turnSpeedDeg": 540,
+          "autoFit": true,
+          "radius": 0.3,
+          "height": 1.8,
+          "stepOffset": 0.35,
+          "slopeLimitDeg": 45,
+          "camera": "third",
+          "cameraDistance": 4,
+          "fovYDeg": 65,
+          "autoColliders": "box",
+          "canSwim": true,
+          "swimSpeed": 2.2,
+          "acceleration": 0,
+          "deceleration": 0,
+          "sprintSpeed": 0,
+          "sprintDelay": 1.3,
+          "hideBodyInFirstPerson": true
+        },
+        "Animator": {
+          "controller": "Assets/TestCharacter/TestCharacter.nxcontroller",
+          "clip": "",
+          "speed": 1,
+          "startTime": 0,
+          "playOnStart": true,
+          "loop": true,
+          "rootMotion": "none",
+          "cullInvisible": true,
+          "gpuSkinning": true
+        }
+      }
+    }
+  ],
+  "editor": {
+    "camera": {
+      "target": [
+        0,
+        2.3,
+        0
+      ],
+      "yaw": 0.62,
+      "pitch": -0.3,
+      "distance": 11.5
+    }
+  }
+}

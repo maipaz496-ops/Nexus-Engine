@@ -21,7 +21,7 @@
 namespace {
 using namespace nx;
 struct Event { enum What { Move, Button, Wheel, Key, Text, Drop, Focus } what; int id=0; bool down=false; float x=0, y=0; std::string s; };
-HWND win=nullptr; FILE* book=nullptr; std::vector<Event> events; bool busy=false, sized=false, over=false, full=false, held=false, active=true; int buttons=0; uint32_t W=1600, H=900; WINDOWPLACEMENT was{}; POINT grip{}; wchar_t high=0;
+HWND win=nullptr; FILE* book=nullptr; std::vector<Event> events; bool busy=false, sized=false, over=false, full=false, held=false, active=true; int buttons=0; uint32_t W=1600, H=900; WINDOWPLACEMENT was{}; POINT grip{}; wchar_t high=0; bool isGame=false;
 std::unique_ptr<rhi::ID3D12RenderDevice> dev; std::unique_ptr<ragon::Studio> app; std::chrono::steady_clock::time_point last; int frames=0; float kept=0; std::string dead;
 void say(const std::string& s){ if(book){ std::fprintf(book,"%s\n",s.c_str()); std::fflush(book); } }
 std::string utf8(const std::wstring& w){ std::string s((size_t)WideCharToMultiByte(CP_UTF8,0,w.c_str(),(int)w.size(),nullptr,0,nullptr,nullptr),0); WideCharToMultiByte(CP_UTF8,0,w.c_str(),(int)w.size(),s.data(),(int)s.size(),nullptr,nullptr); return s; }
@@ -36,7 +36,7 @@ std::string ask(bool folder,const char* title,const char* kinds){
   std::wstring f; if(!folder&&kinds){ std::string s=kinds; size_t i=0; while(i<=s.size()){ size_t j=s.find(';',i); if(j==std::string::npos) j=s.size(); if(j>i) f+=(f.empty()?L"*.":L";*.")+wide(s.substr(i,j-i)); i=j+1; } } COMDLG_FILTERSPEC k{f.c_str(),f.c_str()}; if(!f.empty()) d->SetFileTypes(1,&k);
   IShellItem* i=nullptr; if(SUCCEEDED(d->Show(win))&&SUCCEEDED(d->GetResult(&i))){ wchar_t* p=nullptr; if(SUCCEEDED(i->GetDisplayName(SIGDN_FILESYSPATH,&p))){ out=utf8(p); CoTaskMemFree(p); } i->Release(); } d->Release(); std::replace(out.begin(),out.end(),'\\','/'); return out; }
 void show(const std::string& path){ std::wstring p=wide(path); std::replace(p.begin(),p.end(),L'/',L'\\'); ShellExecuteW(win,L"open",p.c_str(),nullptr,nullptr,SW_SHOWNORMAL); }
-void hold(bool on){ if(on==held) return; held=on; if(on){ GetCursorPos(&grip); while(ShowCursor(FALSE)>=0){} } else { SetCursorPos(grip.x,grip.y); while(ShowCursor(TRUE)<0){} } }
+void hold(bool on){ if(on&&GetForegroundWindow()!=win) on=false; if(on==held) return; held=on; if(on){ GetCursorPos(&grip); RECT r; GetClientRect(win,&r); MapWindowPoints(win,nullptr,(POINT*)&r,2); ClipCursor(&r); while(ShowCursor(FALSE)>=0){} } else { ClipCursor(nullptr); SetCursorPos(grip.x,grip.y); while(ShowCursor(TRUE)<0){} } }
 int keyOf(WPARAM w,LPARAM l){
   const bool ext=(l>>24)&1; if(w>='A'&&w<='Z') return ImGuiKey_A+(int)(w-'A'); if(w>='0'&&w<='9') return ImGuiKey_0+(int)(w-'0'); if(w>=VK_F1&&w<=VK_F12) return ImGuiKey_F1+(int)(w-VK_F1); if(w>=VK_NUMPAD0&&w<=VK_NUMPAD9) return ImGuiKey_Keypad0+(int)(w-VK_NUMPAD0);
   switch(w){ case VK_TAB: return ImGuiKey_Tab; case VK_LEFT: return ImGuiKey_LeftArrow; case VK_RIGHT: return ImGuiKey_RightArrow; case VK_UP: return ImGuiKey_UpArrow; case VK_DOWN: return ImGuiKey_DownArrow; case VK_PRIOR: return ImGuiKey_PageUp; case VK_NEXT: return ImGuiKey_PageDown; case VK_HOME: return ImGuiKey_Home; case VK_END: return ImGuiKey_End; case VK_INSERT: return ImGuiKey_Insert; case VK_DELETE: return ImGuiKey_Delete; case VK_BACK: return ImGuiKey_Backspace; case VK_SPACE: return ImGuiKey_Space; case VK_RETURN: return ext?ImGuiKey_KeypadEnter:ImGuiKey_Enter; case VK_ESCAPE: return ImGuiKey_Escape;
@@ -50,7 +50,7 @@ void frame(){
     if(sized){ sized=false; app->resize(W,H,scale()); }
     std::vector<Event> now; now.swap(events); for(const Event& e:now) switch(e.what){ case Event::Move: app->mouse(e.x,e.y); break; case Event::Button: app->button(e.id,e.down); break; case Event::Wheel: app->wheel(e.x,e.y); break; case Event::Key: app->key(e.id,e.down); break; case Event::Text: app->text(e.s.c_str()); break; case Event::Drop: app->drop(e.s); break; case Event::Focus: app->focus(e.down); break; }
     const auto t=std::chrono::steady_clock::now(); const float dt=std::chrono::duration<float>(t-last).count(); last=t; app->frame(dt>0?std::min(dt,.1f):.016f); frames++;
-    if((kept+=dt)>60&&app->editor().dirty()&&!app->editor().isPlaying()&&app->editor().project().isOpen()){ kept=0; app->keep(); }
+    if(!isGame&&(kept+=dt)>60&&app->editor().dirty()&&!app->editor().isPlaying()&&app->editor().project().isOpen()){ kept=0; app->keep(); }
     if(frames%1200==0){ char b[200]; std::snprintf(b,sizeof b,"placa %.1f ms, %zu MB, avisos %zu",dev->lastGpuFrameMs(),dev->allocatedBytes()>>20,dev->diagnostics().size()); say(b); }
     if(dev->lost()){ for(const auto& m:dev->diagnostics()) say(m); dead="La placa de video dejó de responder. Suele arreglarse actualizando su controlador."; }
   } catch(const std::exception& e){ dead=e.what(); }
@@ -66,6 +66,7 @@ LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
     case WM_SETFOCUS: case WM_KILLFOCUS: active=m==WM_SETFOCUS; put({Event::Focus,0,active,0,0,{}}); if(!active) hold(false); return 0;
     case WM_LBUTTONDOWN: return button(0,true); case WM_LBUTTONUP: return button(0,false); case WM_RBUTTONDOWN: return button(1,true); case WM_RBUTTONUP: return button(1,false); case WM_MBUTTONDOWN: return button(2,true); case WM_MBUTTONUP: return button(2,false);
     case WM_MOUSEMOVE: if(!events.empty()&&events.back().what==Event::Move) events.pop_back(); put({Event::Move,0,false,(float)GET_X_LPARAM(l),(float)GET_Y_LPARAM(l),{}}); return 0;
+    case WM_INPUT: { RAWINPUT q; UINT n=sizeof q; if(held&&app&&GetRawInputData((HRAWINPUT)l,RID_INPUT,&q,&n,sizeof(RAWINPUTHEADER))!=(UINT)-1&&q.header.dwType==RIM_TYPEMOUSE&&!(q.data.mouse.usFlags&MOUSE_MOVE_ABSOLUTE)) app->look((float)q.data.mouse.lLastX,(float)q.data.mouse.lLastY); break; }
     case WM_MOUSEWHEEL: put({Event::Wheel,0,false,0,(float)GET_WHEEL_DELTA_WPARAM(w)/WHEEL_DELTA,{}}); return 0; case WM_MOUSEHWHEEL: put({Event::Wheel,0,false,-(float)GET_WHEEL_DELTA_WPARAM(w)/WHEEL_DELTA,0,{}}); return 0;
     case WM_KEYDOWN: case WM_SYSKEYDOWN: if(w==VK_F4&&m==WM_SYSKEYDOWN){ over=true; return 0; } if(w==VK_F11){ if(!(l>>30&1)) fullscreen(); return 0; } if(const int k=keyOf(w,l)) put({Event::Key,k,true,0,0,{}}); return 0;
     case WM_KEYUP: case WM_SYSKEYUP: if(const int k=keyOf(w,l)) put({Event::Key,k,false,0,0,{}}); return 0; case WM_SYSCOMMAND: if((w&0xFFF0)==SC_KEYMENU) return 0; break;
@@ -77,10 +78,10 @@ std::wstring known(REFKNOWNFOLDERID id,const wchar_t* sub){ wchar_t* p=nullptr; 
 }
 int WINAPI wWinMain(HINSTANCE hi,HINSTANCE,LPWSTR,int){
   { wchar_t p[MAX_PATH]; GetModuleFileNameW(nullptr,p,MAX_PATH); if(wchar_t* s=wcsrchr(p,L'\\')){ *s=0; SetCurrentDirectoryW(p); } } CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED); const char* test=std::getenv("NX_FRAMES"); const int limit=test?std::atoi(test):0;
-  const std::wstring logs=known(FOLDERID_LocalAppData,L"\\RAGON"); std::string home=utf8(known(FOLDERID_Documents,L"\\RAGON")); std::replace(home.begin(),home.end(),'\\','/'); book=_wfopen((logs+L"\\ragon.log").c_str(),L"w"); say("RAGON 0.1 para Windows");
+  ragon::GameInfo inside; isGame=ragon::gameInside("datos",inside); const std::wstring own=isGame?wide(ragon::gameSlug(inside.name)):L"RAGON", title=isGame?wide(inside.name):L"RAGON"; const std::wstring logs=known(FOLDERID_LocalAppData,(L"\\"+own).c_str()); std::string home=isGame?utf8(logs):utf8(known(FOLDERID_Documents,L"\\RAGON")); std::replace(home.begin(),home.end(),'\\','/'); book=_wfopen((logs+(isGame?L"\\juego.log":L"\\ragon.log")).c_str(),L"w"); say(isGame?inside.name+", hecho con RAGON 0.1":"RAGON 0.1 para Windows");
   WNDCLASSEXW c{}; c.cbSize=sizeof c; c.hInstance=hi; c.lpfnWndProc=proc; c.lpszClassName=L"ragon"; c.hIcon=LoadIconW(hi,MAKEINTRESOURCEW(1)); c.hIconSm=c.hIcon; c.hbrBackground=CreateSolidBrush(RGB(20,21,27)); RegisterClassExW(&c);
-  RECT a; SystemParametersInfoW(SPI_GETWORKAREA,0,&a,0); RECT r{0,0,1600,900}; bool size=false; if(const char* s=std::getenv("NX_SIZE")) size=std::sscanf(s,"%ldx%ld",&r.right,&r.bottom)==2; AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE); win=CreateWindowExW(WS_EX_ACCEPTFILES,L"ragon",L"RAGON",WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,nullptr,hi,nullptr); if(!win) return 1;
-  { BOOL dark=TRUE; DwmSetWindowAttribute(win,20,&dark,sizeof dark); } ShowWindow(win,size?SW_SHOW:SW_SHOWMAXIMIZED); UpdateWindow(win); { RECT q; GetClientRect(win,&q); W=(uint32_t)std::max(1L,q.right); H=(uint32_t)std::max(1L,q.bottom); }
+  RECT a; SystemParametersInfoW(SPI_GETWORKAREA,0,&a,0); RECT r{0,0,1600,900}; bool size=false; if(const char* s=std::getenv("NX_SIZE")) size=std::sscanf(s,"%ldx%ld",&r.right,&r.bottom)==2; AdjustWindowRect(&r,WS_OVERLAPPEDWINDOW,FALSE); win=CreateWindowExW(isGame?0:WS_EX_ACCEPTFILES,L"ragon",title.c_str(),WS_OVERLAPPEDWINDOW,CW_USEDEFAULT,CW_USEDEFAULT,r.right-r.left,r.bottom-r.top,nullptr,nullptr,hi,nullptr); if(!win) return 1;
+  { BOOL dark=TRUE; DwmSetWindowAttribute(win,20,&dark,sizeof dark); } ShowWindow(win,size||isGame?SW_SHOW:SW_SHOWMAXIMIZED); if(isGame){ if(!size) fullscreen(); RAWINPUTDEVICE rd{1,2,0,win}; RegisterRawInputDevices(&rd,1,sizeof rd); } UpdateWindow(win); { RECT q; GetClientRect(win,&q); W=(uint32_t)std::max(1L,q.right); H=(uint32_t)std::max(1L,q.bottom); }
   std::string err; busy=true;
   try{
     rhi::D3D12DeviceDesc d; d.width=W; d.height=H; d.window=win; d.shaders="datos/shaders"; d.software=std::getenv("NX_WARP")!=nullptr; d.debug=std::getenv("NX_VALID")!=nullptr; dev=rhi::createD3D12Device(d,&err); if(!dev) dead=err.empty()?"Esta computadora no tiene DirectX 12.":err;
@@ -91,6 +92,6 @@ int WINAPI wWinMain(HINSTANCE hi,HINSTANCE,LPWSTR,int){
   while(!over&&dead.empty()){
     while(PeekMessageW(&m,nullptr,0,0,PM_REMOVE)){ if(m.message==WM_QUIT) over=true; TranslateMessage(&m); DispatchMessageW(&m); } if(app->quit) over=true;
     if(!W||!H){ WaitMessage(); last=std::chrono::steady_clock::now(); continue; } if(!active&&!limit&&!app->editor().isPlaying()) Sleep(40);      // behind other windows it leaves the machine alone
-    if(limit&&frames==20) app->create("Prueba",1); frame(); if(limit&&frames>=limit){ picture(L"ragon.ppm"); over=true; } }
-  if(app&&dead.empty()&&!limit&&app->editor().dirty()&&app->editor().project().isOpen()){ if(app->editor().isPlaying()) app->editor().perform("play.stop"); app->keep(); }      // closing never loses the work
-  hold(false); app.reset(); dev.reset(); say(dead.empty()?"cerrado bien":"ERROR: "+dead); if(book) std::fclose(book); if(!dead.empty()&&!limit) MessageBoxW(win,(wide(dead)+L"\n\nEl detalle quedó en:\n"+logs+L"\\ragon.log").c_str(),L"RAGON",MB_ICONERROR); return dead.empty()?0:1; }
+    if(limit&&frames==20&&!isGame) app->create("Prueba",1); frame(); if(limit&&frames>=limit){ picture(L"ragon.ppm"); over=true; } }
+  if(app&&dead.empty()&&!limit&&!isGame&&app->editor().dirty()&&app->editor().project().isOpen()){ if(app->editor().isPlaying()) app->editor().perform("play.stop"); app->keep(); }      // closing never loses the work
+  hold(false); app.reset(); dev.reset(); say(dead.empty()?"cerrado bien":"ERROR: "+dead); if(book) std::fclose(book); if(!dead.empty()&&!limit) MessageBoxW(win,(wide(dead)+L"\n\nEl detalle quedó en:\n"+logs+(isGame?L"\\juego.log":L"\\ragon.log")).c_str(),title.c_str(),MB_ICONERROR); return dead.empty()?0:1; }

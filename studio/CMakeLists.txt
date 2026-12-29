@@ -1,5 +1,5 @@
 # RAGON: the engine with its editor in one program (Windows, Mac, Linux, iPhone, Android).
-add_library(ragon_ui STATIC studio.cpp pincel.cpp ../third_party/imgui/imgui.cpp ../third_party/imgui/imgui_draw.cpp ../third_party/imgui/imgui_tables.cpp ../third_party/imgui/imgui_widgets.cpp)
+add_library(ragon_ui STATIC studio.cpp pincel.cpp exportar.cpp ../third_party/imgui/imgui.cpp ../third_party/imgui/imgui_draw.cpp ../third_party/imgui/imgui_tables.cpp ../third_party/imgui/imgui_widgets.cpp)
 target_compile_features(ragon_ui PUBLIC cxx_std_20)
 target_include_directories(ragon_ui PUBLIC . ../third_party/imgui)
 target_link_libraries(ragon_ui PUBLIC nexus_editor)
@@ -13,6 +13,10 @@ if(WIN32)
   target_include_directories(ragon PRIVATE windows ../royale/windows)
   target_link_libraries(ragon PRIVATE ragon_ui nexus_rhi_d3d12 ole32 uuid shell32 user32 gdi32 dwmapi imm32 -municode -static)
   set_target_properties(ragon PROPERTIES OUTPUT_NAME "RAGON")
+  add_executable(ragon_juego WIN32 windows/main.cpp ../royale/windows/WasapiBackend.cpp windows/juego.rc)      # the same program with the plain icon: the template of the games
+  target_include_directories(ragon_juego PRIVATE windows ../royale/windows)
+  target_link_libraries(ragon_juego PRIVATE ragon_ui nexus_rhi_d3d12 ole32 uuid shell32 user32 gdi32 dwmapi imm32 -municode -static)
+  set_target_properties(ragon_juego PROPERTIES OUTPUT_NAME "juego")
   add_executable(ragon_preview tools/preview.cpp)
   target_compile_definitions(ragon_preview PRIVATE NX_D3D12)
   target_link_libraries(ragon_preview PRIVATE ragon_ui nexus_rhi_d3d12 imm32 -static)

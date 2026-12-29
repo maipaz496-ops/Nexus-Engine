@@ -9,6 +9,7 @@ targets:
       - { path: build/Assets.xcassets }
       - { path: ../studio.cpp }
       - { path: ../pincel.cpp }
+      - { path: ../exportar.cpp }
       - { path: ../../third_party/imgui }
       - { path: ../../editor, excludes: ["**/*.md"] }
       - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**", "rhi/d3d12/**"] }
@@ -35,6 +36,6 @@ targets:
       properties:
         CFBundleDisplayName: RAGON
         CFBundleShortVersionString: "0.1"
-        CFBundleVersion: "3"
+        CFBundleVersion: "4"
         NSHighResolutionCapable: true
         LSApplicationCategoryType: public.app-category.developer-tools

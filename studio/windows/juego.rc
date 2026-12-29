@@ -1,0 +1,23 @@
+#include <windows.h>
+1 ICON "juego.ico"
+1 RT_MANIFEST "ragon.manifest"
+1 VERSIONINFO
+FILEVERSION 0,1,0,0
+PRODUCTVERSION 0,1,0,0
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "2C0A04B0"
+    BEGIN
+      VALUE "CompanyName", "RAGON"
+      VALUE "FileDescription", "Juego"
+      VALUE "FileVersion", "0.1"
+      VALUE "ProductName", "Juego"
+      VALUE "ProductVersion", "0.1"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x2C0A, 1200
+  END
+END
