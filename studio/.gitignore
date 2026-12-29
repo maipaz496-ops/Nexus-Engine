@@ -3,3 +3,5 @@ ios/*.xcodeproj/
 android/app/build/
 android/.gradle/
 android/app/.cxx/
+mac/build/
+mac/*.xcodeproj/

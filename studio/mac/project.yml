@@ -1,0 +1,40 @@
+name: Ragon
+options: { bundleIdPrefix: com.aether, deploymentTarget: { macOS: "12.0" }, createIntermediateGroups: true }
+targets:
+  Ragon:
+    type: application
+    platform: macOS
+    sources:
+      - { path: main.mm }
+      - { path: build/Assets.xcassets }
+      - { path: ../studio.cpp }
+      - { path: ../pincel.cpp }
+      - { path: ../../third_party/imgui }
+      - { path: ../../editor, excludes: ["**/*.md"] }
+      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**", "rhi/d3d12/**"] }
+      - { path: ../../platform/ios/App/MetalDevice.mm }
+      - { path: ../../platform/ios/App/ImageIODecoder.mm }
+      - { path: ../../platform/ios/App/AppleAudioBackend.mm }
+      - { path: ../../platform/ios/Shaders }                                  # made by tools/shaders/build_metal.py
+      - { path: build/datos, type: folder }                                  # fonts, ground pictures, materials: tools/reunir.sh
+    dependencies: [{ sdk: Metal.framework }, { sdk: MetalKit.framework }, { sdk: QuartzCore.framework }, { sdk: AVFoundation.framework }, { sdk: AVFAudio.framework }, { sdk: ImageIO.framework }, { sdk: Cocoa.framework }, { sdk: CoreGraphics.framework }, { sdk: UniformTypeIdentifiers.framework }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.aether.ragon.mac
+        PRODUCT_NAME: RAGON
+        CLANG_CXX_LANGUAGE_STANDARD: c++20
+        CLANG_ENABLE_OBJC_ARC: true
+        GCC_OPTIMIZATION_LEVEL: "2"
+        GCC_WARN_INHIBIT_ALL_WARNINGS: true
+        HEADER_SEARCH_PATHS: ["$(SRCROOT)/../../engine", "$(SRCROOT)/../..", "$(SRCROOT)/../../editor", "$(SRCROOT)/..", "$(SRCROOT)/../../third_party/imgui", "$(SRCROOT)/../../platform/ios/App"]
+        ENABLE_HARDENED_RUNTIME: false
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_USER_SCRIPT_SANDBOXING: false
+    info:
+      path: build/Info.plist
+      properties:
+        CFBundleDisplayName: RAGON
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "3"
+        NSHighResolutionCapable: true
+        LSApplicationCategoryType: public.app-category.developer-tools

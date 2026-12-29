@@ -1,0 +1,27 @@
+name: RAGON Mac
+# RAGON for the Mac (Apple and Intel processors in one app). Only on Intel Macs: the owner asked for macOS 15 or 26 Intel.
+on: { workflow_dispatch: {}, push: { branches: ["mac-ragon*"] } }
+permissions: { contents: write }      # only to leave the app in parts and the test pictures on the branch ragon-mac-<mac>
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { mac: [macos-26-intel, macos-15-intel] } }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools, already compiled
+        run: |
+          curl -fsSL --retry 4 -o /tmp/xg.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.42.0/xcodegen.zip && unzip -q /tmp/xg.zip -d /tmp/xg; echo "/tmp/xg/xcodegen/bin" >> $GITHUB_PATH
+          xcodebuild -version; xcodebuild -downloadComponent MetalToolchain 2>&1 | tail -2 || true
+      - run: bash studio/mac/armar.sh
+      - name: Open it
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          mkdir -p casa; NX_FRAMES=240 NX_HOME=$PWD/casa studio/mac/build/RAGON.app/Contents/MacOS/RAGON > mac-log.txt 2>&1 & P=$!; sleep 75; screencapture -x pantalla.png || true; for i in $(seq 60); do kill -0 $P 2>/dev/null || break; sleep 5; done; kill -0 $P 2>/dev/null && echo "still open" >> mac-log.txt; tail -20 mac-log.txt; ls -la *.ppm || true
+      - name: Leave everything on the branch ragon-mac-<mac>
+        if: always()
+        run: |
+          mkdir -p pub; python3 -c "import PIL" 2>/dev/null || pip3 install -q --break-system-packages pillow || true; [ -f ragon-mac.ppm ] && python3 -c "from PIL import Image;Image.open('ragon-mac.ppm').save('pub/ragon-mac.jpg',quality=92)"; [ -f pantalla.png ] && sips -s format jpeg pantalla.png --out pub/pantalla.jpg > /dev/null; cp mac-log.txt pub/ || true; tail -c 100000 studio/mac/build/mac.log > pub/build.txt || true
+          for f in ~/Library/Logs/DiagnosticReports/RAGON*; do [ -f "$f" ] && head -c 60000 "$f" > pub/crash.txt; done; [ -f studio/mac/build/RAGON-Mac.zip ] && split -b 90m studio/mac/build/RAGON-Mac.zip pub/RAGON-Mac.zip.; cd pub; echo "Built from $GITHUB_SHA on ${{ matrix.mac }}" > README.md; ls -la; git init -q -b out && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "RAGON Mac $GITHUB_SHA"
+          for n in 1 2 3; do git -c http.postBuffer=157286400 push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" out:ragon-mac-${{ matrix.mac }} && break; sleep 20; done
