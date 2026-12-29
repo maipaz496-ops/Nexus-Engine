@@ -118,4 +118,4 @@ static CGPathRef bar(CGFloat x0,CGFloat x1,CGFloat y,CGFloat h) CF_RETURNS_RETAI
 @implementation App
 - (BOOL)application:(UIApplication*)a didFinishLaunchingWithOptions:(NSDictionary*)o { a.idleTimerDisabled=YES; self.window=[[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds]; self.window.rootViewController=[Screen new]; [self.window makeKeyAndVisible]; return YES; }
 @end
-int main(int c,char** v){ @autoreleasepool { return UIApplicationMain(c,v,nil,NSStringFromClass(App.class)); } }
+int main(int c,char** v){ @autoreleasepool { [NSUserDefaults.standardUserDefaults registerDefaults:@{@"fps":@YES}]; return UIApplicationMain(c,v,nil,NSStringFromClass(App.class)); } }
