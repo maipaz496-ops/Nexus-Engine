@@ -1,0 +1,3 @@
+12-29 18:56:44.413  3576  3993 I Royale  : rules: C# 14, .NET 10.0.16, linux-bionic-x64
+12-29 18:57:38.887  3576  3993 I Royale  : ok SwiftShader Device (Subzero)
+alive at the end
