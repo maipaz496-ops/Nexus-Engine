@@ -215,6 +215,7 @@ endif()
 # ---- E04 end ----
 if(WIN32 OR (NX_BUILD_VULKAN AND Vulkan_FOUND))
   add_subdirectory(royale)
+  add_subdirectory(mundo)
 endif()
 #
 #
