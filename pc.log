@@ -1,0 +1,18 @@
+DirectX 12 on Microsoft Basic Render Driver
+rules: C# 14, .NET 10.0.16, win-x64
+time ultra            1599 ms a frame, own thread 1598.9 ms, 435 calls 318024 tris, shadows 209 calls 327214 tris, bvh built 0 of 3, 1280x720
+at -210.15 0.11 -270.15 speed 0.00 stance 0 Idle | career|Jugadora|1|0|200|0|0|0|0|0|0
+mission|0|Jugá una partida|0|1|100|0
+mission|1|Derribá a 3 rivales|0|3|100|0
+mission|2|Superá 3 zonas|0|3|80|0
+mission|3|Quedá entre los 10 primeros|0|1|150|0
+mission|4|Ganá una partida|0|1|300|0
+paint|0|Fábrica|0|1
+paint|1|Carmesí|300|0
+paint|2|Hielo|300|0
+paint|3|Jade|500|0
+paint|4|Violeta|700|0
+paint|5|Oro|1500|0
+worn|0|0|0|0|0|0|0
+ | cam 3.10 | hp 100 breath 1.00 | drawn 638 tris 392150 calls 329 cpu 11434.0 | shadows 3 views 66 casters, sun -0.89 0.04 0.45, 4 lights, 12126 drawables
+validation errors: 0
