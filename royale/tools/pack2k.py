@@ -27,7 +27,7 @@ def arms():      # baked at 3072 x 1536 already: 4x4, they are always on the scr
     for k, s, q in (('c', '', 'c'), ('orm', '_orm', 'm'), ('n', '_n', 'n')): cv2.imwrite(f'{HD}/forja{s}.{q}.png', (np.clip(A[k].astype('f4'), 0, 1) * 255 + .5).astype('u1')[..., ::-1])
 def her():
     """painted at 2048 (ella.py), modelled in Blender with four times the triangles on the skin (esculpe.py), dressed (ropa.py), with her drawn face (cara.py), and her pictures kept inside the GLB as ASTC"""
-    run(H + '/ella.py', HD + '/ella.glb'); run(H + '/esculpe.py', HD + '/ella.glb', HD + '/cuerpo.glb', '1', '2048'); run(H + '/ropa.py', HD + '/cuerpo.glb', HD + '/vestida.glb', '1', '2048'); run(H + '/cara.py', HD + '/vestida.glb', HD + '/callejera.glb', '2048'); glb(HD + '/callejera.glb', O + '/callejera.glb')
+    run(H + '/ella.py', HD + '/ella.glb'); run(H + '/esculpe.py', HD + '/ella.glb', HD + '/cuerpo.glb', '1', '2048'); run(H + '/ropa.py', HD + '/cuerpo.glb', HD + '/vestida.glb', '1', '2048'); run(H + '/cara.py', HD + '/vestida.glb', HD + '/callejera.glb', '2048'); shutil.copy(HD + '/callejera.glb', O + '/callejera_pc.glb'); glb(HD + '/callejera.glb', O + '/callejera.glb')
 def glb(src, dst):
     import io, json; from PIL import Image
     b = open(src, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + n]); B = b[28 + n:]; use = {}

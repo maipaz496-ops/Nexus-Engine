@@ -8,7 +8,7 @@ targets:
       - { path: main.mm }
       - { path: build/Assets.xcassets }
       - { path: ../src }
-      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**"] }
+      - { path: ../../engine, excludes: ["**/*.md", "rhi/vulkan/**", "rhi/d3d12/**"] }
       - { path: ../../platform/ios/App/MetalDevice.mm }
       - { path: ../../platform/ios/App/AppleAudioBackend.mm }
       - { path: ../../platform/ios/Shaders }                                  # made by tools/shaders/build_metal.py
