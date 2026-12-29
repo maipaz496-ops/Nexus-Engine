@@ -126,7 +126,7 @@ public:
   std::function<void()> overlay;                         // drawn after everything else, before the frame ends (the panels of RAGON Studio); opens its own passes
   void setPlace(int x,int y){ placeX_=x; placeY_=y; }     // where in the window the picture goes when it is smaller than the window (resize() = size of the picture)
   void setUi(const UiLayer* ui){ ui_=ui; }               // the game's interface, drawn last (Ui.h). nullptr = none.
-  void resize(uint32_t w,uint32_t h){ w_=w?w:1; h_=h?h:1; dev_.resize(w_,h_); }
+  void resize(uint32_t w,uint32_t h){ w_=w?w:1; h_=h?h:1; if(!ownWindow) dev_.resize(w_,h_); } bool ownWindow=false;      // ownWindow: the window is larger than the picture and somebody else tells the device its size
   void setJobSystem(JobSystem* js){ jobs_=js; }          // optional: parallel culling for large scenes
 
   RenderSettings settings=RenderSettings::preset(QualityLevel::High);   // edit freely, applied on the next frame
