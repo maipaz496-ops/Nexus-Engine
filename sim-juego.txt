@@ -1,0 +1,10 @@
+2026-12-30 04:14:55.720 Ragon[55384:146106] Ragon ok Apple iOS simulator GPU
+2026-12-30 04:16:06.707 Ragon[55384:146106] Ragon frame 300, gpu 1.8 ms, 0 errors
+2026-12-30 04:16:26.774 Ragon[55384:146106] Ragon frame 600, gpu 2.4 ms, 0 errors
+2026-12-30 04:16:46.902 Ragon[55384:146106] Ragon frame 900, gpu 1.8 ms, 0 errors
+2026-12-30 04:17:07.015 Ragon[55384:146106] Ragon frame 1200, gpu 5.6 ms, 0 errors
+2026-12-30 04:17:27.191 Ragon[55384:146106] Ragon frame 1500, gpu 1.2 ms, 0 errors
+2026-12-30 04:17:47.592 Ragon[55384:146106] Ragon frame 1800, gpu 2.8 ms, 0 errors
+2026-12-30 04:18:07.016 Ragon[55384:146106] Ragon frame 2100, gpu 7.5 ms, 0 errors
+2026-12-30 04:18:27.693 Ragon[55384:146106] Ragon frame 2400, gpu 1.9 ms, 0 errors
+2026-12-30 04:18:48.736 Ragon[55384:146106] Ragon frame 2700, gpu 1.8 ms, 0 errors
