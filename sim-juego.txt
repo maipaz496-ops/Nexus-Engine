@@ -1,0 +1,1 @@
+2026-12-30 04:34:54.507 Ragon[68464:184454] Ragon ok Apple iOS simulator GPU
