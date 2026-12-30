@@ -18,7 +18,7 @@ if hay('edificio_gomez'): HITOS += [(5, 3, 'NW', 26, 34, 'edificio_gomez', (408,
 import hitos
 for n, i, x in (('iglesia_san_nicolas', 3, 196), ('legislatura', 2, 66)):
     if hay(n): lo, hi = hitos.caja(o.modelos+'/'+n+'.glb'); sur = hi[2] > -lo[2]; HITOS += [(i, 3 if sur else 2, 'N' if sur else 'S', x+max(lo[0], -24.), x+min(hi[0], 24.), n, (x, 10 if sur else -10))]
-if hay('teatro_independencia'): HITOS += [(0, 2, 'E', -112, -72, 'teatro_independencia', (-244, -92))]
+if hay('teatro_independencia'): HITOS += [(0, 2, 'E', -92.4, -51.6, 'teatro_independencia', (-244, -72))]
 bloques = {}
 def nodo(i, j, s): return bloques.setdefault('manzana_%d_%d' % (i, j), {}).setdefault('m%d%d_%s' % (i, j, s), Malla())
 def choque(p, h=30):
@@ -100,7 +100,7 @@ for a in (-224, PX):
 arb = {k: [] for k in ('platano0', 'platano1', 'platano2', 'fresno', 'jacaranda')}
 for x, z in K.arboles:
     if abs(z) < 232 and -262 < x < 432: arb[R.choice(['platano0', 'platano1', 'platano2', 'platano1', 'fresno'])].append((x, z, R.random()*6.28, R.uniform(.9, 1.15)))
-adentro = cesped.buffer(-1.8); lib = Point(PX, PZ).buffer(38)
+adentro = cesped.buffer(-1.8); lib = unary_union([Point(PX, PZ).buffer(38), box(PX-70, -15, PX-54, 15), box(PX+52, -15, PX+68, 15)])
 for x in np.arange(-219, -12, 10.5):
     for z in np.arange(-112, 113, 10.5):
         q = Point(x+R.uniform(-2.4, 2.4), z+R.uniform(-2.4, 2.4))
@@ -171,8 +171,8 @@ def f_arbol(nom, alto, copa, sem):                     # trunk, branches and cro
         for k in range(104):
             t = r.random()*6.283; u = r.uniform(-.55, 1); rr = copa*math.sqrt(max(0, 1-u*u*.8))*r.uniform(.55, 1.); c = c0+T([math.cos(t)*rr, u*alto*.27, math.sin(t)*rr]); s = r.uniform(.8, 1.35)*copa*.235
             d = c-c0; d = d/(np.linalg.norm(d)+1e-6); d = d+T([r.uniform(-.7, .7), r.uniform(-.1, .9), r.uniform(-.7, .7)]); d /= np.linalg.norm(d); q = np.cross(d, T([r.uniform(-1, 1), r.uniform(-1, 1), r.uniform(-1, 1)])); q /= np.linalg.norm(q); w = np.cross(d, q); low = rr < copa*.62 or u < -.3; cu, cv = (0, .5) if low else r.choice([(0, 0), (.5, 0)])
-            if nivel and k % (3 if nivel == 1 else 7): continue
-            s *= (1, 1.62, 2.3)[nivel]; i0 = len(V)
+            if nivel and k % (2 if nivel == 1 else 5): continue
+            s *= (1, 1.34, 2.)[nivel]; i0 = len(V)
             for a, e in ((-1, -1), (1, -1), (1, 1), (-1, 1)): v = c+q*a*s+w*e*s-d*(.3*s if nivel < 2 else 0); V.append(tuple(v)); n = (v-c0)/(np.linalg.norm(v-c0)+1e-6)+T([0, .35, 0]); N.append(tuple(n/np.linalg.norm(n))); UV.append((cu+.25+a*.248, cv+.25+e*.248))
             if nivel == 2: I += [x+i0 for x in (0, 1, 2, 0, 2, 3)]; continue
             v = c+d*.2*s; V.append(tuple(v)); n = (v-c0)/(np.linalg.norm(v-c0)+1e-6)+T([0, .35, 0]); N.append(tuple(n/np.linalg.norm(n))); UV.append((cu+.25, cv+.25)); I += [x+i0 for x in (0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4)]
@@ -206,8 +206,11 @@ def guardar(nom, nodos, dir='Ciudad'):
 def objeto(nom, comp, p=(0, 0, 0), giro=0., e=1.):
     objs.append(dict(id=len(objs)+1, name=nom, parent=0, visible=True, locked=False, transform=dict(position=[round(float(v), 3) for v in p], rotation=[0, round(math.sin(giro/2), 6), 0, round(math.cos(giro/2), 6)], scale=[e, e, e]), components=comp))
 def modelo(nom, ov): return dict(Model=dict(path='Assets/Ciudad/%s.glb' % nom, materialOverrides=ov))
+OTRO = dict(banco='banco_mza', farola='farol_mza', kiosco='kiosco_mza')
 def pon(nom, lugares, ov=None):
-    if nom in hoja: N = {nom: piezas[nom]}; [N.update({'%s_LOD%d' % (nom, k): Malla()}) for k in (1, 2, 3)]; [arbolitos[nom](N['%s_LOD%d' % (nom, k)], k) for k in (1, 2, 3)]
+    if nom in OTRO and hay(OTRO[nom]): ov = hitos.cambios(o.modelos, OTRO[nom], A, usados); nom = OTRO[nom]
+    if ov is not None: pass
+    elif nom in hoja: N = {nom: piezas[nom]}; [N.update({'%s_LOD%d' % (nom, k): Malla()}) for k in (1, 2, 3)]; [arbolitos[nom](N['%s_LOD%d' % (nom, k)], k) for k in (1, 2, 3)]
     else: N = {nom+'_NOLOD': piezas[nom]}
     ov = ov if ov is not None else guardar(nom, N)
     for q in lugares: objeto(nom.capitalize(), modelo(nom, ov), q[0], q[1], q[2] if len(q) > 2 else 1)
@@ -241,7 +244,7 @@ for nom, x, h in NS:
     for sx in (-1, 1):
         z = -218
         while z < 218:
-            if not any(abs(z-c) < (22 if c else 18) for _, c, _ in EW) and R.random() < .5: autos[R.choice('abc')].append(((x+sx*A2, 0, z), 0 if sx > 0 else math.pi))
+            if not any(abs(z-c) < (22 if c else 18) for _, c, _ in EW) and R.random() < .5: autos[R.choice('abc')].append(((x+sx*A2, 0, z), 0 if sx > 0 else math.pi))      # on the right hand side of the street
             z += 5.9
 for nom, z, h in EW[1:4:2]:
     for sz in (-1, 1):
@@ -257,6 +260,9 @@ for k, ps in autos.items():
     for p, a in ps:
         t = R.choice(['blanco', 'blanco', 'gris', 'gris', 'negro', 'rojo', 'azul', 'plata', 'plata', 'arena', 'verde']); M.D['auto_'+t] = (None, TINTES[t], 1, dict(roughness=.22, metallic=.35, specular=.6)); usados.add('auto_'+t); v = dict(ov); v[str(m)] = 'Assets/Materials/auto_%s.nxmat' % t
         objeto('Auto', modelo(MA[k], v), p, a); w, l = (.95, 2.2) if abs(math.cos(a)) > .5 else (2.2, .95); choque([(p[0]-w, p[2]+l), (p[0]+w, p[2]+l), (p[0]+w, p[2]-l), (p[0]-w, p[2]-l)], 1.4)
+if hay('trole_mza'):                                    # two trolleybuses on San Martín and one on Patricias Mendocinas
+    ov = hitos.cambios(o.modelos, 'trole_mza', A, usados)
+    for x, z, a in ((393+4.9, 62, 0), (393-4.9, -72, math.pi), (393+4.9, -170, 0)): objeto('Trole', modelo('trole_mza', ov), (x, 0, z), a); choque([(x-1.35, z+5.6), (x+1.35, z+5.6), (x+1.35, z-5.6), (x-1.35, z-5.6)], 3.2)
 sf = []
 for z in (-127, 127, 0): sf += [((393-9.6, YV, z-(13.5 if z else 11.5)), math.pi/2), ((393+9.6, YV, z+(13.5 if z else 11.5)), -math.pi/2)]
 pon('semaforo', sf)

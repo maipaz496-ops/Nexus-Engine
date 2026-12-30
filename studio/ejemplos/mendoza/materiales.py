@@ -10,7 +10,7 @@ W = (1, 1, 1)
 # name: (library id, tint, metres of a tile or 0 = the library's, extra)
 D = {
  'asfalto': ('asfalto', (1.05, 1.04, 1.04), 3., {}), 'vereda': ('vereda', (.8, .79, .78), 0, {}), 'vereda_gris': ('vereda', (.66, .67, .7), 0, {}), 'peatonal': ('porcelanato', (.86, .8, .72), 0, {}), 'peatonal_banda': ('granito', (.7, .5, .44), 0, {}),
- 'cordon': ('granito', (.82, .83, .85), 0, {}), 'acequia': ('canto_rodado', (.95, .95, .95), 0, {}), 'puentecito': ('hormigon', W, 0, {}), 'sendero': ('terrazo', (.82, .76, .68), 0, {}), 'cantero': ('barro', W, 0, {}), 'pasto': ('pasto', W, 0, {}),
+ 'cordon': ('granito', (.82, .83, .85), 0, {}), 'acequia': ('canto_rodado', (.95, .95, .95), 0, {}), 'puentecito': ('hormigon', W, 0, {}), 'sendero': ('terrazo', (.82, .76, .68), 0, {}), 'cantero': ('barro', W, 0, {}), 'pasto': ('pasto', (.8, .78, .72), 0, {}),
  'rev_crema': ('revoque', (.86, .82, .74), 0, {}), 'rev_blanco': ('revoque', (.92, .93, .95), 0, {}), 'rev_ocre': ('revoque', (.86, .68, .42), 0, {}), 'rev_rosa': ('revoque', (.84, .6, .52), 0, {}), 'rev_gris': ('revoque', (.6, .62, .65), 0, {}), 'rev_verde': ('revoque', (.6, .7, .58), 0, {}), 'rev_celeste': ('revoque', (.58, .69, .8), 0, {}), 'rev_viejo': ('humedad', (1., .97, .92), 0, {}),
  'estuco': ('estuco', W, 0, {}), 'ladrillo': ('ladrillo', W, 0, {}), 'ladrillo_blanco': ('ladrillo_blanco', W, 0, {}), 'ladrillo_gris': ('ladrillo_gris', W, 0, {}), 'hormigon': ('hormigon', (.92, .92, .9), 0, {}), 'piedra': ('piedra_caliza', (.9, .88, .86), 0, {}), 'sillares': ('sillares', (1.1, 1.06, .98), 0, {}), 'travertino': ('travertino', W, 0, {}),
  'granito': ('granito', (.62, .6, .6), 0, {}), 'marmol_negro': ('marmol_negro', W, 0, {}), 'marmol_verde': ('marmol_verde', W, 0, {}), 'revest': ('ceramica_espiga', W, 0, {}), 'subte': ('subte_blanca', W, 0, {}), 'mosaico': ('hidraulica', W, 0, {}),
@@ -145,6 +145,7 @@ def fotos(T, usados, lado, astc):
     def salida(im, nombre, normal=False, alfa=False, chico=None):
         l = chico or lado
         if max(im.size) > l: k = l/max(im.size); im = im.resize((max(4, int(im.size[0]*k)), max(4, int(im.size[1]*k))), Image.LANCZOS)
+        if astc and os.path.exists(T+'/'+nombre+'.ktx'): return      # already packed: empty the folder to do it again
         if astc: ktx(im, T+'/'+nombre+'.ktx', normal, alfa)
         elif alfa or nombre.count('_') == 0 or nombre.startswith(('hojas', 'liso')): im.save(T+'/'+nombre+'.png')
         else: im.save(T+'/'+nombre+'.jpg', quality=90)
