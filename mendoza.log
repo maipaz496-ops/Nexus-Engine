@@ -1,0 +1,5 @@
+open: 1
+play.start: {"ok":true}
+{"objects":2539,"selected":0,"scene":"Scenes/Principal.nxscene","gpuMs":1323.9238,"passes":14,"shadowViews":3,"shadowDrawCalls":759,"probeFaces":0,"renderScale":1,"renderWidth":1280,"renderHeight":720,"skinnedDrawn":6,"textureMB":173.50606155395508,"dirty":false,"player":true,"playerCamera":"third","playing":true,"paused":false,"drawCalls":1556,"drawn":1208,"culled":7224,"lights":2,"errors":0,"warnings":0,"revision":2734}
+play.stop: {"ok":true}
+validation errors: 0

@@ -1,0 +1,9 @@
+new Prueba: 1
+play.start: {"ok":true}
+play.stop: {"ok":true}
+export pc: 1 casa/Exportados/Prueba-Windows.zip 
+export phone: 1 casa/Exportados/Prueba.ipa 
+new Sierra: 1
+new Isla: 1
+new Efectos: 1
+validation errors: 0

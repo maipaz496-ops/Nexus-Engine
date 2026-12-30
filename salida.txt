@@ -1,0 +1,2 @@
+exit 0
+juego exit 0
