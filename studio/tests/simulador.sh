@@ -3,7 +3,7 @@
 cd "$(dirname "$0")/../.."; B=com.aether.ragon; U=$(xcrun simctl list devices available | grep -E "iPhone .*Pro Max" | tail -1 | grep -oE "[0-9A-F-]{36}"); xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -1
 xcrun simctl install $U studio/ios/build/sim/Ragon.app; xcrun simctl launch --terminate-running-process $U $B; sleep 25; xcrun simctl io $U screenshot sim-0.png
 xcrun simctl launch --console-pty --terminate-running-process $U $B -prueba 1 > sim-log.txt 2>&1 &
-for i in 1 2 3 4 5 6 7 8; do sleep 25; xcrun simctl io $U screenshot sim-$i.png; done
+for i in 1 2 3 4 5 6 7 8 9 10; do sleep 25; xcrun simctl io $U screenshot sim-$i.png; done
 J=build-juego; rm -rf $J; mkdir -p $J; cp -R studio/ios/build/sim/Ragon.app $J/; rm -rf $J/Ragon.app/datos/{materiales,plantillas,textures}; cp -R studio/tests/juego $J/Ragon.app/datos/juego; codesign -f -s - $J/Ragon.app      # the same program with a game inside: it has to open playing
 xcrun simctl spawn $U launchctl list | grep -i ragon > sim-vivo.txt && echo "alive at the end" >> sim-vivo.txt || echo "THE APP IS NOT RUNNING" > sim-vivo.txt; tail -c 40000 sim-log.txt > s.txt; mv s.txt sim-log.txt; cat sim-vivo.txt; tail -30 sim-log.txt
 xcrun simctl terminate $U $B; xcrun simctl install $U $J/Ragon.app; xcrun simctl launch --console-pty --terminate-running-process $U $B > sim-juego.txt 2>&1 & sleep 50; xcrun simctl io $U screenshot sim-juego.png; xcrun simctl spawn $U launchctl list | grep -i ragon >> sim-juego.txt

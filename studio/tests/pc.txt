@@ -17,3 +17,8 @@ shot 4-montanas
 new Isla 3
 run 16
 shot 5-isla
+new Efectos 0
+balls 8 lava portal rubi deshace holograma escudo fuego hielo dibujo galaxia mojado slime relampagos burbuja pantalla roble
+cam 4.4 6 0 7 0 0
+run 30
+shot 6-efectos
