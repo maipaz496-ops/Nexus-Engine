@@ -41,6 +41,12 @@ jobs:
       - name: Pictures from DirectX 12 (the software GPU of Windows)
         run: |
           mkdir -p pub casa; export NX_WARP=1 NX_VALID=1; timeout 1500 ./ragon_preview.exe prog/datos/shaders prog/datos casa pub/ 1600x900 1 < studio/tests/pc.txt > pub/pc.log 2>&1 || echo "::warning::the pictures ended badly"; tail -40 pub/pc.log
+      - name: The city of the examples
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          pip install -q numpy pillow shapely mapbox_earcut; export PYTHONUTF8=1 PYTHONIOENCODING=utf-8; python studio/ejemplos/mendoza/ciudad.py mz/Mendoza --lado 512 --modelos studio/ejemplos/mendoza/modelos | cut -c1-300
+          export NX_WARP=1 NX_VALID=1; printf 'open mz/Mendoza\nwait 60\nbare\ndo play.start\nrun 8\nshot 7-mendoza\nsay status\ndo play.stop\ncam 372 11 -16 38 -.02 .78\nrun 8\nshot 8-pasaje\n' > m.txt; timeout 1200 ./ragon_preview.exe prog/datos/shaders prog/datos casa pub/ 1280x720 1 phone < m.txt > pub/mendoza.log 2>&1; tail -20 pub/mendoza.log | cut -c1-600
       - name: Open the program itself
         run: |
           export NX_WARP=1 NX_FRAMES=60 NX_SIZE=1600x900; timeout 600 ./prog/RAGON.exe; echo "exit $?" | tee pub/salida.txt; cp "$LOCALAPPDATA/RAGON/ragon.log" pub/ || true; cat pub/ragon.log || true; mv prog/ragon.ppm pub/ventana.ppm || true

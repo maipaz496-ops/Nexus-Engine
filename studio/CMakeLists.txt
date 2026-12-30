@@ -18,6 +18,7 @@ if(WIN32)
   target_link_libraries(ragon_juego PRIVATE ragon_ui nexus_rhi_d3d12 ole32 uuid shell32 user32 gdi32 dwmapi imm32 -municode -static)
   set_target_properties(ragon_juego PROPERTIES OUTPUT_NAME "juego")
   add_executable(ragon_preview tools/preview.cpp)
+  target_sources(ragon_preview PRIVATE windows/ragon.rc)      # its manifest: paths in UTF-8
   target_compile_definitions(ragon_preview PRIVATE NX_D3D12)
   target_link_libraries(ragon_preview PRIVATE ragon_ui nexus_rhi_d3d12 imm32 -static)
 endif()

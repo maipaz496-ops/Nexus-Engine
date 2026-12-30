@@ -7,6 +7,10 @@
 #include "rhi/vulkan/VulkanDevice.h"
 #endif
 #include <cstdio>
+#include <fstream>
+#ifdef __linux__
+#include <malloc.h>
+#endif
 #include <iostream>
 #include <sstream>
 #include <thread>
@@ -28,6 +32,9 @@ int main(int c,char** v){
       else if(w=="balls"){ int per=6, i=0; in>>per; std::string n; auto& e=s.editor(); { const Json r=e.perform("create.cube"); const ObjectId id=(ObjectId)r["id"].asU64(); Transform t=e.world().local(id); t.position={5,4,-1.4f}; t.scale={40,30,.1f}; e.world().setLocal(id,t); e.setProperty(id,"MeshRenderer","castShadows",false); const std::string m=e.createMaterial("Fondo"); MaterialAsset a; a.name="Fondo"; a.baseColor[0]=.10f; a.baseColor[1]=.11f; a.baseColor[2]=.14f; a.roughness=1; e.setMaterialAsset(m,a); e.assignMaterial(id,m); } while(in>>n){ const std::string kind=n.find("portal")==0?"create.plane":"create.sphere"; const Json r=e.perform(kind); const ObjectId id=(ObjectId)r["id"].asU64(); Transform t=e.world().local(id); t.position={(float)(i%per)*1.25f,(float)(i/per)*-1.25f+6.6f,0}; t.scale={1,1,1}; if(kind=="create.plane"){ t.rotation=Quat::fromAxisAngle({1,0,0},1.5708f); } e.world().setLocal(id,t); e.select(id); const size_t c=n.find('@'); if(c!=std::string::npos){ s.dress(n.substr(c+1)); n.resize(c); } s.dress(n); i++; } e.showGrid=e.showAxes=false; e.clearSelection(); }      // one ball for each, in rows
       else if(w=="hold"){ int n=30; in>>x>>y>>a>>b>>n; s.finger(7,0,x*k,y*k); run(2); s.finger(7,1,a*k,b*k); run(n); }      // a finger that stays: let go with "free"
       else if(w=="free"){ s.finger(7,2,0,0); run(1); }
+#ifdef __GLIBC__
+      else if(w=="trim"){ malloc_trim(0); const struct mallinfo2 m=mallinfo2(); std::printf("heap in use %zu MB, large blocks %zu MB\n",m.uordblks>>20,m.hblkhd>>20); std::ifstream f("/proc/self/status"); for(std::string l;std::getline(f,l);) if(l.rfind("Rss",0)==0) std::printf("%s\n",l.c_str()); }
+#endif
       else if(w=="bare"){ s.bare=true; auto& e=s.editor(); auto& q=e.world().renderer().settings; q.dynamicResolution.enabled=false; q.renderScale=1; q.shadows.maxDistance=110; q.shadows.cascadeCount=3; e.showGrid=e.showAxes=e.showIcons=false; e.camera.farZ=2500; }
       else if(w=="cam"){ float c=0, d=0; in>>x>>y>>a>>b>>c>>d; auto& m=s.editor().camera; m.target={x,y,a}; m.distance=b; m.pitch=c; m.yaw=d; }      // where it looks x y z, how far, pitch, yaw
       else if(w=="wheel"){ in>>x; s.mouse(700*k,300*k); run(1); for(int i=0;i<std::abs((int)x);i++){ s.wheel(0,x>0?1.f:-1.f); run(1); } }

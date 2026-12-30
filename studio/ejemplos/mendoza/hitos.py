@@ -6,7 +6,10 @@ def leer(r): b = open(r, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; ret
 def caja(r):
     j, _ = leer(r); q = [j['accessors'][p['attributes']['POSITION']] for m in j['meshes'] for p in m['primitives']]; return np.min([a['min'] for a in q], 0), np.max([a['max'] for a in q], 0)
 def cambios(dir, n, A, usados):                         # copies the model and says which of our materials goes on each of its own
-    r = dir+'/'+n+'.glb'; shutil.copy(r, A+'/Ciudad/'+n+'.glb'); J, _ = leer(r); m = [OTRO.get(q['name'], q['name']) for q in J['materials']]; usados.update(m); return {str(k): 'Assets/Materials/%s.nxmat' % q for k, q in enumerate(m)}
+    r = dir+'/'+n+'.glb'; J, resto = leer(r); niveles = any('_LOD' in q['name'] for q in J['meshes'])
+    if not niveles:
+        for q in J['meshes']: q['name'] += '_NOLOD'
+    t = json.dumps(J, separators=(',', ':')).encode(); t += b' '*(-len(t) % 4); open(A+'/Ciudad/'+n+'.glb', 'wb').write(struct.pack('<IIIII', 0x46546C67, 2, 20+len(t)+len(resto), len(t), 0x4E4F534A)+t+resto); m = [OTRO.get(q['name'], q['name']) for q in J['materials']]; usados.update(m); return {str(k): 'Assets/Materials/%s.nxmat' % q for k, q in enumerate(m)}
 def chorro(n, vel, vida, angulo, ancho): return dict(ParticleEmitter=dict(blend='alpha', space='world', shape='cone', maxParticles=int(n*vida*1.1)+4, rate=n, duration=5, loop=True, playOnStart=True, lifeMin=vida*.8, lifeMax=vida, speedMin=vel*.93, speedMax=vel, shapeSize=.04, coneAngle=angulo, gravity=1, drag=.1, sizeStart=ancho, sizeEnd=ancho*3, sizeVariance=.4, colorStart=[.93, .97, 1], colorEnd=[.86, .93, .98], alphaStart=.42, alphaEnd=.05, fadeIn=.05))
 def poner(dir, hitos, A, objeto, usados, tapas, YV, plaza, hay):
     import math

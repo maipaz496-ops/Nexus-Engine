@@ -202,6 +202,7 @@ for a, b in ((-262, -262), (436, 436)): choque([(a-.5, 300), (a+.5, 300), (a+.5,
 for a in (-222, 222): choque([(-300, a+.5), (480, a+.5), (480, a-.5), (-300, a-.5)], 12)
 # ------------------------------------------------------------------ files
 def guardar(nom, nodos, dir='Ciudad'):
+    nodos = {k if '_LOD' in k or k.endswith('_NOLOD') or nom in hoja else k+'_NOLOD': v for k, v in nodos.items()}      # large pieces: simplified copies of them would only take memory
     mats, t = malla.glb('%s/%s/%s.glb' % (A, dir, nom), nodos); tri[nom] = t; usados.update(mats); return {str(i): 'Assets/Materials/%s.nxmat' % m for i, m in enumerate(mats)}
 def objeto(nom, comp, p=(0, 0, 0), giro=0., e=1.):
     objs.append(dict(id=len(objs)+1, name=nom, parent=0, visible=True, locked=False, transform=dict(position=[round(float(v), 3) for v in p], rotation=[0, round(math.sin(giro/2), 6), 0, round(math.cos(giro/2), 6)], scale=[e, e, e]), components=comp))
