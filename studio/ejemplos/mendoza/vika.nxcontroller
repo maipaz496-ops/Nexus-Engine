@@ -1,0 +1,211 @@
+{
+ "format": "nexus-animation-controller",
+ "version": 1,
+ "name": "callejera",
+ "rootMotionBone": "",
+ "clipPack": "NX_Callejera.glb",
+ "locomotion": {
+  "walk": 1.45,
+  "run": 3.2,
+  "sprint": 5.4,
+  "walkTime": 0.9417,
+  "runTime": 0.7,
+  "sprintTime": 0.5833,
+  "landRunPhase": 0.5714
+ },
+ "parameters": [
+  {
+   "name": "Gait",
+   "type": "float",
+   "default": -1
+  },
+  {
+   "name": "LocoRate",
+   "type": "float",
+   "default": 1
+  },
+  {
+   "name": "LandRate",
+   "type": "float",
+   "default": 1
+  }
+ ],
+ "blendTrees": [
+  {
+   "name": "Locomotion",
+   "type": "simple1d",
+   "paramX": "Gait",
+   "paramY": "",
+   "normalizeDirect": true,
+   "children": [
+    {
+     "motion": {
+      "clip": "CJ_Stand"
+     },
+     "threshold": -1,
+     "x": 0,
+     "y": 0,
+     "timeScale": 0.03536158,
+     "directParam": ""
+    },
+    {
+     "motion": {
+      "clip": "CJ_Walk"
+     },
+     "threshold": 0,
+     "x": 0,
+     "y": 0,
+     "timeScale": 1,
+     "directParam": ""
+    },
+    {
+     "motion": {
+      "clip": "CJ_Run"
+     },
+     "threshold": 1,
+     "x": 0,
+     "y": 0,
+     "timeScale": 1,
+     "directParam": ""
+    },
+    {
+     "motion": {
+      "clip": "CJ_Sprint"
+     },
+     "threshold": 2,
+     "x": 0,
+     "y": 0,
+     "timeScale": 1,
+     "directParam": ""
+    }
+   ]
+  }
+ ],
+ "layers": [
+  {
+   "name": "Base",
+   "weight": 1,
+   "weightParam": "",
+   "blend": "override",
+   "defaultState": 0,
+   "mask": {
+    "bones": [],
+    "includeChildren": true,
+    "invert": false
+   },
+   "states": [
+    {
+     "name": "Idle",
+     "tag": "",
+     "motion": {
+      "clip": "CJ_Idle"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "loop",
+     "layerWeight": 1
+    },
+    {
+     "name": "IdleB",
+     "tag": "",
+     "motion": {
+      "clip": "CJ_IdleB"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "once",
+     "layerWeight": 1
+    },
+    {
+     "name": "Loco",
+     "tag": "",
+     "motion": {
+      "tree": 0
+     },
+     "speed": 1,
+     "speedParam": "LocoRate",
+     "loop": "loop",
+     "layerWeight": 1
+    },
+    {
+     "name": "RunStop",
+     "tag": "",
+     "motion": {
+      "clip": "CJ_RunStop"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "once",
+     "layerWeight": 1
+    },
+    {
+     "name": "JumpUp",
+     "tag": "",
+     "motion": {
+      "clip": "CJ_JumpUp"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "once",
+     "layerWeight": 1
+    },
+    {
+     "name": "Air",
+     "tag": "",
+     "motion": {
+      "clip": "CJ_Air"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "loop",
+     "layerWeight": 1
+    },
+    {
+     "name": "Fall",
+     "tag": "",
+     "motion": {
+      "clip": "CJ_Fall"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "loop",
+     "layerWeight": 1
+    },
+    {
+     "name": "LandSoft",
+     "tag": "",
+     "motion": {
+      "clip": "CJ_LandSoft"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "once",
+     "layerWeight": 1
+    },
+    {
+     "name": "LandHard",
+     "tag": "",
+     "motion": {
+      "clip": "CJ_LandHard"
+     },
+     "speed": 1,
+     "speedParam": "",
+     "loop": "once",
+     "layerWeight": 1
+    },
+    {
+     "name": "LandRun",
+     "tag": "",
+     "motion": {
+      "clip": "CJ_LandRun"
+     },
+     "speed": 1,
+     "speedParam": "LandRate",
+     "loop": "once",
+     "layerWeight": 1
+    }
+   ],
+   "transitions": []
+  }
+ ]
+}

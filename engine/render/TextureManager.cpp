@@ -42,6 +42,7 @@ TextureId TextureManager::find(const std::string& key,TextureUsage u)const{
 }
 
 TextureId TextureManager::load(const std::string& path,TextureUsage usage,std::string* err){
+  if(path.size()>4&&(path.compare(path.size()-4,4,".ktx")==0||(path.size()>5&&path.compare(path.size()-5,5,".astc")==0))) return loadCompressedFile(path,usage,err);
   if(TextureId hit=find(path,usage); hit.valid()){ stats_.cacheHits++; addRef(hit); return hit; }
   Image img; if(!loadImageFile(path,img,err)){ stats_.loadFailures++; return {}; }
   stats_.cacheMisses++; return upload(path,img,usage,false);

@@ -14,6 +14,8 @@ struct Host { std::function<std::string(const char* title,const char* kinds)> op
 struct StudioDesc { std::string assets, home; /* where projects and settings live */ std::string gpu; uint32_t width=1600, height=900; float scale=1; uint64_t memory=0; bool phone=false; float left=0, right=0; /* pixels a camera or a round corner covers */ Host host; };
 class Studio {
 public:
+  void hides(); int hideTick_=0, crowded_=0;
+  bool bare=false;      // pictures without the interface
   explicit Studio(nx::rhi::IRenderDevice& d):dev_(d){} ~Studio(); bool start(const StudioDesc& d,std::string& err); void resize(uint32_t w,uint32_t h,float scale); void frame(float dt);
   void mouse(float x,float y); void button(int b,bool down); void wheel(float x,float y); void key(int imguiKey,bool down); void text(const char* utf8); void focus(bool on); void look(float dx,float dy){ lookX_+=dx; lookY_+=dy; } /* a held mouse: how much it moved */ bool isGame()const{ return game_; } bool dress(const std::string& id); bool makeGame(bool phone,std::string& file,std::string& err); void drop(const std::string& path); void finger(int id,int phase,float x,float y); void edges(float l,float r){ d_.left=l; d_.right=r; }      // pixels; finger: 0 down, 1 moves, 2 up
   bool attachAudio(std::unique_ptr<nx::audio::IAudioBackend> b); nx::editor::Editor& editor(){ return *ed_; } bool open(const std::string& folder); bool quit=false; void tab(const std::string& name){ wantTab_=name; } bool create(const std::string& name,int sample); bool keep(bool aloud=false);      // keep: ground, materials and scene go to their files

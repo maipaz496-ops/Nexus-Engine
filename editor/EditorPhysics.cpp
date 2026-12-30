@@ -115,11 +115,13 @@ void Editor::runFrame(float dt){
   PhaseTimer pt; NX_PHASE(pt,"sim.game");
   natureTime_+=dt; updateGovernor(dt); autoBuildTick(dt);
   const bool run=playing_&&!paused_, sc=run&&scripts_&&scripts_->running(); if(sc) scripts_->update(dt);
-  if(playing_&&!hudRun_){ hudRun_=true; if(plainPlay) hudLoadLayout(); const std::string f=hud_.faction; hud_=HudStats(); hud_.faction=f; hud_.drawn=false; kagT_=0.f; combatStart(); /* investigators start with the Quinque in the briefcase */ } else if(!playing_) hudRun_=false;   // every Play starts a fresh character
+  if(engineOnly) hudRun_=false; else if(playing_&&!hudRun_){ hudRun_=true; if(plainPlay) hudLoadLayout(); const std::string f=hud_.faction; hud_=HudStats(); hud_.faction=f; hud_.drawn=false; kagT_=0.f; combatStart(); /* investigators start with the Quinque in the briefcase */ } else if(!playing_) hudRun_=false;   // every Play starts a fresh character
+  if(!engineOnly){
   if(run){ hudTick(dt); combatTick(dt); }
   maderoFrame(dt,run);   // gameplay first: advances the shift clock
   ambientTick(dt,run);   // then the living world reads it
   royaleFrame(dt,run);   // Madero Royale match (inert unless a match runs)
+  }
   if(run&&nav_) nav_->update(dt);
   if(run&&playPending_){                                                                      // scenery models that were still loading when Play started: collide as soon as they arrive
     playWait_+=dt; addPlayColliders(); if(sim_) sim_->syncNow();
@@ -127,7 +129,7 @@ void Editor::runFrame(float dt){
   else if(rig_&&rig_->held()) rig_->setHold(false);
   NX_PHASE(pt,"sim.animation"); advanceAnimation(dt); NX_PHASE(pt,"sim.physics"); if(run) sim_->update(dt);
   NX_PHASE(pt,"sim.player"); if(run&&rig_) rig_->update(dt);
-  NX_PHASE(pt,"sim.audio"); if(run) parkAudio().tick(dt);
+  NX_PHASE(pt,"sim.audio"); if(run&&!engineOnly) parkAudio().tick(dt);
   NX_PHASE(pt,"sim.water"); if(run) waterInteract(dt);
   if(run&&sway_){ const auto& vs=vegetationSystem().settings; sway_->update(dt,vs.windDirection,vs.windStrength); }
   NX_PHASE(pt,"sim.audio"); if(run&&audio_) audio_->update(dt);
