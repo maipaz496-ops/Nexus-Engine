@@ -14,6 +14,7 @@ struct Host { std::function<std::string(const char* title,const char* kinds)> op
 struct StudioDesc { std::string assets, home; /* where projects and settings live */ std::string gpu; uint32_t width=1600, height=900; float scale=1; uint64_t memory=0; bool phone=false; float left=0, right=0; /* pixels a camera or a round corner covers */ Host host; };
 class Studio {
 public:
+  void arrive(); int arriving_=0;      // a game: the picture while its models come in
   void hides(); int hideTick_=0, crowded_=0;
   bool bare=false;      // pictures without the interface
   explicit Studio(nx::rhi::IRenderDevice& d):dev_(d){} ~Studio(); bool start(const StudioDesc& d,std::string& err); void resize(uint32_t w,uint32_t h,float scale); void frame(float dt);

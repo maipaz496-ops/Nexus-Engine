@@ -138,7 +138,7 @@ def ampliar(ns):                                        # landmark buildings nam
         if n not in D: D[n] = (n, (1, 1, 1), 0, {}); GAN.setdefault(n, 1)
 def usadas(ns): return sorted({D[n][0] for n in ns if D[n][0] and D[n][0][0] != '@'})
 def fotos(T, usados, lado, astc):
-    os.makedirs(T, exist_ok=True); tmp = '/tmp/mzt'; pintar(tmp)
+    os.makedirs(T, exist_ok=True); tmp = AQUI+'/fotos'; os.path.exists(tmp+'/andes.png') or pintar(tmp)      # painted once; delete the folder to paint them again
     gan = {}
     for n, (b, t, _, x) in D.items():
         if b and b[0] != '@': gan[b] = max(gan.get(b, 1), *t)
