@@ -1,0 +1,11 @@
+2026-12-30 04:16:51.164 RAGON[21958:57845] Ragon ok Apple Paravirtual device
+2026-12-30 04:17:11.080 RAGON[21958:57845] Ragon frame 300, gpu 13.6 ms, 0 errors
+2026-12-30 04:17:21.580 RAGON[21958:57845] Ragon frame 600, gpu 11.3 ms, 0 errors
+2026-12-30 04:17:31.615 RAGON[21958:57845] Ragon frame 900, gpu 10.2 ms, 0 errors
+2026-12-30 04:17:41.613 RAGON[21958:57845] Ragon frame 1200, gpu 10.2 ms, 0 errors
+2026-12-30 04:17:58.720 RAGON[21958:57845] Ragon frame 1500, gpu 19.2 ms, 0 errors
+2026-12-30 04:18:08.912 RAGON[21958:57845] Ragon frame 1800, gpu 16.3 ms, 0 errors
+2026-12-30 04:18:19.111 RAGON[21958:57845] Ragon frame 2100, gpu 16.6 ms, 0 errors
+2026-12-30 04:18:29.478 RAGON[21958:57845] Ragon frame 2400, gpu 23.1 ms, 0 errors
+2026-12-30 04:18:39.621 RAGON[21958:57845] Ragon frame 2700, gpu 24.4 ms, 0 errors
+exit 0
