@@ -25,8 +25,8 @@ struct ParticleInstance
 #ifndef SPIRV_CROSS_CONSTANT_ID_0
 #define SPIRV_CROSS_CONSTANT_ID_0 1u
 #endif
-static const uint _1060 = SPIRV_CROSS_CONSTANT_ID_0;
-static const uint3 gl_WorkGroupSize = uint3(_1060, 1u, 1u);
+static const uint _1061 = SPIRV_CROSS_CONSTANT_ID_0;
+static const uint3 gl_WorkGroupSize = uint3(_1061, 1u, 1u);
 
 static const ParticleInstance _376 = { 0.0f.xxx, 0.0f, 0.0f.xxxx, 0.0f, 0.0f, 0.0f, 0.0f };
 

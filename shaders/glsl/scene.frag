@@ -7,6 +7,7 @@ precision highp float; precision highp int;
 #include "nx_rooms.glsl"
 #include "nx_city.glsl"
 #include "nx_fog.glsl"
+#include "nx_efectos.glsl"
 
 layout(location = 0) in vec3 vWorldPos;
 layout(location = 1) in vec3 vNormal;
@@ -182,6 +183,9 @@ Shaded shadeSurface(bool frontFacing) {
     vec3 T = normalize(vTangent.xyz - N * dot(N, vTangent.xyz)); vec3 B = cross(N, T) * vTangent.w;
     N = normalize(T * nt.x + B * nt.y + N * nt.z);
   }
+  int fx = 0;
+  if ((flags & kEffect) != 0u) { fx = int(m.aoClip.z * 32.0 + 0.5); mat4 M = I.model; vec3 d = vWorldPos - M[3].xyz, l = vec3(length(M[0].xyz), length(M[1].xyz), length(M[2].xyz)), Vv = normalize(f.cameraPos.xyz - vWorldPos), Ng = normalize(vNormal); if (!frontFacing) Ng = -Ng; mat3 A = mat3(M[0].xyz / l.x, M[1].xyz / l.y, M[2].xyz / l.z);
+    vec3 o = vec3(dot(d, A[0]), dot(d, A[1]), dot(d, A[2])), on = vec3(dot(Ng, A[0]), dot(Ng, A[1]), dot(Ng, A[2])); bool lies = fx >= 14 && fx <= 16; nxEffect(fx, o, lies ? Ng : on, vWorldPos, Vv, f.sunDir.xyz, vUV, m.baseColor.rgb, m.emissive.rgb, f.cameraParams.y * m.aoClip.w * 2.0, exp2((uintBitsToFloat(m.flags.z) - 0.5) * 4.0), uintBitsToFloat(m.flags.w) * 2.0, N, base.rgb, metallic, roughness, emissive, s.alpha); roughness = max(roughness, kMinRoughness); }
   float cnight = 0.0, wet = 0.0; const float soaked = f.renderParams.z, rain = f.renderParams.w; vec2 rings = vec2(0.0); vec3 bounce = vec3(0.0); const bool street = (flags & kStreet) != 0u;
   if (street) { cnight = saturate((m.emissive.w - 0.6) * 2.5); float dist = length(f.cameraPos.xyz - vWorldPos); vec4 foot = dist < 220.0 && vWorldPos.y < 9.0 && vWorldPos.y > -1.0 ? cityFoot(vWorldPos, cnight) : vec4(0.0, 0.0, 0.0, 1.0);
     if (vNormal.y > 0.7) { bounce = foot.rgb * 0.62; ao *= foot.a; vec2 q = vWorldPos.xz; float n = cnoise(q * 0.13) + 0.45 * cnoise(q * 0.47 + 9.0) + 0.16 * cnoise(q * 1.9); wet = smoothstep(mix(0.80, 0.50, soaked), mix(0.98, 0.86, soaked), n) * max(mix(0.55, 1.0, cnight), soaked) * (1.0 - smoothstep(160.0, 260.0, dist));
@@ -231,6 +235,8 @@ Shaded shadeSurface(bool frontFacing) {
     addLight(Ld, L.color.rgb * att * sh, N, V, NoV, a, f0, diffuseColor, dif, spe);
   }
   spe *= energyComp;
+  if (fx == 9) {      // drawn: three tones, a hard highlight and an edge of ink
+    vec3 sunRad = f.counts.x > 0u ? lights[0].color.rgb : vec3(1.0); float lit = luminance(dif) / max(luminance(diffuseColor * sunRad) / kPI, 1e-4), w = 0.03, tone = 0.30 + 0.32 * smoothstep(0.12 - w, 0.12 + w, lit) + 0.38 * smoothstep(0.52 - w, 0.52 + w, lit); dif = diffuseColor * sunRad * (tone / kPI); spe = vec3(1.0) * smoothstep(0.96, 0.975, pow(saturate(dot(N, normalize(V + f.sunDir.xyz))), 6.0)) * 0.5 * step(0.5, lit); float ink = smoothstep(0.24, 0.30, NoV); dif *= ink; diffuseColor *= mix(0.15, 0.35, ink); }
 
   vec3 R = reflect(-V, N), irradiance, prefiltered;
   float probeMips = f.groundColor.w;
@@ -253,6 +259,7 @@ Shaded shadeSurface(bool frontFacing) {
   float specAO = mix(1.0, saturate(pow(NoV + ao, exp2(-16.0 * a - 1.0)) - 1.0 + ao), f.aoParams.y);
   s.diffuse = dif + diffuseColor * irradiance * ao;
   s.specular = spe + prefiltered * (f0 * dfg.x + dfg.y) * energyComp * specAO + emissive;
+  if (fx == 3 || fx == 4 || fx == 8 || fx == 21 || fx == 23) { s.specular = emissive; s.diffuse *= 0.0; }      // made of light: nothing mirrors in it
   if (street) { bool ground = vNormal.y > 0.7, pane = !ground && m.emissive.x > 0.0 && (suv0.y < 0.3125 || (suv0.y < 0.625 && suv0.x > 0.5 && suv0.x < 0.75) || (suv0.y > 0.75 && suv0.y < 0.875 && suv0.x > 0.4375 && suv0.x < 0.625));
     float film = ground ? max(wet, max(0.30 * cnight, 0.52 * soaked)) : 0.0; s.diffuse += diffuseColor * bounce;
     if (pane || film > 0.02) { vec3 M = ground ? normalize(mix(N, vec3(0.0, 1.0, 0.0), 0.75) + vec3(rings.x, 0.0, rings.y) * 0.10) : normalize(vNormal), Q = reflect(-V, M); Q.y = ground ? max(Q.y, 0.02) : Q.y; float c = 1.0 - saturate(dot(M, V)), c2 = c * c, F = (ground ? 0.03 : 0.045) + 0.95 * c2 * c2 * c;

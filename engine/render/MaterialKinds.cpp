@@ -12,6 +12,7 @@ const std::vector<MaterialKind>& materialKinds(){
     {"cotton","Algodón",kSwitchCloth,Grain::Weave,cloth}, {"silk","Seda",kSwitchCloth,Grain::Weave,cloth}, {"velvet","Terciopelo",kSwitchCloth,Grain::Knit,cloth}, {"wool","Lana",kSwitchCloth,Grain::Knit,cloth},
     {"leather","Cuero",kSwitchCloth,Grain::Leather,{{"baseColor","Color",true},{"roughness","Aspereza",true},{"detail","Grano",true},{"specular","Brillo",true},{"soft","Tamaño del grano",false}}},
     {"paint","Pintura de auto",kSwitchPaint,Grain::None,{{"baseColor","Color",true},{"sheen","Laca",true},{"detail","Brillitos",true},{"metallic","Metalizado",true},{"aniso","Cambio de color",true},{"emissiveColor","Segundo color",true},{"soft","Tamaño de brillitos",false},{"roughness","Aspereza",false}}},
+    {"efecto","Efecto",kSwitchEffect,Grain::None,{{"baseColor","Color",true},{"emissiveColor","Segundo color",true},{"sheen","Velocidad",true},{"aniso","Tamaño",true},{"soft","Fuerza",true}}},
     {"metal","Metal",0,Grain::None,{{"baseColor","Color",true},{"roughness","Aspereza",true},{"metallic","Metal",true},{"normalStrength","Relieve",false}}}};
   return k; }
 const std::vector<MaterialPreset>& materialPresets(){
@@ -42,6 +43,7 @@ const std::vector<MaterialPreset>& materialPresets(){
     {"pintura_perlada","Perlada","paint",               .35f, .45f,.5f,  .45f, 1.f,  .55f, .12f,  false,{1,1,1},          Grain::None,    {.88f,.84f,.86f}},
     {"pintura_camaleon","Camaleón","paint",             .28f, .90f,.5f,  .35f, 1.f,  1.f,  .16f,  true, {.30f,.12f,.62f}, Grain::None,    {.36f,.18f,.70f}},
     {"pintura_mate","Mate","paint",                     .60f, .30f,.5f,  .10f, .12f, 0,    .20f,  false,{1,1,1},          Grain::None,    {.20f,.21f,.24f}},
+    {"efecto_neon","Neón","efecto",                     .30f, 0,   .5f,  3/32.f,.50f,.50f, .50f,  true, {1.f,.18f,.52f},  Grain::None,    {1.f,.40f,.70f}},
     {"acero","Acero","metal",                           .38f, 1.f, .5f,  0,    0,    0,    0,     true, {.77f,.78f,.80f}, Grain::None,    {.77f,.78f,.80f}},
     {"cromo","Cromo","metal",                           .10f, 1.f, .5f,  0,    0,    0,    0,     true, {.90f,.91f,.92f}, Grain::None,    {.90f,.91f,.92f}},
     {"oro","Oro","metal",                               .24f, 1.f, .5f,  0,    0,    0,    0,     true, {1.f,.82f,.42f},  Grain::None,    {1.f,.82f,.42f}},

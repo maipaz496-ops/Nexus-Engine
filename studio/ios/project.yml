@@ -36,7 +36,7 @@ targets:
       properties:
         CFBundleDisplayName: RAGON
         CFBundleShortVersionString: "0.1"
-        CFBundleVersion: "5"
+        CFBundleVersion: "6"
         LSRequiresIPhoneOS: true
         ITSAppUsesNonExemptEncryption: false
         UILaunchScreen: { UIColorName: "" }

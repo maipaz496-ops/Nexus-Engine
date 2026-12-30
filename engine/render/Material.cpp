@@ -137,6 +137,7 @@ void MaterialLibrary::resolve(uint32_t i){
   if(sw&kSwitchRooms) flags|=kGpuRooms;
   if(sw&kSwitchFacade) flags|=kGpuFacade;
   if(sw&kSwitchStreet) flags|=kGpuStreet;
+  if(sw&kSwitchEffect) flags|=kGpuEffect;
   if(sw&kSwitchSplat) flags|=kGpuSplat;
   else if(e.resolvedTex[(int)TextureSlot::Normal]!=tex_.defaultTexture(TextureUsage::Normal)) flags|=kGpuHasNormalMap;
   if(sw&kSwitchWater) flags|=kGpuWater;

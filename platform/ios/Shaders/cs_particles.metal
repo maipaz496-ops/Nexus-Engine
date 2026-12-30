@@ -78,9 +78,9 @@ struct ParticleInstance_1
     float pad1;
 };
 
-constant uint _1060_tmp [[function_constant(0)]];
-constant uint _1060 = is_function_constant_defined(_1060_tmp) ? _1060_tmp : 1u;
-constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(_1060, 1u, 1u);
+constant uint _1061_tmp [[function_constant(0)]];
+constant uint _1061 = is_function_constant_defined(_1061_tmp) ? _1061_tmp : 1u;
+constant uint3 gl_WorkGroupSize [[maybe_unused]] = uint3(_1061, 1u, 1u);
 
 static inline __attribute__((always_inline))
 uint pcg(thread const uint& v)

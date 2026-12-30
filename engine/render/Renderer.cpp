@@ -283,7 +283,7 @@ void Renderer::drawBatches(const FrameState& fs,const std::vector<Batch>& batche
   for(const Batch& b:batches){
     const Drawable& d=drawables_[b.drawable]; MaterialHandle m=materials_.alive(d.material)?d.material:materials_.defaultMaterial();
     BlendMode bm=materials_.blendMode(m);
-    const bool sk=gpuSkinned(d); const bool fd=d.fadeMode!=0&&!suppressFade_;
+    const bool sk=gpuSkinned(d); const bool fd=(d.fadeMode!=0&&!suppressFade_)||(bm==BlendMode::Masked&&(materials_.switches(m)&kSwitchEffect));      // an effect with holes makes its own depth: the early pass does not know where they are
     if(fd&&kind==PassKind::Prepass) continue;                      // dithered instances are not part of the depth prepass
     const uint32_t sw=fullMaterial&&settings.lite?materials_.switches(m):0u, person=sw&kSwitchMeadow?13u:sw&kSwitchToon?12u:sw&kSwitchFolk?11u:sw&kSwitchHair?3u:sw&kSwitchSkin?2u:sw&kSwitchEye?8u:sw&kSwitchCloth?7u:sw&kSwitchCharacter?1u:sw&(kSwitchFacade|kSwitchStreet)?4u:sw&kSwitchGround?5u:sw&kSwitchBaked?6u:sw&kSwitchPaint?9u:sw&kSwitchArm?10u:0u;
     rhi::PipelineHandle p=meshPipeline(kind,bm,materials_.twoSided(m),mrt,prepass,sk,fd&&kind==PassKind::Main,person);
